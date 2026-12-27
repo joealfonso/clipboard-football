@@ -172,9 +172,20 @@ function place(input: LiveInput, data: LiveData, endLineY: number): Placed[] {
   const def = slotsOf(input.defense, pkgSlots, DEFENSE_ORDER, `${input.preset}`);
   const out: Placed[] = [];
   for (const [slot, at] of Object.entries(spots)) out.push({ slot, at, side: "O", player: need(off.get(slot), `${input.formation} has no player for slot ${slot}`) });
-  // A deep defender near the goal line stands inside the end zone, short of the end line.
-  const deepY = endLineY - data.insideRun.defense.deepInsetYards;
-  for (const [slot, at] of Object.entries(front.spots)) out.push({ slot, at: { x: at.x, y: Math.min(at.y, deepY) }, side: "X", player: need(def.get(slot), `${input.preset} has no player for slot ${slot}`) });
+  // Near the goal line the defense comes up: nobody deeper than deepInsetYards short of the end line.
+  // A man called behind the box, inside its width, never comes up into it: he stops a body radius
+  // behind it, or a body further back where another man already has that spot.
+  const { box, body, defense } = data.insideRun;
+  const deepY = endLineY - defense.deepInsetYards;
+  const behindBox = (at: LivePoint): boolean => Math.abs(at.x) <= box.halfWidthYards && at.y > box.depthYards;
+  const others = Object.values(front.spots).filter((at) => !behindBox(at)).map((at) => ({ x: at.x, y: Math.min(at.y, deepY) }));
+  const comeUp = (at: LivePoint): number => {
+    if (!behindBox(at)) return Math.min(at.y, deepY);
+    const near = box.depthYards + body.radiusYards;
+    const taken = others.some((o) => (o.x - at.x) * (o.x - at.x) + (o.y - near) * (o.y - near) < 4 * body.radiusYards * body.radiusYards);
+    return Math.min(at.y, Math.max(deepY, taken ? box.depthYards + 2 * body.radiusYards : near));
+  };
+  for (const [slot, at] of Object.entries(front.spots)) out.push({ slot, at: { x: at.x, y: comeUp(at) }, side: "X", player: need(def.get(slot), `${input.preset} has no player for slot ${slot}`) });
   if (out.length !== 22 || off.size !== Object.keys(spots).length || def.size !== Object.keys(front.spots).length) {
     throw new LiveError("badData", `${input.formation} against ${input.preset} puts ${out.length} players on the field (offense ${off.size} for ${Object.keys(spots).length} spots, defense ${def.size} for ${Object.keys(front.spots).length})`);
   }
@@ -373,7 +384,8 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     const box = ir.box;
     const over = Math.abs(p.at.x) <= box.halfWidthYards;
     const called = over && p.at.y <= box.depthYards;
-    const deepest = called ? Math.min(deepY, box.depthYards) : deepY;
+    // Near the goal line a man kept behind the box may already stand deeper than deepY: he drifts no deeper.
+    const deepest = Math.max(p.at.y, called ? Math.min(deepY, box.depthYards) : deepY);
     const nearest = over && !called ? box.depthYards + ir.body.radiusYards : 0;
     const spotY = Math.min(deepest, Math.max(nearest, (y[i] as number) + depthNoise * (db ? ir.defense.dbDepthSpreadYards : ir.defense.lbDepthSpreadYards)));
     if (placed.every((_, j) => j === i || ((x[j] as number) - (x[i] as number)) * ((x[j] as number) - (x[i] as number)) + ((y[j] as number) - spotY) * ((y[j] as number) - spotY) >= apart2)) y[i] = spotY;

@@ -12,7 +12,7 @@ import { Rng } from "../../src/rng";
 import { scrimmage } from "../game/helpers";
 import { randomGame } from "../support/random-game";
 import { loadRules } from "../support/rules";
-import { digest, FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
+import { deepLimit, digest, FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
 
 const data = loadLiveData();
 const run = (input: LiveInput, controllers?: Map<string, Controller>, d: LiveData = data, record = false): LiveRun => runLiveInsideRun(input, Rng.fromSeed(input.seed), d, controllers, { record });
@@ -194,21 +194,23 @@ describe("calibration mechanics read their knobs (milestone 3 calibration)", () 
     const offSpread: number[] = [];
     const reactFlat: number[] = [];
     const reactSpread: number[] = [];
-    for (let k = 0; k < 200; k++) {
-      const input = { ...fixedInput(k, 68000), yardLine100: 1 + ((k * 7) % 99) };
+    // 200 plays over every yard line, then every front at the 1, 3, 5, 10 and 20.
+    const inputs = Array.from({ length: 200 }, (_, k): LiveInput => ({ ...fixedInput(k, 68000), yardLine100: 1 + ((k * 7) % 99) }));
+    for (const yardLine100 of [1, 3, 5, 10, 20]) for (const preset of PRESETS) inputs.push({ ...fixedInput(inputs.length, 68000), yardLine100, preset });
+    for (const input of inputs) {
       const spots = data.fronts.presets[input.preset]?.spots as Record<string, { y: number }>;
-      const deepY = input.yardLine100 + data.insideRun.field.endZoneYards - data.insideRun.defense.deepInsetYards;
       const a = createWorld(input, Rng.fromSeed(input.seed), flat);
       const b = createWorld(input, Rng.fromSeed(input.seed), spread);
       a.players.forEach((p, i) => {
         if (p.position !== "CB" && p.position !== "S") return;
-        const spotY = Math.min(spots[a.slot[i] as string]?.y as number, deepY);
+        const limit = deepLimit(data, input, a.slot[i] as string);
+        const spotY = Math.min(spots[a.slot[i] as string]?.y as number, limit);
         offFlat.push((a.y[i] as number) - spotY);
         offSpread.push((b.y[i] as number) - spotY);
         reactFlat.push(a.reactionMs[i] as number);
         reactSpread.push(b.reactionMs[i] as number);
         expect(b.y[i]).toBeGreaterThanOrEqual(0);
-        expect(b.y[i]).toBeLessThanOrEqual(deepY);
+        expect(b.y[i]).toBeLessThanOrEqual(limit);
       });
     }
     expect(offFlat.every((v) => v === 0)).toBe(true);

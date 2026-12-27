@@ -16,7 +16,7 @@ import { Rng } from "../../src/rng";
 import { repoRoot } from "../caller/load-data";
 import { scrimmage } from "../game/helpers";
 import { loadRules } from "../support/rules";
-import { FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
+import { deepLimit, FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
 
 const data = loadLiveData();
 const text = (p: string): string => readFileSync(join(repoRoot, p), "utf8");
@@ -194,18 +194,15 @@ describe("the second level's stagger stays legal and deterministic", () => {
   };
 
   it("with the committed spread: every back's depth is in the field and behind the line, at every formation, preset and goal-line yard line", () => {
-    const deepInset = data.insideRun.defense.deepInsetYards;
-    const endZone = data.insideRun.field.endZoneYards;
-    for (const yl of [1, 2, 10, 50, 98, 99]) {
+    for (const yl of [1, 2, 3, 5, 10, 20, 50, 98, 99]) {
       for (const [fi, formation] of FORMATIONS.entries()) {
         for (const [pi, preset] of PRESETS.entries()) {
           const input: LiveInput = { ...fixedInput(fi * 13 + pi, 91000), yardLine100: yl, formation, preset };
           const w = createWorld(input, Rng.fromSeed(input.seed), data);
-          const deepY = yl + endZone - deepInset;
           w.players.forEach((p, i) => {
             if (p.position !== "CB" && p.position !== "S") return;
             expect(w.y[i], `${formation} ${preset} yl ${yl}`).toBeGreaterThanOrEqual(0);
-            expect(w.y[i], `${formation} ${preset} yl ${yl}`).toBeLessThanOrEqual(deepY);
+            expect(w.y[i], `${formation} ${preset} yl ${yl}`).toBeLessThanOrEqual(deepLimit(data, input, w.slot[i] as string));
             expect(Number.isFinite(w.reactionMs[i]), `${formation} ${preset}`).toBe(true);
             expect(w.reactionMs[i]).toBeGreaterThanOrEqual(0);
           });
@@ -216,15 +213,13 @@ describe("the second level's stagger stays legal and deterministic", () => {
 
   it("with an absurd spread the depth clamps into the field and the reaction at 0 or more", () => {
     const wide = spread(60, 5000);
-    const deepInset = data.insideRun.defense.deepInsetYards;
-    const endZone = data.insideRun.field.endZoneYards;
-    for (let k = 0; k < 120; k++) {
-      const input = { ...fixedInput(k, 92000), yardLine100: [1, 3, 50, 97, 99][k % 5] as number };
+    for (let k = 0; k < 192; k++) {
+      const input = { ...fixedInput(k, 92000), yardLine100: [1, 3, 5, 10, 20, 50, 97, 99][k % 8] as number };
       const w = createWorld(input, Rng.fromSeed(input.seed), wide);
       w.players.forEach((p, i) => {
         if (p.position !== "CB" && p.position !== "S") return;
         expect(w.y[i]).toBeGreaterThanOrEqual(0);
-        expect(w.y[i]).toBeLessThanOrEqual(input.yardLine100 + endZone - deepInset);
+        expect(w.y[i]).toBeLessThanOrEqual(deepLimit(data, input, w.slot[i] as string));
         expect(w.reactionMs[i]).toBeGreaterThanOrEqual(0);
       });
     }

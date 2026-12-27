@@ -29,6 +29,21 @@ export function loadLiveData(): LiveData {
 export const FORMATIONS: readonly LiveFormation[] = ["shotgun", "underCenter", "pistol", "heavy"];
 export const PRESETS: readonly string[] = Object.keys(loadEngineData().personnel.presetPackage);
 
+/**
+ * The deepest a defender the front calls at `slot`'s spot may line up: deepInsetYards short of the end
+ * line, but just behind the box for a man called behind it, inside its width (Joseph, 2026-12-27).
+ * That is a body radius behind it, or two where one is taken: only Prevent's middle safety at the 5,
+ * whose linebacker stands at the back of the box.
+ */
+export function deepLimit(data: LiveData, input: Pick<LiveInput, "yardLine100" | "preset">, slot: string): number {
+  const { box, body, defense, field } = data.insideRun;
+  const deepY = input.yardLine100 + field.endZoneYards - defense.deepInsetYards;
+  const spot = data.fronts.presets[input.preset]?.spots[slot] as { x: number; y: number };
+  if (Math.abs(spot.x) > box.halfWidthYards || spot.y <= box.depthYards) return deepY;
+  const taken = input.preset === "prevent" && input.yardLine100 === 5;
+  return Math.max(deepY, box.depthYards + (taken ? 2 : 1) * body.radiusYards);
+}
+
 const teamCache = new Map<number, TeamPool>();
 /** A generated league-average team from a seed (generateTeam, the engine's generator). */
 export function team(seed: number): TeamPool {

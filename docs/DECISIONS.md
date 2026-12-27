@@ -2839,6 +2839,25 @@ The fourth re-tune: in-sample 2016 to 2023 only; no tolerance, gate or F or K li
 - Still failing: binnedTv, and F4's over two sharp turns, 2.1 in 10,000 over 111,000 plays (1.4 before). Most are the runner's own choice changing side near the line with no contact. Making the crease read stick to its side did not help (17 plays in 60,000 against 14), so no cause is fixed and none is hidden.
 - The golden digest was re-recorded once, at the end. Joseph's Mac has to confirm it.
 
+### Milestone 4: the safeties move up near the goal line (Joseph, 2026-12-27)
+
+- Ruling: near the goal line the deep men come up. With the ball at the 10 they line up about 12 yards deep instead of about 17. This settles the question the fourth re-tune left open.
+- How: `defense.deepInsetYards` goes from 3.2 to 8, so nobody lines up deeper than 8 yards short of the end line. A man called behind the box, inside its width, never comes up into it: he stops a body radius behind it, 7.4 yards deep, still inside the end zone. Where another man already has that spot he stands one more radius back. That happens once, for Prevent's middle safety at the 5. No new data field.
+- Everyone obeys the inset, so inside the 5 the linebackers, corners and wide safeties come up too: a linebacker called 6 yards deep stands 3 yards deep at the 1 and 5 at the 3.
+- Where each stands, in yards from the line, before and after, with the random depth left out:
+
+| ball at the | safety over the ball, called at 13 | Prevent's middle safety, called at 22 | wide safety, called at 13 | middle linebacker, called at 6 |
+|---|---|---|---|---|
+| 1 | 7.8 to 7.4 | 7.8 to 7.4 | 7.8 to 3 | 6 to 3 |
+| 3 | 9.8 to 7.4 | 9.8 to 7.4 | 9.8 to 5 | 6 to 5 |
+| 5 | 11.8 to 7.4 | 11.8 to 7.8 | 11.8 to 7 | 6 |
+| 10 | 13 to 12 | 16.8 to 12 | 13 to 12 | 6 |
+| 20 | 13 | 22 | 13 | 6 |
+| midfield | 13 | 22 | 13 | 6 |
+
+- The random depth can no longer put a man deeper than the inset: at the 10 the deepest was 16.8 yards and is 12, and at the 20 it was 26.8 and is 22.
+- Four tests that fixed the deeper spot now hold the new rule just as strictly, over every yard line they covered and the 1, 3, 5, 10 and 20.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".

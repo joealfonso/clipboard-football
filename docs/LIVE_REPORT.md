@@ -160,6 +160,16 @@ The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md se
 
 - The trade that is left: shotgun and pistol are stuffed on 33 and 35% of runs at 2 yards or less, against 25 and 20% for the shipping engine and 31 and 32% before this search. A larger fillToGainShare helps them and costs the red zone: at 2.4, with the older depth spreads, they came to 31 and 32% and the gated red zone fell to 22.4%, under its floor of 22.74%. The gates win.
 
+### Milestone 4, the safeties and the sharp turns: the plan for the fifth re-tune, written before the search (2026-12-27)
+
+- Why: Joseph's ruling of 2026-12-27 that the safeties move up near the goal line (docs/DECISIONS.md, "Milestone 4: the safeties move up near the goal line") and the fix for a runner's sharp turns, if its trace finds one. One short search covers both.
+- Rules, data, gates, limits and search seeds: as in the fourth re-tune. In-sample 2016 to 2023 only, team seeds 20261218, 20270101, 20270102 and 20270103, the same score and the same half set of plays. No new data field.
+- Aims, in this order: every gate holds, binnedTv the one accepted miss; no play with over two sharp turns; a 99 back worth 1.7 to 2.5 yards over a 65 back, his Strength alone 0.3 to 0.6; K1 to K8; F5's median at least 2.05 s; then shotgun and pistol stuffed at 2 yards or less toward the shipping engine's 25 and 20% (33 and 35% now), with more room on the three thin gates (stuffed, 10+, red zone stuffed).
+- Knobs that may move: the fourth re-tune's, except defense.deepInsetYards, which is now ruled.
+- Budget: 80 settings, 30 whole-set reads of one team set at K = 2, 12 at K = 4. At a limit the search stops and is reported, not extended.
+- Check: once, at K = 4, on four team seeds never used before (20310101 to 20310104), only after the ratings and fun checks pass on the final values. Nothing is tuned on it.
+- If two aims cannot both hold, the gates win and the trade is reported.
+
 ### Every tuned knob, before and after
 
 Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072). The short re-tune is commit 6f0c342 and the third ed825bd. In the fourth, the four score tables start at a score of -4 instead of -2, so they list four results, and fallByCarry's points sit at edges of -0.4, 0 and 0.4 instead of -1, 0 and 1.

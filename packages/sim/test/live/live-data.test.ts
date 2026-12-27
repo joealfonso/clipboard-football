@@ -146,11 +146,34 @@ describe("the AI's cutoffs and the deep spot are knobs in inside-run.json, not n
     }
   });
 
-  it("a deep defender near the goal line stands deepInsetYards short of the end line", () => {
-    const d = loadLiveData();
-    const w = createWorld({ seed: 1, yardLine100: 2, down: 1, distance: 2, formation: "shotgun", preset: "prevent", offense: team(1), defense: team(2) }, Rng.fromSeed(1), d);
-    let deepest = -Infinity;
-    for (let i = 0; i < w.n; i++) if (w.side[i] === "X") deepest = Math.max(deepest, w.y[i] as number);
-    expect(deepest).toBe(w.endLineY - d.insideRun.defense.deepInsetYards);
+  it("a deep defender near the goal line stands deepInsetYards short of the end line, or just behind the box if that would put him in it", () => {
+    // Joseph, 2026-12-27 (docs/DECISIONS.md, "Milestone 4: the safeties move up near the goal line").
+    // The stagger is off, so each man stands where the front puts him.
+    const d = structuredClone(loadLiveData());
+    const defense = d.insideRun.defense as unknown as Record<string, number>;
+    defense["dbDepthSpreadYards"] = 0;
+    defense["lbDepthSpreadYards"] = 0;
+    const depths = (preset: string, yardLine100: number): Map<string, number> => {
+      const w = createWorld({ seed: 1, yardLine100, down: 1, distance: Math.min(10, yardLine100), formation: "shotgun", preset, offense: team(1), defense: team(2) }, Rng.fromSeed(1), d);
+      return new Map(w.slot.map((slot, i) => [slot, w.y[i] as number] as const).filter((_, i) => w.side[i] === "X"));
+    };
+    // [yard line, Base Cover 3's safety over the ball (called 13), Prevent's (called 22), Prevent's wide one (called 20)]
+    const rows = [
+      [1, 7.4, 7.4, 3],
+      [2, 7.4, 7.4, 4],
+      [3, 7.4, 7.4, 5],
+      [5, 7.4, 7.8, 7], // Prevent's linebacker, 6.95 deep, already has the spot at 7.4.
+      [10, 12, 12, 12],
+      [20, 13, 22, 20],
+      [50, 13, 22, 20],
+    ] as const;
+    for (const [yardLine100, base, middle, wide] of rows) {
+      const prevent = depths("prevent", yardLine100);
+      const at = `at the ${yardLine100}`;
+      expect(depths("baseCover3", yardLine100).get("S1"), at).toBeCloseTo(base, 12);
+      expect(prevent.get("S2"), at).toBeCloseTo(middle, 12);
+      expect(prevent.get("S1"), at).toBeCloseTo(wide, 12);
+      expect(Math.max(...prevent.values()), at).toBeCloseTo(Math.max(middle, wide), 12);
+    }
   });
 });
