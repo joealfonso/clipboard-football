@@ -41,12 +41,12 @@ const FIT = `- Knobs tuned: 20, against 17 gated targets (the 9 overall rows les
 - Result: every gate passes but binnedTv: 0.0671 after the first fit, 0.0617 after the stagger and the re-tune (tolerance 0.03). The sim still has too few 4 and 5 yard runs, too many 6 and 7 and too few 11 to 19. Joseph accepted the miss after the one mechanism attempt (docs/DECISIONS.md, "Milestone 3: binnedTv miss accepted"); the tolerance is unchanged.`;
 
 /** Section 4, speed (spec, Speed: a lever plan in the 300 to 600 us band). Prose for the report. */
-const SPEED = `scripts/live/speed.ts on Joseph's machine (docs/PERF.md, 2026-12-19): headless mean 311 and 317 us, p99 680 and 698 us a play over two runs, 47.7 ticks a play at 6.5 to 6.6 us a tick, inside the spec's 300 to 600 us band, over the 300 us line. Levers, by the share of the headless profile they would cut (estimates, not measured):
+const SPEED = `scripts/live/speed.ts on Joseph's machine (docs/PERF.md, 2026-12-19): headless mean 311 and 317 us, p99 680 and 698 us a play over two runs, 47.7 ticks a play at 6.5 to 6.6 us a tick, inside the spec's 300 to 600 us band, over the 300 us line. Levers, by the share of the headless profile they would cut (estimates, except where marked done):
 - Done: the view's self is built field by field instead of by an object spread (about 3%, same bits).
-- The built-in AI reads the world directly instead of a copied, frozen view; outside controllers keep the copy. Cuts most of building the player list (9%), the views (7%) and validating the AI's own intents (5%): about 15 to 20%. Same decisions if the AI reads the same values; it changes the seam (the AI no longer goes through the controller's view), so it needs a ruling.
+- Done 2026-12-25 (Joseph approved the seam change): the built-in AI reads the world directly instead of a copied, frozen view; outside controllers keep the copy. Same bits. Measured with the next two done levers at 0.65 of the headless time on a cloud Xeon (docs/PERF.md, 2026-12-25), not yet on Joseph's machine; at that ratio his 311 to 317 us would be about 205 us.
 - A cheaper square root: a better first guess and 3 Newton steps instead of 5 (about 4 of its 10%). Changes last bits, so the golden digest and calibration move.
-- Skip contest checks (block, cut, tackle reach) for players far from the ball by a squared-distance test first (about 2%, same bits).
-- Look a target up by index rather than by id (part of the 5.5% in the AI's player lookup; about 2%, same bits).
+- Done 2026-12-25: skip players far from the ball by a squared-distance test first, in the AI's loops (about 2% measured, same bits).
+- Done 2026-12-25: look a target up by index rather than by id (about 3% measured, same bits).
 - Decide far-off players (receivers stalking, backside linemen) every other tick (10 to 20%). Changes plays, so it needs a ruling and a re-run of the calibration.`;
 
 const read = (p: string): unknown => JSON.parse(readFileSync(join(REPO, p), "utf8"));

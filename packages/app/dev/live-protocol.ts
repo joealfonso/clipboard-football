@@ -10,6 +10,8 @@ export interface LiveRequest {
   readonly yardLine100: number;
   readonly down: number;
   readonly distance: number;
+  /** The offense's and the defense's generated team seeds. Left out: the page's own pair (TEAM_SEED and the next). */
+  readonly teams?: readonly [number, number];
 }
 
 export type LiveReply =

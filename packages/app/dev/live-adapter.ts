@@ -35,6 +35,9 @@ export const EVENT_WORDS: Readonly<Record<LiveEventType, string>> = {
 /** The events that end a play. */
 const ENDINGS: ReadonlySet<LiveEventType> = new Set(["tackle", "touchdown", "safety", "outOfBounds", "fumble", "tickCap"]);
 
+/** The events a defender did (their `other`): the word goes at him. Every other word goes at the ball. */
+const BY_DEFENDER: ReadonlySet<LiveEventType> = new Set(["blockBeaten", "missedTackle", "brokenTackle", "bigHit"]);
+
 /** Every key time from the snap to the whistle: each keyMs, and the whistle itself. */
 export function keyTimes(snapAt: number, liveEnd: number, keyMs: number): number[] {
   const out: number[] = [];
@@ -83,7 +86,9 @@ export function recordToTimeline(rec: LiveRecord, view: typeof LIVE_VIEW = LIVE_
   // comes first, so the scrub bar names the ending there (it keeps the first label at a time).
   const ending = (e: (typeof events)[number]): number => (ENDINGS.has(e.type) ? 0 : 1);
   const labels: TLLabel[] = [...events].sort((a, b) => a.tick - b.tick || ending(a) - ending(b)).map((e) => {
-    const [x, y] = ballAt(e.tick);
+    const who = BY_DEFENDER.has(e.type) ? rec.players.findIndex((p) => p.id === e.other) : -1;
+    const spots = rec.ticks[e.tick]?.positions;
+    const [x, y] = who < 0 ? ballAt(e.tick) : [spots?.[2 * who] as number, spots?.[2 * who + 1] as number];
     return { text: EVENT_WORDS[e.type], at: { x: MID_X + x, y: los + y }, t: tickAt(e.tick), source: `live.${e.type}` };
   });
   return {

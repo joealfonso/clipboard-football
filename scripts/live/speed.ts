@@ -88,7 +88,7 @@ for (const [name, record] of [["headless", false], ["recorded", true]] as const)
     const season = (285 * snaps * r.mean) / 1e6;
     const tenK = (10000 * snaps * r.mean) / 1e6;
     console.log(`  projection, every snap at this cost: ${f((snaps * r.mean) / 1000, 1)} ms per game, ${f(season, 1)} s per season (285 games x ${snaps} snaps), ${f(tenK / 60, 1)} min per 10,000 games; passes priced at 2x: ${f(season * 2, 1)} s per season, ${f((tenK * 2) / 60, 1)} min per 10,000 games`);
-    const real = 90;
-    console.log(`  at ${real} ticks per play (4.5 s, inside the spec's 3.5 to 6.0 s pace band): ${f(r.perTick * real)} us per play, ${f((285 * snaps * r.perTick * real) / 1e6, 1)} s per season, ${f((10000 * snaps * r.perTick * real) / 6e7, 1)} min per 10,000 games`);
+    const real = 60;
+    console.log(`  at ${real} ticks per play (3.0 s, the top of the spec's 2.0 to 3.0 s pace band): ${f(r.perTick * real)} us per play, ${f((285 * snaps * r.perTick * real) / 1e6, 1)} s per season, ${f((10000 * snaps * r.perTick * real) / 6e7, 1)} min per 10,000 games`);
   }
 }

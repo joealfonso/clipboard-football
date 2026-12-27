@@ -6,11 +6,13 @@
 // second man climbs to his linebacker), receivers stalk a defensive back; defensive linemen attack
 // their gap, linebackers step up and defensive backs backpedal until their reaction to the handoff
 // (or to the quarterback keeping), then everyone pursues the carrier and asks to tackle him; an
-// engaged defender asks to shed. It reads only the PlayerView and the data and draws no randomness
-// (spec, The manual-mode seam); the reaction delay is applied here, not by the step.
+// engaged defender asks to shed. It reads only a Sight (sight.ts: what a PlayerView shows, by player
+// index) and the data and draws no randomness (spec, The manual-mode seam); the reaction delay is
+// applied here, not by the step.
 
 import { len2, sqrtN } from "./math";
-import type { Controller, Intent, LiveData, PlayerView, SeenPlayer } from "./types";
+import { sightOfView, type Sight } from "./sight";
+import type { Controller, Intent, LiveData } from "./types";
 
 const STILL: Intent = { move: { x: 0, y: 0 }, action: null, target: null };
 
@@ -22,33 +24,37 @@ function toward(fromX: number, fromY: number, toX: number, toY: number, effort: 
   return { move: { x: (dx / l) * effort, y: (dy / l) * effort }, action, target };
 }
 
+const idOf = (s: Sight, i: number): string => s.ids[i] as string;
+
+/** How far player i is from the one deciding. */
+const distanceTo = (s: Sight, i: number): number => len2((s.x[i] as number) - s.myX, (s.y[i] as number) - s.myY);
+
+/**
+ * (x, y) is longer than `limit` for certain, told without a root. The hair of slack is far wider than
+ * sqrtN's rounding, so a length near the limit is left to the exact test and no decision changes.
+ */
+const beyond = (x: number, y: number, limit: number): boolean => x * x + y * y > limit * limit * (1 + 1e-9);
+
+/** Straight at player i, naming him when there is an action. */
+const towardPlayer = (s: Sight, i: number, effort: number, action: Intent["action"] = null): Intent =>
+  toward(s.myX, s.myY, s.x[i] as number, s.y[i] as number, effort, action, action === null ? null : idOf(s, i));
+
+/** The AI as an outside controller: it decides from the PlayerView it is given. */
 export function createAiController(data: LiveData): Controller {
-  // Where each id last was in a view's players list: a lookup hint only (every hit is checked, a
-  // miss searches), so it never changes a decision. Per controller, never shared between them.
-  const seenAt = new Map<string, number>();
+  const decide = createAi(data);
+  return { decide: (view) => decide(sightOfView(view)) };
+}
 
-  function find(view: PlayerView, id: string | null): SeenPlayer | null {
-    if (id === null) return null;
-    const players = view.players;
-    const at = seenAt.get(id);
-    if (at !== undefined && players[at]?.id === id) return players[at] as SeenPlayer;
-    for (let i = 0; i < players.length; i++) {
-      if ((players[i] as SeenPlayer).id === id) {
-        seenAt.set(id, i);
-        return players[i] as SeenPlayer;
-      }
-    }
-    return null;
-  }
-
+/** The AI's decisions, the only copy: run.ts feeds them the world's sight, createAiController a view's. */
+export function createAi(data: LiveData): (s: Sight) => Intent {
   const ir = data.insideRun;
   const arrive = ir.handoff.arriveYards;
   const L = ir.lanes;
 
   /** Toward a spot, slowing inside arriveYards. */
-  const goTo = (me: SeenPlayer, tx: number, ty: number): Intent => {
-    const l = len2(tx - me.x, ty - me.y);
-    return toward(me.x, me.y, tx, ty, Math.min(1, l / arrive));
+  const goTo = (s: Sight, tx: number, ty: number): Intent => {
+    const l = len2(tx - s.myX, ty - s.myY);
+    return toward(s.myX, s.myY, tx, ty, Math.min(1, l / arrive));
   };
 
   /** The called lane's x: the inside lane nearest the formation's laneX. */
@@ -63,28 +69,27 @@ export function createAiController(data: LiveData): Controller {
   };
 
   /** Open space at a lane point: distance to the nearest defender (an engaged one counts farther), capped. */
-  const openAt = (view: PlayerView, px: number, py: number): number => {
+  const openAt = (s: Sight, px: number, py: number): number => {
     let open = L.openCapYards;
-    for (const p of view.players) {
-      if (p.side === "O") continue;
-      const dx = p.x - px;
-      const dy = p.y - py;
+    for (let i = 0; i < s.n; i++) {
+      if (s.side[i] === "O") continue;
+      const dx = (s.x[i] as number) - px;
+      const dy = (s.y[i] as number) - py;
       // Farther than the best so far already: no root needed.
       if (dx * dx + dy * dy >= open * open) continue;
-      const d = len2(dx, dy) + (p.engaged ? L.engagedExtraYards : 0);
+      const d = len2(dx, dy) + (s.engaged[i] === 1 ? L.engagedExtraYards : 0);
       if (d < open) open = d;
     }
     return open;
   };
 
   /** The lane x he reads: the best score of open space, minus the run across, plus the called and committed bonuses. */
-  const chooseLane = (view: PlayerView, read: boolean): number => {
-    const me = view.self;
-    const design = designX(view.handoff.laneX);
+  const chooseLane = (s: Sight, read: boolean): number => {
+    const design = designX(s.handoff.laneX);
     if (!read) return design;
     // Where his heading meets the lane line: the lane he is already heading for.
-    const ahead = me.hy > L.commitHeadingY ? me.x + (me.hx * (L.readY - me.y)) / me.hy : me.x;
-    const bounce = (view.handoff.laneX < 0 ? -1 : 1) * L.bounceAimX;
+    const ahead = s.myHy > L.commitHeadingY ? s.myX + (s.myHx * (L.readY - s.myY)) / s.myHy : s.myX;
+    const bounce = (s.handoff.laneX < 0 ? -1 : 1) * L.bounceAimX;
     let bestX = design;
     let bestScore = -Infinity;
     let committed = 0;
@@ -96,7 +101,7 @@ export function createAiController(data: LiveData): Controller {
       }
     }
     for (const lx of [L.inside[0]?.x ?? design, L.inside[1]?.x ?? design, L.inside[2]?.x ?? design, L.inside[3]?.x ?? design, bounce]) {
-      const score = openAt(view, lx, L.readY) - L.distanceCost * Math.abs(lx - me.x) + (lx === design ? L.designBonus : 0) + (lx === committed ? L.commitBonus : 0);
+      const score = openAt(s, lx, L.readY) - L.distanceCost * Math.abs(lx - s.myX) + (lx === design ? L.designBonus : 0) + (lx === committed ? L.commitBonus : 0);
       if (score > bestScore) {
         bestScore = score;
         bestX = lx;
@@ -106,8 +111,7 @@ export function createAiController(data: LiveData): Controller {
   };
 
   /** Near the line: the x around his lane with the most room between bodies (either side) at the lane line; ties go to the lane. */
-  const crease = (view: PlayerView, lane: number): number => {
-    const me = view.self;
+  const crease = (s: Sight, lane: number): number => {
     let bestX = lane;
     let bestRoom = -1;
     for (let k = 0; k <= 2 * L.creaseSteps; k++) {
@@ -115,10 +119,10 @@ export function createAiController(data: LiveData): Controller {
       const cx = lane + off;
       // Squared room: the order is the same and no root is needed.
       let room = L.openCapYards * L.openCapYards;
-      for (const p of view.players) {
-        if (p.id === me.id) continue;
-        const dx = p.x - cx;
-        const dy = p.y - L.readY;
+      for (let i = 0; i < s.n; i++) {
+        if (i === s.me) continue;
+        const dx = (s.x[i] as number) - cx;
+        const dy = (s.y[i] as number) - L.readY;
         const d = dx * dx + dy * dy;
         if (d < room) room = d;
       }
@@ -130,19 +134,18 @@ export function createAiController(data: LiveData): Controller {
     return bestX;
   };
 
-  const carry = (view: PlayerView): Intent => {
-    const me = view.self;
+  const carry = (s: Sight): Intent => {
     const c = ir.carrier;
     let dx: number;
     let dy: number;
-    if (me.y < 0) {
+    if (s.myY < 0) {
       // Behind the line: at his lane, just past the line. He reads after his reaction to the handoff.
-      const ho = view.ball.handoffTick ?? view.tick;
-      const read = view.tick * view.tickMs >= ho * view.tickMs + me.reactionMs;
-      const lane = me.position === "RB" ? chooseLane(view, read) : me.x;
-      const lx = read && L.readY - me.y <= L.creaseFromYards ? crease(view, lane) : lane;
-      dx = lx - me.x;
-      dy = Math.max(L.readY - me.y, c.minForward);
+      const ho = s.handoffTick ?? s.tick;
+      const read = s.tick * s.tickMs >= ho * s.tickMs + s.reactionMs;
+      const lane = s.myPosition === "RB" ? chooseLane(s, read) : s.myX;
+      const lx = read && L.readY - s.myY <= L.creaseFromYards ? crease(s, lane) : lane;
+      dx = lx - s.myX;
+      dy = Math.max(L.readY - s.myY, c.minForward);
     } else {
       dx = 0;
       dy = c.aimYards;
@@ -151,11 +154,11 @@ export function createAiController(data: LiveData): Controller {
     dx /= l0;
     dy /= l0;
     // Away from free defenders near and not behind him.
-    for (const p of view.players) {
-      if (p.side === "O" || p.engaged) continue;
-      const ax = me.x - p.x;
-      const ay = me.y - p.y;
-      if (ay > c.avoidBehindYards) continue;
+    for (let i = 0; i < s.n; i++) {
+      if (s.side[i] === "O" || s.engaged[i] === 1) continue;
+      const ax = s.myX - (s.x[i] as number);
+      const ay = s.myY - (s.y[i] as number);
+      if (ay > c.avoidBehindYards || beyond(ax, ay, c.avoidYards)) continue;
       const d = len2(ax, ay);
       if (d >= c.avoidYards || d === 0) continue;
       const wgt = (c.avoidWeight * (1 - d / c.avoidYards)) / d;
@@ -163,84 +166,84 @@ export function createAiController(data: LiveData): Controller {
       dy += ay * wgt;
     }
     // Back toward the middle near a sideline.
-    const room = view.sidelineX - Math.abs(me.x);
-    if (room < c.sidelineYards) dx += (me.x > 0 ? -1 : 1) * c.sidelineWeight * (1 - room / c.sidelineYards);
+    const room = s.sidelineX - Math.abs(s.myX);
+    if (room < c.sidelineYards) dx += (s.myX > 0 ? -1 : 1) * c.sidelineWeight * (1 - room / c.sidelineYards);
     const l = len2(dx, dy);
     if (l === 0) return { move: { x: 0, y: 1 }, action: null, target: null };
     let ux = dx / l;
     let uy = dy / l;
     // He presses the hole: short of pressUntilY, at pressEffort.
-    const press = me.y < c.pressUntilY ? c.pressEffort : 1;
+    const press = s.myY < c.pressUntilY ? c.pressEffort : 1;
     if (uy < c.minForward) {
       uy = c.minForward;
       ux = (ux < 0 ? -1 : 1) * sqrtN(1 - uy * uy);
     }
     // The cut: a free defender closing in front of him, inside the cut range.
     const ck = ir.cut;
-    if ((me.cooldowns.cut ?? 0) <= 0) {
-      let threat: SeenPlayer | null = null;
+    if (s.cutWait <= 0) {
+      let threat = -1;
       let td = ck.rangeYards;
-      for (const p of view.players) {
-        if (p.side === "O" || p.engaged) continue;
-        const ax = p.x - me.x;
-        const ay = p.y - me.y;
+      for (let i = 0; i < s.n; i++) {
+        if (s.side[i] === "O" || s.engaged[i] === 1) continue;
+        const ax = (s.x[i] as number) - s.myX;
+        const ay = (s.y[i] as number) - s.myY;
+        if (beyond(ax, ay, td)) continue;
         const d = len2(ax, ay);
-        if (d === 0 || d > td || (me.hx * ax + me.hy * ay) / d < ck.frontCos) continue;
-        threat = p;
+        if (d === 0 || d > td || (s.myHx * ax + s.myHy * ay) / d < ck.frontCos) continue;
+        threat = i;
         td = d;
       }
-      if (threat !== null) {
+      if (threat >= 0) {
         // Away from his side of the carrier's heading, as far as the cut's turn allows.
-        const side = me.hx * (threat.y - me.y) - me.hy * (threat.x - me.x) >= 0 ? -1 : 1;
+        const side = s.myHx * ((s.y[threat] as number) - s.myY) - s.myHy * ((s.x[threat] as number) - s.myX) >= 0 ? -1 : 1;
         const cc = ck.turnPerTick.cos;
         const cs = ck.turnPerTick.sin * side;
-        let rx = me.hx * cc - cs * me.hy;
-        let ry = me.hy * cc + cs * me.hx;
+        let rx = s.myHx * cc - cs * s.myHy;
+        let ry = s.myHy * cc + cs * s.myHx;
         if (ry < c.minForward) {
           ry = c.minForward;
           rx = (rx < 0 ? -1 : 1) * sqrtN(1 - ry * ry);
         }
-        return { move: { x: rx * press, y: ry * press }, action: "cut", target: threat.id };
+        return { move: { x: rx * press, y: ry * press }, action: "cut", target: idOf(s, threat) };
       }
     }
     return { move: { x: ux * press, y: uy * press }, action: null, target: null };
   };
 
-  const block = (view: PlayerView): Intent => {
-    const me = view.self;
+  const block = (s: Sight): Intent => {
     const b = ir.block;
-    if (me.engagedWith !== null) {
+    const then = s.then;
+    // The double team's second man is due to climb: the handoff is made, or his linebacker is near.
+    const climbs = then >= 0 && (s.handoffTick !== null || distanceTo(s, then) <= b.climbYards);
+    if (s.engagedWith >= 0) {
       // Held: keep the block unless a double team's second man is due to climb.
-      const then = find(view, view.assignment.then);
-      const climb = then !== null && view.assignment.target === me.engagedWith && !then.engaged && (view.ball.handoffTick !== null || len2(then.x - me.x, then.y - me.y) <= b.climbYards);
-      if (!climb) return { move: { x: 0, y: 0 }, action: "engage", target: me.engagedWith };
-      return toward(me.x, me.y, then.x, then.y, 1, "engage", then.id);
+      if (!climbs || s.target !== s.engagedWith || s.engaged[then] === 1) return { move: { x: 0, y: 0 }, action: "engage", target: idOf(s, s.engagedWith) };
+      return towardPlayer(s, then, 1, "engage");
     }
-    if ((me.cooldowns.engage ?? 0) > 0) return STILL;
-    const first = find(view, view.assignment.target);
-    const then = find(view, view.assignment.then);
-    let t: SeenPlayer | null = first;
-    if (then !== null && (view.ball.handoffTick !== null || len2(then.x - me.x, then.y - me.y) <= b.climbYards || (first !== null && first.engaged))) t = then;
+    if (s.engageWait > 0) return STILL;
+    const first = s.target;
+    let t = first;
+    if (climbs || (then >= 0 && first >= 0 && s.engaged[first] === 1)) t = then;
     // A double team's first target may already be held; anyone else's must be free.
-    if (t !== null && t.engaged && !(t === first && then !== null)) t = null;
-    if (t === null) {
+    if (t >= 0 && s.engaged[t] === 1 && !(t === first && then >= 0)) t = -1;
+    if (t < 0) {
       // Lost his man: the nearest free defender in front of him within reach of a climb.
       let best = b.searchYards;
-      for (const p of view.players) {
-        if (p.side === "O" || p.engaged || p.y < me.y - b.searchBehindYards) continue;
-        const d = len2(p.x - me.x, p.y - me.y);
+      for (let i = 0; i < s.n; i++) {
+        if (s.side[i] === "O" || s.engaged[i] === 1 || (s.y[i] as number) < s.myY - b.searchBehindYards) continue;
+        const dx = (s.x[i] as number) - s.myX;
+        const dy = (s.y[i] as number) - s.myY;
+        if (beyond(dx, dy, best)) continue;
+        const d = len2(dx, dy);
         if (d < best) {
           best = d;
-          t = p;
+          t = i;
         }
       }
     }
-    if (t === null) return STILL;
-    if (me.position === "WR") {
-      const d = len2(t.x - me.x, t.y - me.y);
-      return toward(me.x, me.y, t.x, t.y, d > ir.offense.stalkStopYards ? 1 : ir.offense.stalkEffort, "engage", t.id);
-    }
-    return toward(me.x, me.y, t.x, t.y, 1, "engage", t.id);
+    if (t < 0) return STILL;
+    const effort = s.myPosition === "WR" && distanceTo(s, t) <= ir.offense.stalkStopYards ? ir.offense.stalkEffort : 1;
+    return towardPlayer(s, t, effort, "engage");
   };
 
   /**
@@ -249,75 +252,75 @@ export function createAiController(data: LiveData): Controller {
    * (the carrier is faster and running away) aims leadMaxSeconds ahead. Held to leadSeconds to
    * leadMaxSeconds.
    */
-  const pursue = (view: PlayerView, carrier: SeenPlayer): Intent => {
-    const me = view.self;
+  const pursue = (s: Sight): Intent => {
     const d = ir.defense;
-    const sp = (ir.ratings.topSpeed.byPosition[me.position] ?? 0) * d.pursuitSpeedShare;
-    const rx = carrier.x - me.x;
-    const ry = carrier.y - me.y;
-    const a = carrier.vx * carrier.vx + carrier.vy * carrier.vy - sp * sp;
-    const b = 2 * (rx * carrier.vx + ry * carrier.vy);
+    const sp = (ir.ratings.topSpeed.byPosition[s.myPosition] ?? 0) * d.pursuitSpeedShare;
+    const cx = s.x[s.carrier] as number;
+    const cy = s.y[s.carrier] as number;
+    const cvx = s.vx[s.carrier] as number;
+    const cvy = s.vy[s.carrier] as number;
+    const rx = cx - s.myX;
+    const ry = cy - s.myY;
+    const a = cvx * cvx + cvy * cvy - sp * sp;
+    const b = 2 * (rx * cvx + ry * cvy);
     const c = rx * rx + ry * ry;
     let t = d.leadMaxSeconds;
     if (a < -1e-9) t = (-b - sqrtN(b * b - 4 * a * c)) / (2 * a);
     else if (a <= 1e-9 && b < 0) t = -c / b;
     else if (b * b - 4 * a * c >= 0 && b < 0) t = (-b - sqrtN(b * b - 4 * a * c)) / (2 * a);
     const lead = Math.max(d.leadSeconds, Math.min(d.leadMaxSeconds, t));
-    let ty = carrier.y + carrier.vy * lead;
+    let ty = cy + cvy * lead;
     // Gap integrity: off the line, he fills at the line and does not chase into the backfield
     // while the carrier is behind it and coming forward (unless the carrier is right there). A
     // carrier who stops or turns back is chased.
     // He fills no deeper than fillToGainShare of the line to gain: on short yardage and at the goal
     // line he plays downhill.
-    if (me.position !== "DL" && carrier.y < 0 && carrier.vy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, Math.min(d.fillYards, d.fillToGainShare * view.toGainY));
-    return toward(me.x, me.y, carrier.x + carrier.vx * lead, ty, 1, "tackle", carrier.id);
+    if (s.myPosition !== "DL" && cy < 0 && cvy > 0 && c > d.fillChaseYards * d.fillChaseYards) ty = Math.max(ty, Math.min(d.fillYards, d.fillToGainShare * s.toGainY));
+    return toward(s.myX, s.myY, cx + cvx * lead, ty, 1, "tackle", idOf(s, s.carrier));
   };
 
-  return {
-    decide(view: PlayerView): Intent {
-      const me = view.self;
-      const carrier = find(view, view.ball.carrierId);
-      if (me.side === "O") {
-        const qbKeeps = view.tick >= view.handoff.tick + ir.handoff.keepAfterTicks;
-        if (me.hasBall && (me.position !== "QB" || qbKeeps)) return carry(view);
-        if (me.position === "QB") {
-          if (me.hasBall) return goTo(me, view.handoff.qb.x, view.handoff.qb.y);
-          // The fake: away from the back's side of the mesh.
-          const away = view.handoff.rb.x >= view.handoff.qb.x ? 1 : -1;
-          const f = ir.handoff.qbFake;
-          const fake = toward(me.x, me.y, view.handoff.qb.x + f.x * away, view.handoff.qb.y + f.y, ir.handoff.qbFakeEffort);
-          return len2(view.handoff.qb.x + f.x * away - me.x, view.handoff.qb.y + f.y - me.y) < ir.handoff.qbFakeStopYards ? STILL : fake;
-        }
-        if (me.position === "RB") {
-          if (view.ball.handoffTick === null && carrier !== null && carrier.position === "QB") {
-            // Timed to meet the mesh at the handoff tick at speed: he holds (at meshMinEffort) until
-            // a full-effort start from here arrives on time (accelerating, he averages about
-            // meshStartShare of meshSpeed), then goes.
-            const left = (view.handoff.tick - view.tick) * view.tickMs * 0.001;
-            const d = len2(view.handoff.rb.x - me.x, view.handoff.rb.y - me.y);
-            const effort = left <= 0 || d >= left * ir.handoff.meshSpeed * ir.handoff.meshStartShare ? 1 : ir.handoff.meshMinEffort;
-            return toward(me.x, me.y, view.handoff.rb.x, view.handoff.rb.y, effort);
-          }
-          return carrier === null ? STILL : toward(me.x, me.y, carrier.x, carrier.y + ir.offense.leadBlockYards, 1);
-        }
-        return block(view);
+  return (s: Sight): Intent => {
+    const carrier = s.carrier;
+    if (s.mySide === "O") {
+      const qbKeeps = s.tick >= s.handoff.tick + ir.handoff.keepAfterTicks;
+      if (s.hasBall && (s.myPosition !== "QB" || qbKeeps)) return carry(s);
+      if (s.myPosition === "QB") {
+        if (s.hasBall) return goTo(s, s.handoff.qb.x, s.handoff.qb.y);
+        // The fake: away from the back's side of the mesh.
+        const away = s.handoff.rb.x >= s.handoff.qb.x ? 1 : -1;
+        const f = ir.handoff.qbFake;
+        const fake = toward(s.myX, s.myY, s.handoff.qb.x + f.x * away, s.handoff.qb.y + f.y, ir.handoff.qbFakeEffort);
+        return len2(s.handoff.qb.x + f.x * away - s.myX, s.handoff.qb.y + f.y - s.myY) < ir.handoff.qbFakeStopYards ? STILL : fake;
       }
-      if (carrier === null) return STILL;
-      if (me.engagedWith !== null) {
-        // Held: fight to shed, leaning toward the ball; grab the carrier if he is in reach.
-        const lean = toward(me.x, me.y, carrier.x, carrier.y, 1);
-        if (len2(carrier.x - me.x, carrier.y - me.y) <= ir.tackle.radiusYards) return { move: lean.move, action: "tackle", target: carrier.id };
-        return { move: lean.move, action: "shed", target: me.engagedWith };
+      if (s.myPosition === "RB") {
+        if (s.handoffTick === null && carrier >= 0 && s.position[carrier] === "QB") {
+          // Timed to meet the mesh at the handoff tick at speed: he holds (at meshMinEffort) until
+          // a full-effort start from here arrives on time (accelerating, he averages about
+          // meshStartShare of meshSpeed), then goes.
+          const left = (s.handoff.tick - s.tick) * s.tickMs * 0.001;
+          const d = len2(s.handoff.rb.x - s.myX, s.handoff.rb.y - s.myY);
+          const effort = left <= 0 || d >= left * ir.handoff.meshSpeed * ir.handoff.meshStartShare ? 1 : ir.handoff.meshMinEffort;
+          return toward(s.myX, s.myY, s.handoff.rb.x, s.handoff.rb.y, effort);
+        }
+        return carrier < 0 ? STILL : toward(s.myX, s.myY, s.x[carrier] as number, (s.y[carrier] as number) + ir.offense.leadBlockYards, 1);
       }
-      // The read: the handoff, or the quarterback keeping (whichever comes first), so the defense
-      // chases whoever carries the ball even when the mesh never happens.
-      const keep = view.handoff.tick + ir.handoff.keepAfterTicks;
-      const read = view.ball.handoffTick === null ? keep : Math.min(view.ball.handoffTick, keep);
-      if (view.tick * view.tickMs >= read * view.tickMs + me.reactionMs) return pursue(view, carrier);
-      // Before his read a lineman attacks his gap, straight ahead to just across the line.
-      if (me.position === "DL") return toward(me.x, me.y, me.x, ir.defense.dlGapYards, 1);
-      if (me.position === "LB") return { move: { x: 0, y: -ir.defense.lbStepEffort }, action: null, target: null };
-      return { move: { x: 0, y: ir.defense.dbBackpedalEffort }, action: null, target: null };
-    },
+      return block(s);
+    }
+    if (carrier < 0) return STILL;
+    if (s.engagedWith >= 0) {
+      // Held: fight to shed, leaning toward the ball; grab the carrier if he is in reach.
+      const { move } = towardPlayer(s, carrier, 1);
+      if (distanceTo(s, carrier) <= ir.tackle.radiusYards) return { move, action: "tackle", target: idOf(s, carrier) };
+      return { move, action: "shed", target: idOf(s, s.engagedWith) };
+    }
+    // The read: the handoff, or the quarterback keeping (whichever comes first), so the defense
+    // chases whoever carries the ball even when the mesh never happens.
+    const keep = s.handoff.tick + ir.handoff.keepAfterTicks;
+    const read = s.handoffTick === null ? keep : Math.min(s.handoffTick, keep);
+    if (s.tick * s.tickMs >= read * s.tickMs + s.reactionMs) return pursue(s);
+    // Before his read a lineman attacks his gap, straight ahead to just across the line.
+    if (s.myPosition === "DL") return toward(s.myX, s.myY, s.myX, ir.defense.dlGapYards, 1);
+    if (s.myPosition === "LB") return { move: { x: 0, y: -ir.defense.lbStepEffort }, action: null, target: null };
+    return { move: { x: 0, y: ir.defense.dbBackpedalEffort }, action: null, target: null };
   };
 }

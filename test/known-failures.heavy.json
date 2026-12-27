@@ -102,7 +102,7 @@
     "since": "2026-12-19",
     "decision": "docs/DECISIONS.md, \"Milestone 3: binnedTv miss accepted, Joseph 2026-12-19, after one mechanism attempt\"",
     "expect": {
-      "message": "binnedTv: predicted 0.06166041410799889 actual 0 gap 0.06166041410799889 tolerance 0.03 (miss): expected 'miss' to be 'pass' // Object.is equality",
+      "message": "binnedTv: predicted 0.06165546184778733 actual 0 gap 0.06165546184778733 tolerance 0.03 (miss): expected 'miss' to be 'pass' // Object.is equality",
       "actualLines": [
         "miss"
       ]
