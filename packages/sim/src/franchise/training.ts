@@ -359,8 +359,12 @@ function choicesFor(state: FranchiseState, data: FranchiseData, playerId: string
   const held = sessionsOf(state, user).find((e) => e.week === openWeekOf(state)?.week);
   const reachable = starDistance(base, data, before)?.reachable === true;
   const stars = starRatings(data, position);
-  // His highest star rating first, so the first row is the one closest to star plays; the rest keep the file's order.
-  const rank = (rating: string): number => (stars.includes(rating) ? valueOf(before, rating) : -1);
+  // The star rating closest to star plays first, then the other star ratings under the threshold, those already there, and the rest in the file's order.
+  const { threshold } = data.game.engine.standouts;
+  const rank = (rating: string): number => {
+    const value = valueOf(before, rating);
+    return !stars.includes(rating) ? -200 : value < threshold ? value : value - 200 + 1;
+  };
   const ratings = [...(data.training.choices[position] ?? [])].sort((a, b) => rank(b) - rank(a));
   return ratings.map((rating) => {
     const blocked = closed(state) ?? trainBlock(base, data, user, playerId, rating);

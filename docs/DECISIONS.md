@@ -2931,6 +2931,7 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Joseph: "fix the interception leaders next". The cause is the sacks' one: a rating tilt of 0.03 and a star weight of 1.9 on the same man.
 - `credit.interceptorTilt` in roster-play.json is 0. No score changes. Bounds added to data/franchise/m5-leader-tolerances.json, committed alone before the first check run with them; the sack rows did not move.
 - Tuning, seeds 100011 to 100022: 0.005 gives a median leader of 9, on the bound; 0 gives 8, the real 7.5 over 17 games. Expected on the check seeds at 0: a median near 8, 2.3 men a season with 7 or more, 11 with 5 or more.
+- Check run 1, and the only one, seeds 1 to 20: every row passes. The leader's median is 8 and the most 13, on its bound; 2.35 men a season have 7 or more, 13.45 have 5 or more. The balance gate passes on the same seeds with every league figure unchanged but star plays, now +5.7% (SE 2.1%) against everything off, from +10.8%.
 - Cost: under 90, Ball Skills no longer decide who gets the pick, only how likely one is.
 
 ## Defense on Auto or Played (Joseph, 2026-12-25)
