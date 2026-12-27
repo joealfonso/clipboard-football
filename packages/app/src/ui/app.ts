@@ -4723,6 +4723,8 @@ export class App {
         return;
       }
     }
+    // Enter on the Credits link the keyboard reached (Tab) opens it: the browser's own action.
+    if (k === "Enter" && this.tabFocus && document.activeElement?.classList?.contains("credits-link") === true) return;
     // Franchise setup and team list keys (F3, F4), before the game's letter keys (M, L, D, T).
     if (this.game === null && this.franchiseKey(e)) return;
     // The draft room, its overlays and the franchise roster (slice 2): their lists and letter keys.
@@ -9895,6 +9897,9 @@ export class App {
               ["L", "Game log (drives and plays); L or Esc closes it"],
               ["Space", "Continue a dead ball"],
             ].map(([k, v]) => h("tr", {}, h("th", { class: "mono" }, k as string), h("td", {}, v as string))),
+            // The data licenses ask for credit where the game is shown (public/credits.html). A new
+            // tab, so a game in progress stays where it is; relative, so any base path works.
+            h("tr", {}, h("th", {}, "Credits"), h("td", {}, h("a", { class: "credits-link", href: "credits.html", target: "_blank", rel: "noopener" }, "Data sources and licenses"))),
           ),
         ];
       }

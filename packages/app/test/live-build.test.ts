@@ -49,10 +49,11 @@ afterAll(() => {
 });
 
 describe("2.3 the production build carries none of the spike", () => {
-  it("the default build (index.html only) has no live sim code, data or dev page", async () => {
+  it("the default build (index.html, and the credits page) has no live sim code, data or dev page", async () => {
     const out = await buildApp(false);
     expect([...out.keys()].some((n) => n.endsWith(".js"))).toBe(true);
-    expect([...out.keys()].some((n) => n.endsWith(".html") && n !== "index.html")).toBe(false);
+    // The game and its credits page (public/credits.html, 2026-12-27), and no other page.
+    expect([...out.keys()].filter((n) => n.endsWith(".html")).sort()).toEqual(["credits.html", "index.html"]);
     expect(found(out)).toEqual([]);
   }, 120000);
 
