@@ -172,9 +172,9 @@ describe("every pick of three games, as drawn", () => {
         const said = b.all().filter((e) => e.elements.length === 0 && e.textContent !== "").map((e) => e.textContent);
         expect([b.querySelector(".key")?.textContent, ...said.slice(1)].filter((t) => t !== word), at).toEqual([String(i + 1), title, ...(sub === "" ? [] : [sub])]);
         expect(b.textContent.endsWith(word), at).toBe(true);
-        // The pips say the same as the word, and only the word is read.
-        const pips = b.querySelector(".pips") as FakeEl;
-        expect([pips.getAttribute("aria-hidden"), pips.elements.filter((p) => p.has("on")).length], at).toEqual(["true", o.confidence]);
+        // The squares say the same as the word, and only the word is read.
+        const squares = b.querySelector(".home-squares") as FakeEl;
+        expect([squares.getAttribute("aria-hidden"), squares.elements.filter((p) => p.has("on")).length], at).toEqual(["true", o.confidence]);
         // Its name to a screen reader has every part, and its reason with its call first (FS7).
         expect(b.getAttribute("aria-label"), at).toBe([i + 1, title, ...(sub === "" ? [] : [sub]), word].join(", "));
         expect(b.getAttribute("aria-description")?.startsWith(`${title}: `), at).toBe(true);
