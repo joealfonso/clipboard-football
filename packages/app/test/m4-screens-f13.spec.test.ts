@@ -175,6 +175,9 @@ function endOfGame(save: FranchiseState, id: string): SeasonResult {
   return r.result;
 }
 
+/** Long enough to read Finish it for me's question: a quicker second press is ignored (touch.rowGuardMs). */
+const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 350));
+
 describe("F13 screen table: choices and decisions", () => {
   it("Pregame 4 choices with 1 decision (Start); on resume 5 choices with 2 decisions (Resume, Finish it for me); Final 2 with none", () => {
     const fresh = S.pregameScreen({ resume: false, ready: true });
@@ -247,6 +250,7 @@ describe("F13 in the App: gaps", () => {
     a.key("7");
     a.key("1");
     a.key("4");
+    await pause();
     a.key("4");
     expect(a.reqs("abandonUserGame")).toHaveLength(0);
     expect(a.top().id).toBe("hub");
@@ -313,6 +317,7 @@ describe("re-check: quit after a reload, restart, the F11 hold under Settings, t
     b.key("1");
     expect(b.top().id).toBe("pregame");
     b.key("4");
+    await pause();
     b.key("4");
     await b.settle();
     expect(b.top().id).toBe("hub");

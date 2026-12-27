@@ -218,5 +218,12 @@ describe("a franchise game", () => {
     expect(b.req()).toEqual(stuck);
     b.send({ op: "autoAnswerUserGame", seq: stuck.seq, stretch: true });
     expect(b.req()?.seq).toBeGreaterThan(stuck.seq);
+    // And by his own answer.
+    const c = open();
+    c.send({ op: "load", save: structuredClone(a.fs.current) });
+    c.send({ op: "startUserGame" });
+    expect(c.req()).toEqual(stuck);
+    c.answer([...scriptedAnswer(stuck).path]);
+    expect(c.req()?.seq).toBeGreaterThan(stuck.seq);
   });
 });

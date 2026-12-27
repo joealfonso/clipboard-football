@@ -270,7 +270,7 @@ describe("Roster: the order, snaps and the two keys", () => {
     w.want({ op: "startUserGame" }, "userGame");
     const busy = await new Rig().load(w.fs.current as FranchiseState);
     await busy.key("3");
-    for (const key of ["M", "A"]) expect(busy.row(key)).toMatchObject({ on: false, reason: "finish or quit your game first" });
+    for (const key of ["M", "A"]) expect(busy.row(key)).toMatchObject({ on: false, reason: "finish your game first" });
     const facts = { depth: true, hurt: [], order: { byUser: [], closed: "seasonOver" } } as unknown as RosterFacts;
     const wr = at(season, "WR");
     expect(L.orderKeys(facts, wr, wr[1])).toEqual({ move: "your season is over", auto: "your season is over" });

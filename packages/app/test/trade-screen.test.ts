@@ -76,7 +76,7 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
     expect(T.tradeClosedReason(closed("deadlinePassed"), "regularSeason", AFTER)).toBe(`trading closed after week ${AFTER}`);
     expect(T.tradeClosedReason(closed("postseason"), "playoffs", AFTER)).toBe("closed for the playoffs");
     expect(T.tradeClosedReason(closed("postseason"), "complete", AFTER)).toBe("the season is complete");
-    expect(T.tradeClosedReason({ code: "gameInProgress", gameId: "g" }, "regularSeason", AFTER)).toBe("finish or quit your game first");
+    expect(T.tradeClosedReason({ code: "gameInProgress", gameId: "g" }, "regularSeason", AFTER)).toBe("finish your game first");
     expect(T.tradeOpenNote(9)).toBe("Open until after week 9");
     expect(T.tradeHeaderLine({ tradeClosed: null, phase: "regularSeason", afterWeek: 9 })).toBe("Trading closes after week 9");
     expect(T.tradeHeaderLine({ tradeClosed: closed("postseason"), phase: "playoffs", afterWeek: 9 })).toBe("Closed for the playoffs.");
@@ -179,7 +179,7 @@ describe("screen models: the hub's Trades row and F10 under the caps", () => {
       S.hubScreen({ state, playoffs: false, trades: { open: true, note: T.tradeOpenNote(AFTER) } }),
       S.hubScreen({ state, playoffs: true, trades: { open: false, reason: "closed for the playoffs" } }),
     ]);
-    const trades = [null, "Add players from each roster.", "Finish this week's games first.", `Trading closed after week ${AFTER}.`, "Closed for the playoffs.", "The season is complete.", "Finish or quit your game first."].map((off) => S.tradeScreen({ partner: "Comets", unit: "Offense", proposeOff: off }));
+    const trades = [null, "Add players from each roster.", "Finish this week's games first.", `Trading closed after week ${AFTER}.`, "Closed for the playoffs.", "The season is complete.", "Finish your game first."].map((off) => S.tradeScreen({ partner: "Comets", unit: "Offense", proposeOff: off }));
     const models = [...hubs, ...trades, S.tradePartnerScreen({ empty: false }), S.tradePartnerScreen({ empty: true })];
     const saves = new Set(["hubPlay", "hubSim", "tradePropose"]);
     for (const m of models) {
@@ -459,7 +459,7 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
       [{ code: "windowClosed", reason: "deadlinePassed", openWeek: AFTER + 1, afterWeek: AFTER }, "regularSeason", `trading closed after week ${AFTER}`],
       [{ code: "windowClosed", reason: "postseason", openWeek: null, afterWeek: AFTER }, "playoffs", "closed for the playoffs"],
       [{ code: "windowClosed", reason: "postseason", openWeek: null, afterWeek: AFTER }, "complete", "the season is complete"],
-      [{ code: "gameInProgress", gameId: "g" }, "regularSeason", "finish or quit your game first"],
+      [{ code: "gameInProgress", gameId: "g" }, "regularSeason", "finish your game first"],
     ];
     for (const [closed, phase, words] of cases) {
       s.view = { ...open, tradeClosed: closed, phase };

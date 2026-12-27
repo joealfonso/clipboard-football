@@ -85,7 +85,7 @@ export interface OrderKeys {
 export function orderKeys(facts: Facts, players: readonly PlayerView[], at: PlayerView | undefined): OrderKeys | null {
   const order = facts?.order;
   if (order === undefined) return null;
-  const shut = order.closed === "gameInProgress" ? "finish or quit your game first" : order.closed === "seasonOver" ? "your season is over" : at === undefined ? "no players" : null;
+  const shut = order.closed === "gameInProgress" ? "finish your game first" : order.closed === "seasonOver" ? "your season is over" : at === undefined ? "no players" : null;
   if (shut !== null || at === undefined) return { move: shut, auto: shut };
   return {
     move: players.length < 2 ? `no one else at ${at.position}` : players[0]?.id === at.id ? "already first" : null,

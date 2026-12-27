@@ -354,7 +354,7 @@ export type HubTrades = { readonly open: true; readonly note: string } | { reado
  * without it the row is not drawn (the slice 3 hub). `guy`: row 6, your guy (docs/specs/m5-your-guy-design.md),
  * the hub's last free row; not drawn until the training view is in. `hurt`: the Roster row's note (docs/specs/m5-rosters-design.md), none when everyone is healthy.
  */
-export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly trades?: HubTrades; readonly guy?: { readonly label: string; readonly note?: string } | null; readonly hurt?: string | null }): ScreenModel {
+export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly restarted?: boolean; readonly trades?: HubTrades; readonly guy?: { readonly label: string; readonly note?: string } | null; readonly hurt?: string | null }): ScreenModel {
   const s = o.state;
   const play = ((): ScreenRow => {
     switch (s) {
@@ -384,7 +384,7 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
       case "game":
         return row("2", `Sim this ${unit}`, "hubSim", { note: "your game is simmed too" });
       case "inProgress":
-        return row("2", `Sim the rest of the ${unit}`, "hubSim", { note: "your game goes on from where you stopped" });
+        return row("2", `Sim the rest of the ${unit}`, "hubSim", o.restarted === true ? { on: false, reason: RESTARTED_REASON } : { note: "your game goes on from where you stopped" });
       case "bye":
       case "firstRoundBye":
       case "out":
@@ -529,7 +529,13 @@ export interface FranchisePregame {
   readonly finishing?: boolean;
   /** The resume row's note, from the peek (W4). */
   readonly resumeNote?: string;
+  /** This version dropped the game's answers and he has given none since: it can't be finished for him. */
+  readonly restarted?: boolean;
 }
+
+/** A game in progress whose answers this version couldn't keep (H4): the line, and why its sim rows are off. */
+export const RESTARTED_LINE = "Your game couldn't be resumed in this version. It starts again from kickoff.";
+export const RESTARTED_REASON = "it starts again from kickoff in this version";
 
 /**
  * The words for handing the rest of a franchise game in progress to the coach (Decision 14 as changed
@@ -557,7 +563,7 @@ export function pregameScreen(franchise?: FranchisePregame): ScreenModel {
         row("1", f.resume ? "Resume the game" : "Start", "start", start),
         row("2", "Your roster", "yourRoster"),
         row("3", "Their roster", "theirRoster"),
-        ...(f.resume ? [row("4", "Finish it for me", "frFinishGame", busy ?? { note: FINISH_GAME_NOTE })] : []),
+        ...(f.resume ? [row("4", "Finish it for me", "frFinishGame", busy ?? (f.restarted === true ? { on: false, reason: RESTARTED_REASON } : null) ?? { note: FINISH_GAME_NOTE })] : []),
         row("Esc", "Back", "back"),
       ],
     };

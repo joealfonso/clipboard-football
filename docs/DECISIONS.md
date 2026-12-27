@@ -2764,6 +2764,10 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Tested (sim-ahead-finish.test.ts): the same digest, box score, win probability series, season stats and franchise as End of the game from the same save, and the same as those answers given by hand; a playoff game goes to overtime until someone wins.
 - A game left at the opening toss defers, as the other teams' coaches do. The toss is the one call Sim ahead leaves to him.
 - `abandonUserGame` is still in the worker, and the app no longer sends it.
+- After review (2026-12-27), a game this version starts again from kickoff (H4): both rows are off, "it starts again from kickoff in this version", and the hub and Pregame say "Your game couldn't be resumed in this version. It starts again from kickoff.", until his first answer. Before, both rows simmed it from kickoff while saying it went on from where he stopped. The worker's `simGame` refuses it too.
+- Until that answer a save keeps the game as it was loaded, old answers and old build included, so a reload finds it restarted again. No new save field: an empty log under this build would look the same as a game left at the opening toss.
+- "Finish it for me" asks again once its question has left the screen, and a second press within `touch.rowGuardMs` (300 ms) asks again too.
+- Wording ruled 2026-12-27: "finish or quit your game first" is now "finish your game first" (Trades, Propose, Move up and Automatic), because a game can no longer be quit.
 
 ## Stats on screen, and leaving a game (PR 89 review, 2026-12-27)
 

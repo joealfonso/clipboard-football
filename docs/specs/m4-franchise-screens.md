@@ -619,7 +619,7 @@ Reads first: the face-off band (who you play next, in team colors, the largest t
 | `windowClosed`, `deadlinePassed` | "trading closed after week 9" |
 | `windowClosed`, `postseason`, phase `playoffs` | "closed for the playoffs" |
 | `windowClosed`, `postseason`, phase `complete` | "the season is complete" |
-| `gameInProgress` | "finish or quit your game first" |
+| `gameInProgress` | "finish your game first" |
 
 - Choices: 6. Decisions: Play, Sim. Room is left for one more row before the cap.
 
@@ -631,7 +631,7 @@ States:
 |---|---|
 | Bye week (no game of yours in `schedule` for `openWeek`) | No band. A stage line in `type.result`: "Bye week." Row 1 is off: "no game this week". Row 2 reads "Sim the week" |
 | Your game is final, others in the week are not (C2) | No band. "Your game: Herons 24, Otters 17." Row 1 off: "your game is final". Row 2 "Sim the rest of the week". Trades off ("finish this week's games first") |
-| Game in progress (`inProgress` set) | Row 1 "Resume the game", note from `peekUserGame` ("Comets 7, Herons 10, 2nd 14:53"; "Coin toss" when not `started`; no note while the peek is null or pending). Row 2 "Sim the rest of the week" (or "round"), note "your game goes on from where you stopped" (Decision 14) |
+| Game in progress (`inProgress` set) | Row 1 "Resume the game", note from `peekUserGame` ("Comets 7, Herons 10, 2nd 14:53"; "Coin toss" when not `started`; no note while the peek is null or pending). Row 2 "Sim the rest of the week" (or "round"), note "your game goes on from where you stopped" (Decision 14). A game this version starts again from kickoff (H4): off, "it starts again from kickoff in this version", with the line "Your game couldn't be resumed in this version. It starts again from kickoff." above the rows, until your first answer; Pregame's row 4 the same |
 | Playoffs, you are in | The week reads the round's name (`BracketRound.name` for `openRound`). The band carries each seed before the city (`bracket` seeds). The standings sheet becomes your conference's seeds |
 | Playoffs, you are out | A stage line: "Your season is over. 9-8, 3rd in the Founders Conference North." Row 1 off: "your season is over". Row 2 "Sim the round" |
 | You have a first-round bye (`BracketRound.byes`) | As Bye week, with "First-round bye." |
@@ -651,7 +651,7 @@ Needs from the sim:
 - Seed today or outside: `standings` (`ConferenceStanding.seeds`), any week.
 - In-progress game's summary: `peekUserGame` (W4).
 - Trade deadline and window: `SeasonView.afterWeek` (W1), `SeasonView.tradeClosed`.
-- Commands: `startUserGame`, `simGame` (per game, F11), `abandonUserGame` (Pregame's quit path, existing).
+- Commands: `startUserGame`, `simGame` (per game, F11), `abandonUserGame` (existing; no longer sent).
 
 ## F7m. Franchise menu
 

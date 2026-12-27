@@ -8,7 +8,7 @@ import { loadFranchise, readJson } from "../../../scripts/franchise/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseReply, FranchiseRequest, FromWorker, SeasonView, ToWorker } from "../src/engine/protocol";
 import type { DecisionAnswer, DecisionRequest, GameEvent } from "../src/engine/types";
-import { FINISH_GAME_ASK, type ScreenModel } from "../src/ui/screens";
+import { FINISH_GAME_ASK, RESTARTED_LINE, RESTARTED_REASON, type ScreenModel } from "../src/ui/screens";
 import { drawingStubs, flush, installBrowser, type GameNow } from "./auto-defense-support";
 import { appHarness } from "./fake-dom";
 import { simGame } from "./sim-games";
@@ -305,6 +305,56 @@ async function out(a: AppPage): Promise<void> {
 }
 const simmedGames = (a: AppPage): string[] => a.sent.flatMap((r) => (r.op === "simGame" ? [r.gameId] : []));
 
+/** The save as another version of the game wrote it: this one drops the game's answers (H4). */
+function older(save: FranchiseState): FranchiseState {
+  const held = save.userGameInProgress as NonNullable<FranchiseState["userGameInProgress"]>;
+  return { ...structuredClone(save), userGameInProgress: { ...held, build: { ...held.build, codeHash: "9".repeat(64) } } };
+}
+/** Longer than the guard on a quick second press (touch.rowGuardMs). */
+const later = (): void => void vi.advanceTimersByTime(1000);
+
+describe("a game this version starts again from kickoff, in the worker", () => {
+  it("simGame refuses it until he has answered, and changes nothing", () => {
+    const save = older(mid.save);
+    const p = new Page(save);
+    const id = gameId(save);
+    const refused = (): void => {
+      const before = structuredClone(p.state);
+      expect(p.want({ op: "simGame", gameId: id }, "sim")).toMatchObject({ played: [], stopped: true, failed: { gameId: id } });
+      expect(p.state).toEqual(before);
+    };
+    refused();
+    // Started and shown, but nothing answered yet.
+    let r = p.want({ op: "startUserGame" }, "userGame");
+    refused();
+    // Two answers: from here it goes on from where he stops, as End of the game does.
+    for (let n = 0; n < 2; n++) r = p.want(byHand(r.request as DecisionRequest, 3), "userGame");
+    const now = p.want({ op: "save" }, "saved").save;
+    expect(now.userGameInProgress?.log).toHaveLength(2);
+    expect(p.want({ op: "simGame", gameId: id }, "sim").failed).toBeNull();
+    expect(stored(p.state, id).digest).toBe(endOfGame(now).result.digest);
+  });
+
+  it("a save before his first answer keeps the game as it was, so a reload refuses it again", () => {
+    const save = older(mid.save);
+    const p = new Page(save);
+    p.want({ op: "startUserGame" }, "userGame");
+    const again = p.want({ op: "save" }, "saved").save;
+    expect(again.userGameInProgress).toEqual(save.userGameInProgress);
+    const q = new Page();
+    expect(q.want({ op: "load", save: structuredClone(again) }, "opened").userGame).toBe("restarted");
+    expect(q.want({ op: "simGame", gameId: gameId(save) }, "sim").failed).not.toBeNull();
+  });
+
+  it("the same when the log can't be replayed by the build that wrote it", () => {
+    const held = mid.save.userGameInProgress as NonNullable<FranchiseState["userGameInProgress"]>;
+    const p = new Page({ ...structuredClone(mid.save), userGameInProgress: { ...held, log: [{ seq: 1, path: ["nonsense"] }, ...held.log.slice(1)] } });
+    expect(p.want({ op: "startUserGame" }, "userGame").restarted).toBe(true);
+    expect(p.want({ op: "simGame", gameId: held.gameId }, "sim").failed).not.toBeNull();
+    expect(p.state.userGameInProgress?.log).toEqual([]);
+  });
+});
+
 describe("the App", () => {
   beforeAll(() => vi.useFakeTimers());
   beforeEach(() => installBrowser());
@@ -369,6 +419,11 @@ describe("the App", () => {
     expect(shown).toBe(1);
     expect(a.status()).toBe(FINISH_GAME_ASK);
     expect(simmedGames(a)).toEqual([]);
+    // Too quick to be an answer: it asks again.
+    a.key("4");
+    expect(a.status()).toBe(FINISH_GAME_ASK);
+    expect(simmedGames(a)).toEqual([]);
+    later();
     a.key("4");
     // Nothing starts, repeats or leaves while it is out.
     expect(a.rows()[0]).toContain("off|finishing your game");
@@ -391,6 +446,7 @@ describe("the App", () => {
     a.key("1");
     await a.reply();
     a.key("4");
+    later();
     a.key("4");
     const undo = breakAfter(5);
     await a.reply();
@@ -401,6 +457,106 @@ describe("the App", () => {
     await a.reply();
     expect(a.game().request).toEqual(mid.step.request);
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["Your roster and back", ["2", "Escape"]],
+    ["Their roster and back", ["3", "Escape"]],
+    ["the hub and back", ["Escape", "1"]],
+  ])("Finish it for me asks again after %s", async (_name, keys) => {
+    const a = await hub(mid.save);
+    a.key("1");
+    await a.reply();
+    a.key("4");
+    for (const k of keys) {
+      a.key(k);
+      await a.reply();
+    }
+    expect(a.top()).toBe("pregame");
+    expect(a.status()).toBe("");
+    later();
+    a.key("4");
+    expect(a.status()).toBe(FINISH_GAME_ASK);
+    expect(simmedGames(a)).toEqual([]);
+    later();
+    a.key("4");
+    expect(simmedGames(a)).toEqual([gameId(mid.save)]);
+  });
+
+  it.each(["1", "2"])("pressing %s on the hub as his game is finished: it is already final there", async (key) => {
+    const id = gameId(mid.save);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const box: { a?: AppPage; rows?: string[] } = {};
+    // The save goes out with the reply that opens the hub, before the season is read again.
+    const a = await hub(mid.save, (r) => {
+      if (r.op !== "save" || box.a?.top() !== "hub" || box.rows !== undefined) return;
+      box.rows = box.a.rows();
+      box.a.key(key);
+    });
+    box.a = a;
+    a.key("1");
+    await a.reply();
+    a.key("4");
+    later();
+    a.key("4");
+    await a.reply();
+    expect(box.rows?.[0]).toContain("off|your game is final");
+    expect(box.rows?.[1]).toBe("2|Sim the rest of the week|on|");
+    expect(simmedGames(a).filter((g) => g === id)).toHaveLength(1);
+    expect(a.top()).toBe(key === "1" ? "hub" : "weekResults");
+    expect(simmedGames(a).length).toBe(key === "1" ? 1 : weekSize());
+    expect(error).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+  /** The games of the open week, his included. */
+  const weekSize = (): number => mid.save.season.schedule.filter((g) => g.week === 3).length;
+
+  describe("after an update that restarts his game", () => {
+    const words = (a: AppPage): string => a.h.call<{ textContent: string }>("menuFrame").textContent;
+    const off = (label: string, key: string): string => `${key}|${label}|off|${RESTARTED_REASON}`;
+
+    it.each([["week", () => mid.save], ["round", () => partWay(playoffs, (_r, n) => n === 30).save]] as const)("the hub and Pregame say so, and neither row sims it (the %s)", async (unit, save) => {
+      const a = await hub(older(save()));
+      expect(words(a)).toContain(RESTARTED_LINE);
+      expect(a.rows()[1]).toBe(off(`Sim the rest of the ${unit}`, "2"));
+      a.key("2");
+      await a.reply();
+      expect(a.top()).toBe("hub");
+      a.key("1");
+      await a.reply();
+      expect(words(a)).toContain(RESTARTED_LINE);
+      expect(a.rows()[3]).toBe(off("Finish it for me", "4"));
+      a.key("4");
+      later();
+      a.key("4");
+      await a.reply();
+      expect(a.top()).toBe("pregame");
+      expect(simmedGames(a)).toEqual([]);
+    });
+
+    it("both come on once he has answered, not when he has only pressed Start; a reload between keeps them off", async () => {
+      const first = await hub(older(mid.save));
+      await resume(first);
+      expect(first.status()).toBe(RESTARTED_LINE);
+      first.h.call("leaveFranchiseGame");
+      await first.reply();
+      expect(first.rows()[1]).toBe(off("Sim the rest of the week", "2"));
+      const a = await hub(first.record());
+      expect(a.rows()[1]).toBe(off("Sim the rest of the week", "2"));
+      expect(words(a)).toContain(RESTARTED_LINE);
+      await resume(a);
+      a.h.call("sendAnswer", a.game(), scriptedAnswer(a.game().request as DecisionRequest, 3));
+      await a.reply();
+      a.h.call("leaveFranchiseGame");
+      await a.reply();
+      expect(a.rows()[1]).toBe("2|Sim the rest of the week|on|your game goes on from where you stopped");
+      expect(words(a)).not.toContain(RESTARTED_LINE);
+      const left = a.record();
+      expect(left.userGameInProgress?.log).toHaveLength(1);
+      a.key("2");
+      await a.reply();
+      expect(stored(a.record(), gameId(left)).digest).toBe(endOfGame(left).result.digest);
+    });
   });
 
   it("a press in the moment after Quit to the hub, before the season is read again, still can't sim his game from kickoff", async () => {

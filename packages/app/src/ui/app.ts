@@ -90,6 +90,7 @@ import {
   pregameScreen,
   FINISH_GAME_ASK,
   FINISH_GAME_ASK_TOUCH,
+  RESTARTED_LINE,
   ratingDetailScreen,
   rosterScreen,
   saveErrorScreen,
@@ -563,8 +564,8 @@ interface FranchisePlay {
   matchup: Matchup | null;
   /** startUserGame is out: Start waits. */
   starting: boolean;
-  /** Finish it for me was pressed once: the next press sends it (FINISH_GAME_ASK). */
-  finishArmed: boolean;
+  /** When Finish it for me last asked (FINISH_GAME_ASK), while its question is on the status line; else null. */
+  finishAskedAt: number | null;
   /** Its simGame is out: nothing on Pregame starts or leaves. */
   finishing?: boolean;
   /** The handed-in result, once the game is final. */
@@ -3376,7 +3377,7 @@ export class App {
     const st = this.hubNow();
     if (st === null) return hubScreen({ state: "loading", playoffs: false, trades: this.hubTrades() });
     const note = this.resumeNote();
-    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }), trades: this.hubTrades(), guy: hubGuy(this.training(), this.health()?.roster), hurt: rosterNote(this.health()) });
+    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }), restarted: this.gameRestarts(), trades: this.hubTrades(), guy: hubGuy(this.training(), this.health()?.roster), hurt: rosterNote(this.health()) });
   }
 
   /** F7's Trades row (slice 4): open until the deadline (W1), else off with the reason for `tradeClosed` (FR21). */
@@ -3385,6 +3386,16 @@ export class App {
     if (v === null) return { open: false, reason: "loading the season" };
     const reason = tradeClosedReason(v.tradeClosed, v.phase, v.afterWeek);
     return reason === null ? { open: true, note: tradeOpenNote(v.afterWeek) } : { open: false, reason };
+  }
+
+  /** His game in progress starts again from kickoff: this version dropped its answers, and he has given none since (H4). */
+  private gameRestarts(): boolean {
+    return this.fr.gameRestarted && this.fr.season?.view?.inProgress != null;
+  }
+
+  /** The line that says so on the hub and Pregame, above their choices. */
+  private restartLine(): HTMLElement[] {
+    return this.gameRestarts() ? [h("p", { class: "restart-line" }, RESTARTED_LINE)] : [];
   }
 
   /** W4's note for the game in progress ("Comets 7, Herons 10, 2nd 14:53"); none while the peek is out or null. */
@@ -3542,8 +3553,6 @@ export class App {
     const id = w.running;
     w.running = null;
     s.view = res.view;
-    // A restarted game finished here: the next one starts without its line.
-    if (res.view.inProgress === null) this.fr.gameRestarted = false;
     this.noteSeason();
     for (const r of res.played) w.results.set(r.gameId, r);
     if (res.played.length > 0) this.frSend({ op: "save" }, "weekSave");
@@ -3592,7 +3601,7 @@ export class App {
     const me = this.userTeamId();
     if (s === null || st === null || st.game === null || me === null || (st.kind !== "game" && st.kind !== "inProgress")) return;
     const game = st.game;
-    s.play = { game, human: game.home === me ? "home" : "away", resume: st.kind === "inProgress", summaries: new Map(), matchup: null, starting: false, finishArmed: false, result: null };
+    s.play = { game, human: game.home === me ? "home" : "away", resume: st.kind === "inProgress", summaries: new Map(), matchup: null, starting: false, finishAskedAt: null, result: null };
     // The quick-play Pregame reads this.matchup and this.human (its band, tale of the tape and rosters).
     this.matchup = null;
     this.human = s.play.human;
@@ -3638,7 +3647,11 @@ export class App {
       return true;
     }
     if (intent === "gameFinish") {
-      this.fr.gameRestarted = false;
+      // The hub reads the season with his game final at once, not when it is next asked.
+      if (res.op === "sim" && this.fr.season !== null) {
+        this.fr.season.view = res.view;
+        this.noteSeason();
+      }
       const r = res.op === "sim" ? res.played[0] : undefined;
       if (r !== undefined) {
         this.frSend({ op: "save" }, "gameSave");
@@ -3685,6 +3698,8 @@ export class App {
       return true;
     }
     if (res.op !== "userGame" || play === null || play.matchup === null) return false;
+    // An answer of his is in: from here the restarted game goes on from where he stops.
+    if (intent === "gameAnswer") this.fr.gameRestarted = false;
     if (intent === "gameStart" && !play.resume) {
       // Starting trained the week, so Pregame's rosters are a training behind: ask both again before the
       // first step. A game resumed was trained when it started, before Pregame asked.
@@ -3705,9 +3720,9 @@ export class App {
     if (res.seed !== undefined && play.matchup.seed !== res.seed) play.matchup = { ...play.matchup, seed: res.seed };
     if (res.result !== null) play.result = res.result;
     // Dropped by the load (another build's log) or by the start (a log this build couldn't replay).
-    const restarted = res.restarted || this.fr.gameRestarted;
-    this.fr.gameRestarted = false;
-    if (restarted) this.status = "Your game couldn't be resumed in this version. It starts again from kickoff.";
+    // It stays so until his first answer (onGameReply).
+    this.fr.gameRestarted ||= res.restarted;
+    if (this.fr.gameRestarted) this.status = RESTARTED_LINE;
     const step: StepIn = { matchup: play.matchup, human: res.human, events: res.events, request: res.request, state: res.state, save: null, resumed: res.resumed, drive: res.drive ?? null, endedDrive: res.endedDrive ?? null, franchise: res.gameId, ...(res.injuries === undefined ? {} : { injuries: res.injuries }) };
     this.queue = this.queue.then(() => this.onStep(step)).catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: play.matchup?.seed ?? null, playCount: this.game?.state?.playCount ?? null }));
     // The state now holds this answer (or the handed-in game): store it.
@@ -3719,7 +3734,7 @@ export class App {
     const play = this.franchisePlay();
     if (play === null || play.matchup === null || play.starting || play.finishing === true) return;
     play.starting = true;
-    play.finishArmed = false;
+    play.finishAskedAt = null;
     this.frSend({ op: "startUserGame" }, "gameStart");
     // Starting the game settles the week's training: his ratings and his star plays as they now stand.
     this.askTraining();
@@ -3733,15 +3748,17 @@ export class App {
    */
   private finishFranchiseGame(): void {
     const play = this.franchisePlay();
-    if (play === null || !play.resume || play.starting || play.finishing === true) return;
-    if (!play.finishArmed) {
-      play.finishArmed = true;
+    if (play === null || !play.resume || play.starting || play.finishing === true || this.gameRestarts()) return;
+    // The second of two quick presses is no answer to a question he hasn't read: it asks again, and the guard starts over.
+    const asked = play.finishAskedAt;
+    if (asked === null || performance.now() - asked < (this.motion?.touch.rowGuardMs ?? 0)) {
+      play.finishAskedAt = performance.now();
       this.status = this.touchPhone() ? FINISH_GAME_ASK_TOUCH : FINISH_GAME_ASK;
       this.render();
       this.revealStatus();
       return;
     }
-    play.finishArmed = false;
+    play.finishAskedAt = null;
     play.finishing = true;
     this.status = "";
     this.frSend({ op: "simGame", gameId: play.game.id }, "gameFinish");
@@ -6068,6 +6085,9 @@ export class App {
     }
     // A key with no row (Esc on the main menu) changes nothing, the status line included.
     if (picked.t === "none") return;
+    // Finish it for me stays asked only while its question is still what the screen says.
+    const play = this.franchisePlay();
+    if (play !== null && (top.id !== "pregame" || (this.status !== FINISH_GAME_ASK && this.status !== FINISH_GAME_ASK_TOUCH))) play.finishAskedAt = null;
     this.status = "";
     if (picked.t === "reason") {
       this.noteClosedPress(top, key);
@@ -8329,7 +8349,7 @@ export class App {
         const play = this.franchisePlay();
         if (play === null) return pregameScreen();
         const note = play.resume ? this.resumeNote() : undefined;
-        return pregameScreen({ resume: play.resume, ready: play.matchup !== null, starting: play.starting, finishing: play.finishing === true, ...(note === undefined ? {} : { resumeNote: note }) });
+        return pregameScreen({ resume: play.resume, ready: play.matchup !== null, starting: play.starting, finishing: play.finishing === true, restarted: this.gameRestarts(), ...(note === undefined ? {} : { resumeNote: note }) });
       }
       case "roster":
         return rosterScreen({ team: this.teamOf(top.team)?.name ?? "", unit: top.unit, empty: this.rosterIds(top.team, top.unit).length === 0 });
@@ -9124,6 +9144,7 @@ export class App {
       { class: `menu-frame dashboard hub-frame${this.health() === undefined ? "" : " lineups"}` },
       h("div", { class: "hub-head" }, title, place === "" ? null : h("span", { class: "note" }, place), week === null ? null : h("span", { class: "hub-week" }, week)),
       ...state,
+      ...this.restartLine(),
       // The choices come right after the band; a sideways phone has them at the right, beside the table.
       h("div", { class: "hub-cols" }, ...(this.short() ? [side, rows] : [rows, side])),
       status,
@@ -9145,7 +9166,7 @@ export class App {
     // "Your season is over. 11-6, 1st in the ..." already says the place.
     const said = matchup === null && o.state.some((el) => (el.textContent ?? "").includes(o.place));
     const place = said ? null : h("p", { class: "hub-place" }, o.place);
-    const body = h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": "Your season" }, ...(matchup === null ? o.state : []), h("div", { class: "hub-standing" }, matchup === null ? null : o.title, place), o.side);
+    const body = h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": "Your season" }, ...(matchup === null ? o.state : []), ...this.restartLine(), h("div", { class: "hub-standing" }, matchup === null ? null : o.title, place), o.side);
     return h("div", { class: `menu-frame stage-frame hero${this.health() === undefined ? "" : " lineups"}`, "data-screen": "hub" }, hero, this.growText(body), h("section", { class: "sf-dock", "aria-label": "Franchise" }, o.rows, o.status), this.footer(false));
   }
 
@@ -12084,7 +12105,7 @@ export class App {
       return s === undefined ? this.unitAverage(m[side].pool, u) : Math.round(s.averages[TRADE_UNITS[i] ?? "offense"] ?? 0);
     };
     const rows = UNITS.map((u, i) => ({ label: u, away: value("away", u, i), home: value("home", u, i) }));
-    return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill }, teams.away.ring)];
+    return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill }, teams.away.ring), ...(play === null ? [] : this.restartLine())];
   }
 
   /**

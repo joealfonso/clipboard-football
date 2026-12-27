@@ -149,6 +149,9 @@ async function play(a: A, max = Infinity): Promise<number> {
 
 // ---------------------------------------------------------------- the worker's side
 
+/** Long enough to read Finish it for me's question: a quicker second press is ignored (touch.rowGuardMs). */
+const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 350));
+
 describe("F13 worker: the userGame reply's seed and drive, and the franchise box score", () => {
   it("seed is the game's seed (the handed-in result's), drive is the open drive or null, and box answers for the game in progress and the one just finished", () => {
     let last: FromWorker | null = null;
@@ -387,6 +390,7 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     a.key("4");
     expect(a.app["status"]).toBe(S.FINISH_GAME_ASK);
     expect(a.reqs("simGame")).toHaveLength(0);
+    await pause();
     a.key("4");
     expect(a.reqs("simGame")).toHaveLength(1);
     expect(a.reqs("abandonUserGame")).toHaveLength(0);
@@ -549,10 +553,21 @@ describe("a game in progress opened under another build: the app says it starts 
     expect(b.app["status"]).not.toBe(RESTARTED);
   });
 
+  /** The restarted game started, a few answers given, then back to the hub: only now can it be finished for him. */
+  async function answerSome(b: A): Promise<void> {
+    await start(b);
+    await play(b, 5);
+    b.hh.call("leaveFranchiseGame");
+    b.pump();
+    expect(b.top().id).toBe("hub");
+  }
+
   it("doesn't carry it to the next game when the restarted one is finished for him", async () => {
     const b = reload(midGame, nextBuild);
+    await answerSome(b);
     b.key("1");
     b.key("4");
+    await pause();
     b.key("4");
     expect(b.reqs("simGame")).toHaveLength(1);
     // The rest of the week, and any bye after it, until the next game of his.
@@ -567,6 +582,7 @@ describe("a game in progress opened under another build: the app says it starts 
 
   it("doesn't carry it to the next game when the hub's row finished the restarted one", async () => {
     const b = reload(midGame, nextBuild);
+    await answerSome(b);
     for (let n = 0; n < 5 && (n === 0 || b.fr().season.view.userGame === null); n++) {
       b.key("2");
       b.key(" ");
