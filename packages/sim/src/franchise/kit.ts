@@ -9,7 +9,8 @@
 // builds it from the state for every season, playoff and session call; pass `state.settings`
 // here to get the same kit. One kit per data bundle and set of switches is kept, so repeated
 // calls return the same object (and the title game's neutral copy, playoffs.ts, is made once).
-// The M3 switches (playbook, coach styles) are stored but not read: M3 is not built.
+// The coach styles switch is no part of the kit: it decides the coaches, which games.ts gameSetup reads.
+// The playbook switch is stored but not read: play designs are not built.
 
 import type { FranchiseData, FranchiseSettings } from "../../../shared/src/franchise";
 import { prepareGame } from "../loop/play";

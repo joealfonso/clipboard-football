@@ -97,11 +97,14 @@ async function quick(save: SaveData): Promise<Rig> {
 const prep = prepareFranchise({ ok: true, data: loadFranchise(), franchiseDataHash: "3".repeat(64) }, "1".repeat(64), "2".repeat(64));
 function franchiseWorker(save?: FranchiseState): { w: (m: ToWorker) => FromWorker[]; ask(r: FranchiseRequest): FranchiseReply; state(): FranchiseState } {
   let out: FromWorker[] = [];
+  // Quick play's games run beside it, as in the app's worker.
+  const other = quickWorker();
   const fs = new FranchiseSession(prep, (m) => out.push(structuredClone(m)));
   const w = (m: ToWorker): FromWorker[] => {
     out = [];
-    if (m.t === "box") fs.box(m.tag);
-    else if (m.t === "franchise") {
+    if (m.t === "box" && m.franchise === true) fs.box(m.tag);
+    else if (m.t !== "franchise") return other(m);
+    else {
       fs.handle(structuredClone(m.req));
       return out.map((o) => (o.t === "franchise" && m.id !== undefined ? { ...o, id: m.id } : o));
     }
@@ -298,5 +301,79 @@ describe.each(modes as unknown as { name: string; salt: number; open(s: unknown)
     expect(r.boxes()).toBe(1);
     expect(r.text("endBody")).toContain("Top players");
     expect(sheet()).toContain(wantYards(r));
+  });
+
+  const act = (r: Rig, action: string): void => void r.h.call("act", (r.h.app["stack"] as unknown as unknown[]).at(-1), { key: "", label: "", on: true, action });
+  const inGame = (r: Rig): boolean => r.h.app["game"] !== null && r.request() !== null;
+  /** The way back to the game he left: the main menu's Continue, or the hub's Resume the game and Pregame's Start. */
+  const goBack = async (r: Rig): Promise<void> => {
+    if (m.name === "quick play") (r.h.app as unknown as { client: { send(m: ToWorker): void } }).client.send({ t: "resume", save: saves.at as SaveData });
+    else {
+      r.h.call("openPregame");
+      await r.deliver();
+      expect(r.top()).toBe("pregame");
+      r.h.call("startFranchiseGame");
+    }
+    await r.deliver();
+  };
+  const reached = [
+    ["by playing", async () => {
+      const r = await m.open(saves.before);
+      await next(r);
+      return r;
+    }],
+    ["after a reload", () => m.open(saves.at)],
+  ] as const;
+
+  for (const [how, get] of reached) {
+    const quit = async (): Promise<Rig> => {
+      const r = await get();
+      expect(r.top()).toBe("halftime");
+      act(r, "pause");
+      expect(r.top()).toBe("pause");
+      act(r, m.name === "quick play" ? "quit" : "frQuit");
+      await r.deliver();
+      expect(r.h.app["game"]).toBeNull();
+      expect(r.top()).toBe(m.name === "quick play" ? "title" : "hub");
+      return r;
+    };
+
+    it(`Halftime reached ${how}: quit, then back to the same game, which opens at Halftime and goes on`, async () => {
+      const r = await quit();
+      await goBack(r);
+      expect(r.top()).toBe("halftime");
+      act(r, "continue");
+      await flush();
+      expect(r.top()).toBe("game");
+      const seq = r.request()?.seq as number;
+      await next(r);
+      expect(r.request()?.seq).toBeGreaterThan(seq);
+    });
+
+    it(`Halftime reached ${how}: quit, then a new game starts`, async () => {
+      const r = await quit();
+      const stack = r.h.app["stack"];
+      await flush();
+      // What was left does nothing more.
+      expect(r.h.app["stack"]).toBe(stack);
+      if (m.name !== "quick play") act(r, "title");
+      (r.h.app as unknown as { client: { send(m: ToWorker): void } }).client.send({ t: "newGame", leagueSeed: 2026, seed: 99, human: "home" });
+      await r.deliver();
+      expect(inGame(r)).toBe(true);
+      expect(r.top()).toBe("game");
+      expect(r.events()).toEqual([]);
+      expect((r.h.app["game"] as unknown as GameNow).matchup.seed).toBe(99);
+    });
+  }
+
+  it("a sim error at Halftime doesn't hold up the game after it", async () => {
+    const r = await m.open(saves.at);
+    r.h.call("showSimError", { name: "Error", message: "x", seed: null, playCount: null });
+    await flush();
+    expect(r.top()).toBe("simError");
+    (r.h.app as unknown as { client: { send(m: ToWorker): void } }).client.send({ t: "newGame", leagueSeed: 2026, seed: 99, human: "home" });
+    await r.deliver();
+    expect(r.top()).toBe("game");
+    expect((r.h.app["game"] as unknown as GameNow).matchup.seed).toBe(99);
   });
 });
