@@ -109,14 +109,16 @@ Counts ("7 of their 9 snaps") and ratings are facts and stay. "Rarely" also help
 
 Top to bottom, in the calling card:
 
-1. Label: "Coordinator's picks" (or FS4's label). Beside it, the coordinator's name and the rating that judges this advice, from `coach.judgedBy`: "D. Marsh, Play calling 71" or "Game management 64".
+1. Label: "Coordinator's picks" (or FS4's label). Beside it, the coordinator's name and the rating that judges this advice, from `coach.judgedBy`: "Jory Montclair, Play calling 71" or "Jory Montclair, Game management 64". The name is always the full name. When the line is too narrow, the rating's label and number go together, never leaving a bare number, then the name if it still doesn't fit. Screen readers always get all of it (ruling, 2026-12-27).
 2. The clock line, only when there is clock advice.
-3. Up to three pick cards in one row: number, today's art, the play as the title, the formation or package under it, then confidence as pips and a word: "Leans", "Likes it", "Strong pick" (1, 2, 3). No design name (CR13).
-4. The reason line, up to two lines, and "W Why". When `closeCall` is true and pick 1's reason shows, it leads with "Close call between 1 and 2."
+3. Up to three pick cards in one row: number, today's art, the play as the title, the formation or package under it, then confidence as three small squares and a word: "Leans", "Likes it", "Strong pick" (1, 2, 3). No design name (CR13).
+4. The reason line, up to three lines, four in text rows, and "W Why" (ruling, 2026-12-27: the space fits the sentences, not the sentences the space). A longer one still shows whole. The line is as tall as the tallest it can show on this screen, so nothing moves when the highlight does. The call's name is in a heavier weight. When `closeCall` is true and pick 1's reason shows, it leads with "Close call between 1 and 2."
 5. 4 All calls, 5 Same call and T Timeout, in two columns when the labels fit on one line, else one. The call that Same call repeats is a note under its label.
-6. The status line.
+6. Status has no row of its own. "Working..." and messages from a key press show in the reason line's place, over the reason, until the next key. Only the storage warning, which stays up, has a strip, 28 px under the fixed rows. One that comes up while Home shows is a message first and has its strip from the next Home on, so no row moves under the pointer.
 
-When it doesn't fit, in this order: shrink the art to its floor; draw the picks as text rows; use tight rows; scroll inside the card with the highlighted row in view. Nothing is cut with an ellipsis. At 1280x720 and 100% text it must not scroll in either layout. Text rows start at 1024x600 or at 150% text.
+When it doesn't fit, in this order: shrink the art to its floor; use tight rows; draw the picks as text rows; scroll inside the card with the highlighted row in view (ruling, 2026-12-27: tight rows keep the play art longer). Nothing is cut with an ellipsis. At 1280x720 and 100% text it must not scroll in either layout. Text rows start at 1024x600 or at 150% text.
+
+Cards or text rows go by the window and the text size, not by the snap (ruling, 2026-12-27). The choice comes from a fixed reserve: three slots, the art's floor and the usual height of the reason. So words longer than the reserve take their room from the art, which can then go under its floor. A pick with no card art, such as a kick, makes its screen text rows. On the wide stage the slab above Home can also grow, for the score by quarter on a quarter's first call or for "& GOAL" on two lines, and Home goes by the height that is left.
 
 Home counts as the first Pre-snap state: the board shows the last play until the first highlight change, hover or press. The scrub bar works there as it does on today's first screen.
 
@@ -198,12 +200,12 @@ Rules: a factor that didn't come has no row and isn't mentioned. The most common
 | Franchise game | The player's coordinator comes with each recommendation. The opponent's isn't sent today: see "Protocol and data" |
 | Styles off (older franchises) | No row or sentence about the opponent's coordinator, and no note that it is missing |
 | Defense on Auto | No Home and no ask. A brings Home back with a fresh ask |
-| Long names | Names and labels wrap. The coordinator line drops the rating's label before the name. Test with a 24-letter surname |
-| 200% text | Text rows, one column, scroll inside the card. Every word is readable. On phones, one tile a line |
+| Long names | Names and labels wrap. The coordinator line drops the whole rating before the name. Test with a 24-letter surname |
+| 200% text | Text rows, with confidence beside the formation where a title would break, one column, scroll inside the card. Every word is readable. On phones, one tile a line |
 | 1024x600 | Text rows. It may scroll, as today's Play type already overflows there. The highlighted row is always in view |
 | Reduced motion | Picks appear and Why opens with a cut. Without it, use today's panel motion and nothing new |
 | Keyboard only | Every action has a key. Tab reaches picks, Why, 4, 5, T in reading order. Focus follows the highlight, and returns to where it was when Why closes |
-| Screen reader | On arrival, one polite message: "Coordinator's picks. 1, Short pass, Shotgun, likes it. Coaches go to..." and the clock line first if there is one. A highlight change reads that pick, its confidence and its reason. Pips are hidden; the word is read. Why is a dialog with a title, and its tabs are tabs |
+| Screen reader | On arrival, one polite message: "Coordinator's picks. 1, Short pass, Shotgun, likes it. Coaches go to..." and the clock line first if there is one. A highlight change reads that pick, its confidence and its reason. The squares are hidden; the word is read. Why is a dialog with a title, and its tabs are tabs |
 
 Replies: the worker sends one `recommendation` for each `recommend`, in order, and quick play and a franchise can share a `seq`. The app keeps a queue of what it asked (game and seq), takes replies first in, first out, and drops one whose game or seq is no longer the pending one.
 
