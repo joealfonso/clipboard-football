@@ -694,7 +694,7 @@ html[data-stage] .ov-menu.home {
   --cell: var(--surface);
   --cell-hl: color-mix(in srgb, var(--chalk) 10%, var(--surface));
 }
-html[data-stage] .home > * {
+html[data-stage] .ov-menu.home > * {
   flex: none;
 }
 html[data-stage="wide"] .panel.screen.wide > .ov-menu.home > * {
@@ -722,7 +722,7 @@ html[data-stage] .home-head.short .home-judged {
   display: none;
 }
 /* The least height holds a pick and its reason; under that the card itself scrolls. */
-html[data-stage] .home > .home-advice {
+html[data-stage] .ov-menu.home > .home-advice {
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
@@ -773,7 +773,7 @@ html[data-stage] .panel.screen .home-picks > .play-card {
   background: var(--cell);
 }
 html[data-stage] .home-picks > .play-card::before,
-html[data-stage] .home .row::before {
+html[data-stage] .ov-menu.home .row::before {
   top: 0;
   bottom: 0;
   width: 6px;
@@ -816,13 +816,13 @@ html[data-stage] .home-conf {
 }
 /* Text rows: the title, then where and how sure under it, or at the right end when height is short and
    every row has the width (.line). */
-html[data-stage] .home .row {
+html[data-stage] .ov-menu.home .row {
   min-height: 48px;
   padding: 4px 12px 4px 16px;
   border-radius: 0;
   background: var(--cell);
 }
-html[data-stage] .home .row .label {
+html[data-stage] .ov-menu.home .row .label {
   min-width: 0;
   font-family: var(--font-display);
   font-size: calc(22px * var(--text-scale));
@@ -831,7 +831,7 @@ html[data-stage] .home .row .label {
   letter-spacing: 0.01em;
   text-transform: uppercase;
 }
-html[data-stage] .home .home-row {
+html[data-stage] .ov-menu.home .home-row {
   display: grid;
   flex: 1 0 auto;
   grid-template-columns: auto minmax(0, 1fr);
@@ -840,10 +840,10 @@ html[data-stage] .home .home-row {
   border-bottom: var(--seam) solid var(--bg);
   max-height: calc(76px * var(--text-scale) * var(--display-k));
 }
-html[data-stage] .home .home-row > .key {
+html[data-stage] .ov-menu.home .home-row > .key {
   grid-row: 1 / span 2;
 }
-html[data-stage] .home .home-row > .label {
+html[data-stage] .ov-menu.home .home-row > .label {
   align-self: end;
 }
 html[data-stage] .home-meta {
@@ -852,17 +852,17 @@ html[data-stage] .home-meta {
   align-self: start;
   gap: 0 12px;
 }
-html[data-stage] .home .line > .home-row {
+html[data-stage] .ov-menu.home .line > .home-row {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
-html[data-stage] .home .line > .home-row > :is(.label, .home-meta) {
+html[data-stage] .ov-menu.home .line > .home-row > :is(.label, .home-meta) {
   align-self: center;
   white-space: nowrap;
 }
-html[data-stage] .home .line > .home-row > .key {
+html[data-stage] .ov-menu.home .line > .home-row > .key {
   grid-row: 1;
 }
-html[data-stage] .home .line .home-meta {
+html[data-stage] .ov-menu.home .line .home-meta {
   flex-wrap: nowrap;
 }
 /* The fixed rows: a call each, two to a line when their labels fit, and never the big rows of .few. */
@@ -912,22 +912,22 @@ html[data-stage] .home-fixed .paren {
   clip-path: inset(50%);
 }
 /* The highlight, and a card or row that only came to rest under the pointer: a quiet fill and no gold. */
-html[data-stage] .home :is(.row, .play-card) .key,
-html[data-stage] .home :is(.row, .play-card):hover:not(.hl) .key {
+html[data-stage] .ov-menu.home :is(.row, .play-card) .key,
+html[data-stage] .ov-menu.home :is(.row, .play-card):hover:not(.hl) .key {
   border: 1px solid var(--hairline-strong);
   background: transparent;
   color: var(--chalk-soft);
 }
-html[data-stage] .panel.screen .home :is(.row, .play-card):hover:not(.hl) {
+html[data-stage] .panel.screen .ov-menu.home :is(.row, .play-card):hover:not(.hl) {
   background: color-mix(in srgb, var(--chalk) 6%, var(--surface));
 }
-html[data-stage] .home :is(.row, .play-card):hover:not(.hl)::before {
+html[data-stage] .ov-menu.home :is(.row, .play-card):hover:not(.hl)::before {
   transform: scaleY(0);
 }
-html[data-stage] .panel.screen .home :is(.row, .play-card).hl:not(.off) {
+html[data-stage] .panel.screen .ov-menu.home :is(.row, .play-card).hl:not(.off) {
   background: var(--cell-hl);
 }
-html[data-stage] .home :is(.row, .play-card).hl:not(.off) .key {
+html[data-stage] .ov-menu.home :is(.row, .play-card).hl:not(.off) .key {
   border-color: var(--gold);
   color: var(--gold);
 }
@@ -954,7 +954,7 @@ html[data-stage] .home-why > p {
 html[data-stage] .home-why > :is(.home-cand, .quiet) {
   visibility: hidden;
 }
-html[data-stage] .home > .status {
+html[data-stage] .ov-menu.home > .status {
   margin: 0;
 }
 html[data-stage] .ov-menu.home.tight .row {
@@ -967,7 +967,7 @@ html[data-stage] .ov-menu.home.tight > .home-head {
 html[data-stage] .ov-menu.home.tight .home-why {
   padding-block: 3px;
 }
-html[data-stage="wide"] .home > .home-head {
+html[data-stage="wide"] .ov-menu.home > .home-head {
   align-items: center;
   align-content: center;
   min-height: 36px;
@@ -982,7 +982,7 @@ html[data-stage="wide"] .home-why {
 html[data-stage="wide"] .home-why > p {
   font-size: calc(15px * var(--text-scale) * var(--display-k));
 }
-html[data-stage="wide"] .home .row {
+html[data-stage="wide"] .ov-menu.home .row {
   padding-inline: 20px;
 }
 html[data-stage="wide"] .panel.screen .home-picks > .play-card {

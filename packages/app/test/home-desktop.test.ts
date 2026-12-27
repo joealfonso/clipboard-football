@@ -330,11 +330,12 @@ describe("Home on desktop: the rest", () => {
     expect(r.h.app["textRowsFor"]).toBe(older);
   });
 
-  it("its rules touch nothing outside .home, and cut no text with an ellipsis", () => {
+  it("its rules touch nothing outside .ov-menu.home, and cut no text with an ellipsis", () => {
     const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8").split("---- Home */")[1]?.split("/* ------")[0] ?? "";
     const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[^]*?\*\//, "").match(/[^{}]+(?=\{)/g) ?? [];
     expect(selectors.length).toBeGreaterThan(40);
-    expect(selectors.flatMap((x) => x.split(/,\s*\n/)).filter((x) => !/\.home|\.ov-menu\.home/.test(x))).toEqual([]);
+    // The home team's half of the face-off band is .fo-half.home, so .home alone is not the card's; only homeDom.ts makes a .home- part.
+    expect(selectors.flatMap((x) => x.split(/,\s*\n/)).filter((x) => !/\.ov-menu\.home(?![-\w])|\.home-[a-z]/.test(x) || /(?<!\.ov-menu)\.home(?![-\w])/.test(x))).toEqual([]);
     expect(css).not.toMatch(/ellipsis|line-clamp/);
   });
 });
