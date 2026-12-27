@@ -15,6 +15,7 @@
     "sim:season": "node --import ./scripts/engine/register.mjs scripts/franchise/season.ts",
     "test:heavy": "vitest run --config vitest.heavy.config.ts",
     "test:heavy:ci": "node scripts/test/run-ci.mjs --config vitest.heavy.config.ts --known-failures test/known-failures.heavy.json",
+    "test:heavy:local": "node scripts/test/run-heavy-local.mjs",
     "dev": "pnpm --filter @clipboard-football/app dev"
   },
   "devDependencies": {
