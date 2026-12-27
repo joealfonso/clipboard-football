@@ -193,7 +193,8 @@ describe("the messages", () => {
     expect((step().save as { log: unknown }).log).toEqual(g.end.inputs);
     expect(Object.keys(step().save as object).sort()).toEqual(saveKeys);
     expect((step().save as { schemaVersion: number }).schemaVersion).toBe(SAVE_SCHEMA_VERSION);
-    expect(SAVE_SCHEMA_VERSION).toBe(6);
+    // 7 is the base's, from before Sim ahead was merged with it; a stretch adds none.
+    expect(SAVE_SCHEMA_VERSION).toBe(7);
   });
 
   it("franchise: the same message plays the user's game to Final, and a reload partway gives the same rest", () => {

@@ -112,12 +112,17 @@ function lean(r: SeasonResult): SeasonResult {
 }
 
 /**
- * The user's game from kickoff, or replayed from its log. This and the answer below are the only
+ * The user's game from kickoff, or replayed from its log. This and answerIn are the only
  * session calls here, and each takes the game's lineup hook (E7): without it a franchise with
  * rotation or injuries would play other men than the ones it shows.
  */
 function openSession(g: CurrentUserGame, log: readonly DecisionAnswer[]): EngineSession {
   return log.length === 0 ? startSession(g.setup, g.kit, g.side, g.lineup) : replaySession(g.setup, g.kit, g.side, log, g.lineup);
+}
+
+/** His answer or his coach's, with the game's lineup: the one place the franchise answers a session (E7). */
+function answerIn(g: CurrentUserGame, session: EngineSession, answer: DecisionAnswer): ReturnType<typeof answerSession> {
+  return answerSession(session, g.setup, g.kit, answer, g.lineup);
 }
 
 interface UserGame {
@@ -335,7 +340,7 @@ export class FranchiseSession {
         const req = session.request;
         // The opening toss is the one request a stretch leaves to him: the other team's coaches defer.
         const answer = req.state === null ? { seq: req.seq, path: [req.kind === "toss" ? "defer" : "continue"] } : coachAnswer(session, game.setup, game.kit, req.seq, true);
-        const r = answerSession(session, game.setup, game.kit, answer, game.lineup);
+        const r = answerIn(game, session, answer);
         if (!r.ok) return failed(`${r.error.code}: ${r.error.message}`);
         session = r.session;
       }
@@ -550,7 +555,7 @@ export class FranchiseSession {
             return this.reply({ op: "answerError", code: "autoFailed", message: (e as Error).message });
           }
         }
-        const r = answerSession(g.session, g.cur.setup, g.cur.kit, answer, g.cur.lineup);
+        const r = answerIn(g.cur, g.session, answer);
         if (!r.ok) return this.reply({ op: "answerError", code: r.error.code, message: r.error.message });
         const logged = recordUserGameLog(state, r.session.inputs);
         if (!logged.ok) return this.fail(req.op, logged.error);
