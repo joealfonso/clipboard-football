@@ -89,7 +89,7 @@ The two fields are set when the first game becomes final under the new build, no
 
 ## Definitions
 
-- **What counts:** exactly what `playerBoxScore` gives. Its rules are in docs/MODEL.md, "Per-player box score", and stay designed. One tackler a play, so no assists. A sack isn't also a tackle.
+- **What counts:** exactly what `playerBoxScore` gives. Its rules are in docs/MODEL.md, "Per-player box score", and stay designed. One tackler a play, so no assists. A sack is also a tackle (changed 2026-12-27; docs/DECISIONS.md, "A sack is a tackle too").
 - **Start:** he was one of the 11 men on the field for his team's first offensive or first defensive run or pass snap. That's 22 a team, with no kicker or punter. It counts even if he never gets a stat. Changed 2026-12-27: it was the first men at each position, as many as the engine ever needs, 33 a team (docs/DECISIONS.md, "Starts are 11 a side").
 - **Regular season only.** Playoff games never change `lines`.
 - **Traded players** keep one total across teams. Lists show the team they are on now. A trade can move a player past his bye, so 18 starts in an 18-week season is legal.

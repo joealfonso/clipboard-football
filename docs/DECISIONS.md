@@ -2761,6 +2761,14 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Starts already in a save stay as they are, up to 33 a team a week, because the games they came from aren't kept and can't be recounted. A season that began on an older build mixes the two counts. The next season is all new.
 - The save's shape, the messages and every game result are unchanged. The check that refuses more starts than weeks is unchanged too, and still accepts older saves.
 
+### A sack is a tackle too (Joseph, 2026-12-27)
+
+- Joseph: "Fix both sack problems." The leaders' sack totals were fixed by the sack credit change (PR 92). This is the other half: a sack gave its man no tackle, so a pass rusher's line could read "0 tackles, 2 sacks".
+- Now every sack with a sacker named also counts one tackle for him, strip-sacks included. In nflverse play-by-play for the 2021 to 2023 regular seasons, all 3,457 sacks with one sacker named gave him a tackle on the same play.
+- Only the counting changed (packages/sim/src/loop/player-box.ts). No play, score, save shape or message changes.
+- Totals already in a save stay as they are, so a season that began on an older build mixes the two counts. The next season is all new.
+- The tackle leaders in docs/FRANCHISE_REPORT.md were measured with the old count.
+
 ### S3, the screens (engineer, 2026-12-26)
 
 - Built from docs/specs/m4-season-stats-screens.md. The hold is off: with rosters on, the median rushing leader has 1,389 yards.
