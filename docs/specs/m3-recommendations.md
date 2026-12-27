@@ -191,10 +191,12 @@ Left for that later work: AI tempo by style (it moves plays per game, a gated to
 
 | File | Kind | Contents |
 | --- | --- | --- |
-| `data/coach/staff.json` | designed | Rating names, style axes and step labels, style step weights, tilt per step per axis, `centering`, `enabled` (H). |
+| `data/coach/staff.json` | designed | Rating names, style axes and step labels, style step weights, tilt per step per axis, `enabled` (H). |
+| `data/coach/centering.json` | designed | `centering` per axis (H2). Amended 2026-12-26: its own file, see H. |
 | `data/recommend/config.json` | designed | Weights, `listSize`, `maxPerConcept`, `minShare`, style bonus and window, sigma range, k range, style knowledge range, `timeScale`, tendency groups and situation classes, situation tag rules, clock thresholds. |
 | `data/recommend/reasons.json` | designed | One reason template per factor id, with named placeholders. |
 | `data/recommend/check.json` | designed, pre-registered | Seeds, game counts, the band, parity tolerances, the perf budget. Committed before the first check run. |
+| `data/recommend/style-check.json` | designed, pre-registered | H's seeds, game counts, tolerance and minimums (amended 2026-12-26). |
 | `packages/shared/src/recommend.ts`, `recommend-schema.ts` | new | Types and zod schemas. packages/sim still does not import zod. |
 | `packages/sim/src/coach/staff.ts`, `style.ts`, `styled.ts` | new | Generator, share tilts, the styled `CoachPolicies` (H). |
 | `packages/sim/src/recommend/` | new | Lineups, odds, values, belief, play and decision recommenders, reasons, stream. |
@@ -211,7 +213,7 @@ These go in the data files and are labeled designed. They are starting points, n
 | --- | --- |
 | `listSize`, `maxPerConcept`, `minShare` | 3, 1, 0.01 |
 | Play weights `wSituation`, `wValue` | 1.0 per ln share, 8.0 per expected point |
-| Decision weights `wSituation`, `wValue` | 0.5, 8.0 |
+| Decision weights `wSituation`, `wValue` | 2.0, 8.0 (was 0.5, 8.0; Joseph, 2026-12-26, before milestone G's first run) |
 | `timeScale` by `time5` (H1, H1F, H2, G5, GF) | 1, 0.5, 1, 0.5, 0.25 |
 | sigma at rating 0 and 99 | 1.0, 0 |
 | k at Scouting 0 and 99 | 30, 8 |
@@ -338,6 +340,15 @@ Built 2026-12-26 up to the scored run, which waits on open question 8 (DECISIONS
 | H5 | The app turns styles on the way it does standouts and close calls: a constant, recorded in the save, and a save resumes only under the same setting. `SAVE_SCHEMA_VERSION` goes up by one. Schema change, lead's go-ahead needed. | A save replays under another setting. |
 | H6 | The estimator earns its place: against +2 and -2 `blitzLean` and `passLean` opponents, the mean absolute error of the end-of-game belief against the opponent's true tilted shares is lower than the fitted prior's, for Scouting 65. Reported for 30 and 95. | Belief no better than the prior. |
 | H7 | Milestone G's check is rerun with styles on and its report section added. G2's band applies. | Not rerun. |
+
+Amended 2026-12-26, before any H measurement:
+
+- Two files moved. H's numbers and seeds are in data/recommend/style-check.json, not check.json, and `centering` is in data/coach/centering.json, not staff.json. The hashes of check.json and staff.json are part of milestone G's committed result, and an edit to either would make that result read as stale.
+- H2 is fitted on one block of games and judged on another. The rates are the shares the coaches draw from at each snap, averaged over the snaps, which measures the same thing as counting calls with less noise. The counted rates are shown beside them.
+- H2 to H4 and H6 write one summary, data/recommend/style-summary.json. H3 uses all 10,000 in-sample seeds of the calibration, which hold the slice. It never uses the holdout.
+- H6's error is per call: the mean over the calls of the absolute difference in share, over the opponent's own snaps of that game.
+- H7 writes data/recommend/style-check-summary.json, and its section is the end of docs/RECOMMEND_REPORT.md. The rest of that report stays milestone G's.
+- `centering` moves every style but the neutral one, and `strength` scales it with the tilt. A shift as large as one step's tilt is refused, so no style can point the other way.
 
 ## Edge cases and reachable states
 

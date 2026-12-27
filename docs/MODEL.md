@@ -313,11 +313,13 @@ That covers M4. M5 adds two fitted files, data/franchise/snap-shares.json and da
 
 ## Coordinators
 
-**Designed** (M3, docs/specs/m3-recommendations.md milestone A). The worker sends every quick play team's staff with the matchup (milestone F), but no screen shows a coordinator yet and no team calls through one.
+**Designed** (M3, docs/specs/m3-recommendations.md milestone A). The worker sends every quick play team's staff with the matchup (milestone F), but no screen shows a coordinator yet. In the app, AI teams call through theirs (milestone H).
 
 - **Staffs (designed).** data/coach/staff.json and packages/sim/src/coach. Every team has an offensive and a defensive coordinator made from the league seed on streams of their own. Ratings (play calling, scouting, game management) are drawn from the players' rating curve. Styles are steps from -2 to +2, drawn with symmetric weights, so the league is centered on 0.
 - **Style tilt (designed, on fitted shares).** A style moves the log odds of a group of calls in the fitted caller's shares: pass against run, going against kicking on 4th down, a blitz against any other defense. The shares it starts from are fitted. The size of the tilt is not.
-- `enabled` in staff.json is false: AI teams call as the average coach.
+- **Centering (designed, solved from the sim's own games).** One shift per axis, data/coach/centering.json, added to the log odds of every team with a style on that axis. It brings the league's mean rate back to what it is without styles. Written by `scripts/recommend/center-styles.ts`; results in docs/RECOMMEND_REPORT.md.
+- **Styled coach (designed).** packages/sim/src/coach/styled.ts wraps the average coach: only the play call and the defense call read the tilted shares, with the same random draws in the same order. On a two-point try `passLean` also tilts pass against run. Kicking or going for two, kickoffs, timeouts, tempo, kneels, spikes, penalties and challenges are the average coach's.
+- `enabled` in staff.json is false: in the calibrated baseline AI teams call as the average coach. The app turns styles on by a constant, and a franchise by its stored `coachStyles`.
 
 ## Recommendations
 

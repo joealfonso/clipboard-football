@@ -382,9 +382,10 @@ describe("the save's replay hint in the worker: optional, validated, handed back
     return sent;
   };
 
-  it("the schema version is unchanged and a save without the hint resumes as before", () => {
-    expect(SAVE_SCHEMA_VERSION).toBe(6);
-    expect(checkSave(base, base.dataHash, base.codeHash).ok).toBe(true);
+  it("the hint is no part of the schema version and a save without it resumes as before", () => {
+    // 7 since coachStyles.
+    expect(SAVE_SCHEMA_VERSION).toBe(7);
+    expect(checkSave(base, base.dataHash, base.codeHash, base.coachStyles).ok).toBe(true);
     const step = resume(base).find((m) => m.t === "step");
     expect(step).toBeDefined();
     expect((step as Extract<FromWorker, { t: "step" }>).save.replay).toBeUndefined();
@@ -398,7 +399,7 @@ describe("the save's replay hint in the worker: optional, validated, handed back
 
   it("a hint that fails the schema is dropped, never a damaged save", () => {
     for (const bad of [{ ...hint, runoffSeconds: -1 }, { ...hint, ownStart: "late" }, { ...hint, extra: 1 }, "x"]) {
-      const c = checkSave({ ...base, replay: bad }, base.dataHash, base.codeHash);
+      const c = checkSave({ ...base, replay: bad }, base.dataHash, base.codeHash, base.coachStyles);
       expect(c.ok).toBe(true);
       if (c.ok) expect(c.save.replay).toBeUndefined();
       const step = resume({ ...base, replay: bad }).find((m) => m.t === "step") as Extract<FromWorker, { t: "step" }>;

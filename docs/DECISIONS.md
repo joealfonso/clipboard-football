@@ -3173,7 +3173,7 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 ### Recommendation score, perceived edges and order
 
 - Date: 2026-12-26 (engineer, designed; the spec's formula and starting values, unchanged)
-- Decision: score = weights.situation x ln(share / top share) + weights.value x timeScale x the perceived value factors + the coordinator's style. The values are in data/recommend/config.json: 1.0 and 8.0 for plays, 0.5 and 8.0 for decisions, listSize 3, maxPerConcept 1, minShare 0.01, timeScale 1, 0.5, 1, 0.5 and 0.25 by time bin, style 0.15 a step inside a window of 0.5, sigma 1 at rating 0 and 0 at 99.
+- Decision: score = weights.situation x ln(share / top share) + weights.value x timeScale x the perceived value factors + the coordinator's style. The values are in data/recommend/config.json: 1.0 and 8.0 for plays, 2.0 and 8.0 for decisions (0.5 until 2026-12-26, see "Fourth down weight"), listSize 3, maxPerConcept 1, minShare 0.01, timeScale 1, 0.5, 1, 0.5 and 0.25 by time bin, style 0.15 a step inside a window of 0.5, sigma 1 at rating 0 and 0 at 99.
 - Decision: a play's share is its share among runs and passes only. Kicks and clock calls are judged as decisions. This doesn't move the order, because the ratio to the top share is the same.
 - Decision: on a try the caller has no time bin, so timeScale reads the bin a scrimmage snap at that moment would have.
 - Decision: a coordinator's error is drawn for every call in the book, candidate or not, so a call keeps its error when the list changes within a dead ball. The stream is keyed by the game seed, the snap count and the kind of request.
@@ -3256,7 +3256,25 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: the recommendation bot takes the clock advice, then the decision, then the top play. Clock advice of nothing is advice to take no timeout. Kickoffs, penalties, challenges, run-offs and the coin toss are the average bot's.
 - Decision: the run leaves data/recommend/check-summary.json (counts, hashes and the first 10 pairs' record digests) and docs/RECOMMEND_REPORT.md. The heavy test works the verdicts out again from the counts and plays those 10 pairs again. It fails outside the band, on changed checks or data, and when a change to the game moves those games. It does not play all 16,000 games on CI. Until a summary exists one test fails and is tracked (next entry).
 - Decision: CI checks G6 with advice computed at one dead ball in 40 of the 1,000 calibration games. The whole of it (RECOMMEND_ADVISE_EVERY=1, 25 minutes) was run once by hand and passed.
-- What would change it: Joseph's answer on the decision weight, before the first run.
+- Settled: Joseph answered on 2026-12-26, before the first run ("Fourth down weight").
+
+### Fourth down weight (Joseph, 2026-12-26)
+
+- Decision: `weights.decision.situation` goes from 0.5 to 2. This is the one change open question 8 of docs/specs/m3-recommendations.md allows, made before milestone G's first run. Every other starting value is confirmed as it was.
+- Why: the advice went for it on 36.8% of 4th downs against 21.9% for real coaches. On the same 1,576 fourth downs (200 games, seed 1, before M5 merged), 2 gives 30.5%, and calls to go where under 10% of coaches would fall from 96 to 32.
+- Cost: the advice is more conventional, and by the sim's own expected points slightly worse.
+- What would change it: milestone G's result, and only through Joseph (G8).
+
+### The recommender's first scored run
+
+- Date: 2026-12-26 (milestone G of docs/specs/m3-recommendations.md; docs/RECOMMEND_REPORT.md)
+- Result: G2 failed. The recommendation bot beat the average bot by 3.15 points a game (standard error 0.42) against a ceiling of 3.00. G3 and G4 passed.
+- Reading: the miss is a third of a standard error, so this run can't tell a true effect just inside the band from one just outside it. The 95% interval is about +2.3 to +4.0.
+- Coordinator rating made little difference: +0.26 points a game from rating 30 to 95 (standard error 0.27), which can't be told from none. G4 only asks that a better rating not hurt.
+- Playtest (G9, 116 games) found advice a football person would call nonsense. Reproduced: no field goal on the last play when it wins or ties (700169/4040/away request 177, all 6 such snaps), a short pass on the last play from far out (700015/4040/home request 160, 16 of 16), and a reason that argues for another call (700107/11/away request 22, 72 headlines). Reported and not reproduced: punts when far behind late, some bold fourth downs, sneaks on 4th and long, few timeouts when protecting a small lead, repetitive picks. Seeds are seed/league/side.
+- Decision (Joseph, 2026-12-26): "Leave the advice as is". He was asked whether to fix the advice and rerun the scored check on new games. No fix and no rerun. The weights and the band are unchanged (G8).
+- State: G2 still fails its registered band, so it stays tracked in test/known-failures.heavy.json. The playtest findings are known and left.
+- What would change it: Joseph asking for the fixes. The field goal rule is R1 of docs/specs/m2-ai-coach-clock.md (PR 63).
 
 ### The recommender's check, before the scored run
 
@@ -3268,6 +3286,33 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: a missing scored run is a tracked failure in test/known-failures.heavy.json ("G2 to G4 not run"). The tests that read the summary exist only once there is one, because CI refuses skipped tests. When the summary is committed the entry comes off the list.
 - Known limit, not fixed: the recommender also reads the clock before the run-off. Near the end of a won game it can advise a play one snap before it would advise the kneel.
 - Known gap, accepted before the scored run (2026-12-26, second review): when the defense takes a timeout after the average bot has called a spike, the spike stands with the clock stopped and wastes a down. 74 of its 481 Q4 spikes over 10,000 games (seeds 6010000 to 6019999), against 0 of the average coach's 417: about 0.007 downs a game, slightly in the recommendation bot's favor.
+
+### AI teams that call through their coordinators (milestone H)
+
+- Date: 2026-12-26 (engineer, designed)
+- State: built and measured. H2, H4 and H6 pass. H7 ran once on 2026-12-26 and its G2 misses.
+- H7: with styles on, following the advice is worth +3.40 points a game (standard error 0.43) against a ceiling of +3.00. It was +3.15 with styles off, on other seeds, so the difference between the two is within chance. G3 and G4 pass. A coordinator rated 95 is now worth +0.70 more than one rated 30 (standard error 0.27). Nothing was tuned (G8).
+- H3 has one new failure, accepted by Joseph (docs/RECOMMEND_REPORT.md).
+- H2: one round. The pass rate moves by -0.12 points, the 4th down go rate by +0.00 and the blitz rate by -0.01. Up to 0.5 is allowed.
+- H3, new failure: `absMargin.share.22+`, the share of games decided by 22 or more, is 10.36% with styles on. Styles off gives 10.81%, real games 13.78%, and the tolerance is 3 points. It passed by 0.03 points before and misses by 0.42 now. Each share has a standard error of about 0.3 points over 10,000 games, so the move itself could be chance. The other gated metrics pass or were already accepted. No tolerance was touched.
+- H3, decision (Joseph, 2026-12-26): "Accept the blowout miss". AI teams play with their coordinators' styles in the app. The baseline stays styles off, `known_deviations` and the tolerance are unchanged, and the miss stays tracked. The acceptance covers this metric at this size only.
+- H4: from -2 to +2, the pass rate rises 6.55 points, the 4th down go rate 9.30 and the blitz rate 7.72. At least 5 was asked.
+- H6 passes at Scouting 65, clearly for blitzes and barely for passes: the gain on a pass-first or run-first opponent is about one standard error, so it can't be told from none.
+- H6, known limit: after one game a coordinator with Scouting 95 is worse than the fitted prior against all four opponents, and worse than one with Scouting 30. He trusts one game's snaps too much (`pseudoCount` in data/recommend/config.json). Not changed: Joseph left the advice as it is on 2026-12-26.
+- Decision: styles are off in the calibrated baseline (staff.json `enabled` stays false). Quick play turns them on with `PLAY_COACH_STYLES`. A franchise reads its stored `coachStyles`: on for franchises the app creates from now on, off for good in the ones that exist. `createFranchise` keeps them off unless asked.
+- Decision: H's seeds and thresholds are in data/recommend/style-check.json and the centering is in data/coach/centering.json. Milestone G's result holds the hashes of check.json, config.json, reasons.json and staff.json, so none of those may move. Milestone G's part of docs/RECOMMEND_REPORT.md stays as it is, and H's part follows it under its own heading.
+- Decision: a team with a neutral style on an axis gets no centering there, and a scout who half accounts for a style half accounts for its centering. Otherwise a belief could move against the style's own direction.
+- Decision: H2 is judged on the mean of the shares the calls were drawn from, on games the centering was not fitted on, with the called rates beside it. The script refuses a third round.
+- Decision: in H7 only the bots' opponent has styles. The bots' own team stays what it was in milestone G, so the two results differ in the opponent alone.
+- Decision: staff.json and centering.json are game data in the app. They are in the save check's hash, and if one is broken the app doesn't start. They are not in a record's `dataHashes`, which the calibrated baseline shares. Before this, a broken staff.json cost only the advice.
+- Decision: the advice's two opponent factors follow the setting of the game being played, not the file (CR8).
+- Consequence: with Auto on, your own defense calls through your own coordinator's blitz lean, because Auto asks your team's coach.
+- Saves: `SAVE_SCHEMA_VERSION` 6 to 7. A quick play game in progress from before reads "This save is from an older version and can't be resumed.", as after any update to the sim. A franchise loads and keeps average coaches. Its game in progress starts again from kickoff, also as after any update. A backup is the same data and behaves the same.
+- Playtest (2026-12-27, seeds in the 700000s and 800000s, league 2026 and three others): nothing blocks H. A style is hard to notice from the calls alone. Against the same roster and seed, a +2 coach passes 71.4% of the time instead of 68.0%, goes for it 2.44 times a game instead of 2.05, and blitzes 10.5 times instead of 8.0. Only the blitz shows within a few games.
+- Playtest, the rest: no silly call comes from styles (the ones found, the average coach makes at nearly the same rate). 56 franchise seasons, 28 with styles and 28 without, ran cleanly with believable totals: 21.99 against 22.07 points a team, 10.7% against 10.0% of games decided by 22 or more. No style clearly wins or loses.
+- Tests that disagreed: settled by the test-writer, 2026-12-26. None had caught a bug. The week 5 injured cornerback was the approved "plays hurt" rule, and the old test only passed on its own seed.
+- Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on.
+- Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.
 
 ## Team colors by name, and road whites
 
