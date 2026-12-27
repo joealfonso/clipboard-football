@@ -68,9 +68,11 @@ describe("S1.1 headless and S1.2: a season's totals, and the playoffs", () => {
       const kept = new Set(Object.keys(s.lines ?? {}));
       expect(Object.keys(s.lines ?? {})).toEqual(s.players.map((p) => p.id).filter((id) => kept.has(id)));
     }
-    // 33 men a team start every game, linemen with no stat included.
+    // 11 men a side start every game, linemen with no stat included, and no kicker or punter does.
     const starts = Object.values(at(WEEKS + 1).lines ?? {}).reduce((n, l) => n + l.starts, 0);
-    expect(starts).toBe(33 * 2 * 272);
+    expect(starts).toBe(22 * 2 * 272);
+    const kickers = at(1).players.filter((p) => p.position === "K" || p.position === "P").map((p) => at(WEEKS + 1).lines?.[p.id]?.starts ?? 0);
+    expect(Math.max(...kickers)).toBe(0);
     expect(Object.values(at(WEEKS + 1).lines ?? {}).some((l) => l.starts > 0 && l.totals.length === 0)).toBe(true);
   });
 
@@ -116,6 +118,18 @@ describe("S1.5: trades", () => {
     expect(out.rosters[offer.partner]).toContain(given);
     expect(lineOf(out, given).starts).toBeGreaterThanOrEqual(lineOf(start, given).starts);
     expect(load(out, data, BUILD_A).state).toEqual(out);
+  });
+
+  it("starts an older build counted, 33 a team, load as they are, and new games add to them", () => {
+    const s = at(6);
+    // The older count, at its most: every man on a roster has started every week so far.
+    const older = Object.fromEntries(s.players.map((p) => [p.id, { starts: 5, totals: s.lines?.[p.id]?.totals ?? [] }]));
+    const loaded = load({ ...s, lines: older }, data, BUILD_A).state;
+    expect(loaded.lines).toEqual(older);
+    const after = week(loaded);
+    const added = Object.keys(older).map((id) => lineOf(after, id).starts - 5);
+    expect(added.every((n) => n === 0 || n === 1)).toBe(true);
+    expect(added.reduce((n, x) => n + x, 0)).toBe(22 * (seen[6] as SeenGame[]).length * 2);
   });
 
   it("18 starts in 18 weeks loads, 19 does not", () => {

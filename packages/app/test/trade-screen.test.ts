@@ -522,6 +522,7 @@ describe("the Propose lock and the answer always handled (review fix round)", ()
     const sums = a.reqs("teamSummary").length;
     const leagues = a.reqs("leagueSummaries").length;
     a.pump();
+    expect(a.hh.app["status"]).toBe("");
     expect(a.reqs("save").length).toBe(saves + 1);
     expect(a.reqs("teamSummary").slice(sums).map((r) => (r as { teamId: string }).teamId).sort()).toEqual([user, yes.partner].sort());
     expect(a.reqs("leagueSummaries").length).toBe(leagues + 1);

@@ -111,11 +111,11 @@
   {
     "file": "test/recommend/scored.heavy.test.ts",
     "name": "the scored run G2 passes",
-    "reason": "G2 failed its first scored run by 0.15 points a game: +3.15 against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md). Nothing was tuned (G8). Joseph, 2026-12-26: leave the advice as is",
+    "reason": "G2 is +4.13 points a game against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md), rerun with quarterbacks' deep balls in the game; its first scored run was +3.15. Nothing was tuned (G8). Joseph, 2026-12-26: leave the advice as is; 2026-12-27, of +4.13: accept it",
     "since": "2026-12-26",
     "decision": "docs/DECISIONS.md, \"The recommender's first scored run\"",
     "expect": {
-      "message": "The recommendation bot's margin minus the average bot's is +3.15 (standard error 0.42) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
+      "message": "The recommendation bot's margin minus the average bot's is +4.13 (standard error 0.44) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
       "actualLines": [
         "false"
       ]
@@ -137,11 +137,11 @@
   {
     "file": "test/recommend/styled.heavy.test.ts",
     "name": "milestone G's check with styles on G2 passes with styles on",
-    "reason": "H7: with coach styles on, following the advice is worth +3.40 points a game against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md). Nothing was tuned (G8). Reported to Joseph, who left the advice as is after the first miss (2026-12-26)",
+    "reason": "H7: with coach styles on, following the advice is worth +3.84 points a game against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md), rerun with quarterbacks' deep balls in the game; it was +3.40. Nothing was tuned (G8). Joseph accepted it, 2026-12-27",
     "since": "2026-12-26",
     "decision": "docs/DECISIONS.md, \"AI teams that call through their coordinators (milestone H)\"",
     "expect": {
-      "message": "The recommendation bot's margin minus the average bot's is +3.40 (standard error 0.43) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
+      "message": "The recommendation bot's margin minus the average bot's is +3.84 (standard error 0.44) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
       "actualLines": [
         "false"
       ]
