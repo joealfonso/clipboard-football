@@ -9,13 +9,14 @@ import { fillOf } from "./draftDom";
 import { shortName } from "./draftRoom";
 import { gapText, meterFill, partnerWord, spokenGap, tradeLineName, type TradeLine } from "./trade";
 
-/** One side of the offer: its heading and a line per player, full names (F10 Long names), or a dash. `hurt`: the sentence of a man who is out, by id, in his line's place (lineup.ts offerHurtText). */
-export function offerSide(heading: string, players: readonly PlayerView[], cls: string, hurt: ReadonlyMap<string, string> = new Map()): HTMLElement {
+/** One side of the offer: its heading and a line per player, full names (F10 Long names), or a dash. `hurt`: the sentence of a man who is out, by id, in his line's place (lineup.ts offerHurtText). `cuts`: the men he cuts to make room (M6 A). */
+export function offerSide(heading: string, players: readonly PlayerView[], cls: string, hurt: ReadonlyMap<string, string> = new Map(), cuts: string | null = null): HTMLElement {
   return h(
     "div",
     { class: `trade-offer-side ${cls}` },
     h("p", { class: "section-label" }, heading),
     players.length === 0 ? h("p", { class: "soft trade-offer-none" }, "No one yet") : h("ul", { class: "trade-offer-list" }, ...players.map((p) => hurt.has(p.id) ? h("li", { class: "hurt" }, hurt.get(p.id) as string) : h("li", {}, h("span", { class: "trade-pos" }, p.position), ` ${p.name} `, h("span", { class: "num" }, String(p.overall))))),
+    cuts === null ? null : h("p", { class: "trade-cuts" }, cuts),
   );
 }
 
@@ -49,6 +50,18 @@ export function valueMeter(m: { readonly user: number; readonly partner: number 
   );
 }
 
+/** The meter with opinions on (M6 A, section 7): your side alone, with nothing said of theirs. */
+export function ownMeter(gap: number, max: number): HTMLElement {
+  const el = h("span", { class: "meter-fill" });
+  el.style.width = `${Math.round(meterFill({ user: gap, partner: 0 }, max).user * 100)}%`;
+  return h(
+    "div",
+    { class: "trade-meter own", role: "group", "aria-label": `Change in roster value. You: ${spokenGap(gap)}.` },
+    h("p", { class: "section-label meter-head", "aria-hidden": "true" }, "Change in roster value"),
+    h("div", { class: "meter-row", "aria-hidden": "true" }, h("span", { class: "meter-team" }, "You"), h("span", { class: "meter-val" }, gapText(gap)), h("span", { class: "meter-bar user" }, el)),
+  );
+}
+
 /** "With: [swatch] Red Mesa Comets, 2-2" as a pointer button for P (Partner), first in the focus order (F10 Accessibility). */
 export function partnerLine(o: { readonly id: TeamId | null; readonly nickname: string; readonly name: string; readonly record: string }): HTMLElement {
   const words = o.id === null ? "No team chosen" : `${o.name}${o.record === "" ? "" : `, ${o.record}`}`;
@@ -75,12 +88,12 @@ export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "use
     const sel = i === o.sel;
     const tr = h(
       "tr",
-      { id: `tr-${o.side}-${l.p.id}`, class: `${sel ? "sel" : ""}${l.inOffer ? " offered" : ""}`.trim(), "aria-selected": sel ? "true" : "false", "aria-label": tradeLineName(l) },
+      { id: `tr-${o.side}-${l.p.id}`, class: `${sel ? "sel" : ""}${l.inOffer || l.cut === true ? " offered" : ""}`.trim(), "aria-selected": sel ? "true" : "false", "aria-label": tradeLineName(l) },
       h("td", {}, l.p.position),
       o.short === true ? null : h("td", {}, l.depth),
       h("td", { class: "name", ...(o.phone === true ? { "data-name": shortName(l.p.name) } : {}) }, shortName(l.p.name), o.short === true && l.hurt === true ? h("span", { class: "trade-hurt" }, l.depth) : null),
       h("td", { class: "num" }, String(l.p.overall)),
-      o.phone !== true ? h("td", { class: "offer" }, l.inOffer ? "In the offer" : "") : h("td", { class: "offer" }, h("span", { class: `offer-in${l.inOffer ? "" : " none"}`, "aria-hidden": "true" }, "In"), l.inOffer ? h("span", { class: "sr-only" }, "In the offer") : null),
+      o.phone !== true ? h("td", { class: "offer" }, l.inOffer ? "In the offer" : l.cut === true ? "You cut him" : "") : h("td", { class: "offer" }, h("span", { class: `offer-in${l.inOffer || l.cut === true ? "" : " none"}`, "aria-hidden": "true" }, l.cut === true ? "Cut" : "In"), l.inOffer || l.cut === true ? h("span", { class: "sr-only" }, l.cut === true ? "You cut him" : "In the offer") : null),
     );
     tr.addEventListener("click", () => o.onRow(i));
     body.append(tr);

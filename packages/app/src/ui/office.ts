@@ -10,7 +10,7 @@ import { ordinal } from "./franchiseMenu";
 import { depthText, hurtOf, hurtText, outText } from "./lineup";
 import type { HubOffice, HubTrades, ScreenModel, ScreenRow } from "./screens";
 import { resultsById, weekGames } from "./season";
-import { afterParts, tradeClosedReason } from "./trade";
+import { afterParts, tradeClosedReason, type OfferDraft } from "./trade";
 import { surname } from "./training";
 
 /** A reason as a status line: "Finish this week's games first." */
@@ -399,8 +399,10 @@ export function signLines(p: FreeAgent, team: MyTeam | null, preview: MovePrevie
 export interface WhoLine {
   readonly p: PlayerView;
   readonly depth: string;
-  /** Why he can't go for this signing, or null. */
+  /** Why he can't go for this signing or trade, or null. */
   readonly off: string | null;
+  /** A trade's: he is marked to go. */
+  readonly cut?: boolean;
 }
 
 /** Why cutting `cut` doesn't make room for `sign`, or null, in the order the worker checks. */
@@ -427,9 +429,51 @@ export function whoLineName(l: WhoLine, guy: boolean): string {
   return `${l.p.name}, ${positionName(l.p.position)}, overall ${l.p.overall}, ${l.depth}.${guy ? " Your guy." : ""}${l.off === null ? "" : ` Can't go: ${l.off}.`}`;
 }
 
-/** Who goes: the list (Enter picks him), Esc. `off`: why the man under the highlight can't go. */
-export function whoGoesScreen(o: { readonly off: string | null }): ScreenModel {
-  return { id: "whoGoes", title: "Who goes?", rows: [row("Enter", "Cut him", "whoPick", o.off === null ? {} : { on: false, reason: o.off }), row("Esc", "Back", "back")] };
+/** Who goes: the list (Enter picks him, or for a trade takes his mark off), Esc. `off`: why the man under the highlight can't go. */
+export function whoGoesScreen(o: { readonly off: string | null; readonly marked?: boolean }): ScreenModel {
+  return { id: "whoGoes", title: "Who goes?", rows: [row("Enter", o.marked === true ? "Keep him" : "Cut him", "whoPick", o.off === null ? {} : { on: false, reason: o.off }), row("Esc", "Back", "back")] };
+}
+
+const NOBODY_GOES = "nobody has to go";
+
+/**
+ * Who goes for a trade: his whole roster but the men he gives, lowest overall first. A man can't go when
+ * it would leave his position short, or when the cuts left after him couldn't bring a position back under
+ * its most; counts are after the trade and the marks (less the oldest, when his mark would replace it).
+ */
+export function tradeWhoLines(team: MyTeam | null, o: OfferDraft, gets: readonly PlayerView[], over: number): WhoLine[] {
+  if (team === null) return [];
+  const { positions } = team.summary;
+  const all = Object.values(positions);
+  const place = new Map(all.flatMap((ps) => ps.players.map((p) => [p.id, p.position] as const)));
+  const cuts = o.cuts ?? [];
+  const off = (p: PlayerView): string | null => {
+    if (over === 0) return NOBODY_GOES;
+    if (cuts.includes(p.id)) return null;
+    const gone = [...o.give, ...cuts.slice(cuts.length >= over ? 1 : 0), p.id];
+    const count = (at: Position): number => positions[at].count + gets.filter((x) => x.position === at).length - gone.filter((id) => place.get(id) === at).length;
+    if (count(p.position) < positions[p.position].min) return shortOf(p.position, positions[p.position].min);
+    const spare = over - (gone.length - o.give.length);
+    const full = all.filter((ps) => count(ps.position) > ps.max);
+    const extra = full.reduce((n, ps) => n + count(ps.position) - ps.max, 0);
+    const at = full[0];
+    return at === undefined || extra <= spare ? null : `you'd have ${men(count(at.position), at.position)}, the most is ${at.max}`;
+  };
+  return all
+    .flatMap((ps) => ps.players.map((p, i): WhoLine => ({ p, depth: cuts.includes(p.id) ? "You cut him" : depthText(ps.players, i, ps.min, team.facts), off: off(p), ...(cuts.includes(p.id) ? { cut: true } : {}) })))
+    .filter((l) => !o.give.includes(l.p.id))
+    .sort((a, b) => a.p.overall - b.p.overall || (a.p.id < b.p.id ? -1 : 1));
+}
+
+/** "You'd have 55 players. Pick 2 to cut to stay at 53. 1 picked." */
+export function tradeWhoText(over: number, picked: number, rounds: number): string {
+  if (over === 0) return "Nobody has to go.";
+  return `You'd have ${rounds + over} players. Pick ${over} to cut to stay at ${rounds}.${picked === 0 ? "" : ` ${picked} picked.`}`;
+}
+
+/** What marking a man did: "R. Pell goes if they accept. Pick 1 more.", "R. Pell stays." */
+export function markedText(p: PlayerView, marked: boolean, left: number): string {
+  return marked ? `${shortName(p.name)} goes if they accept.${left > 0 ? ` Pick ${left} more.` : ""}` : `${shortName(p.name)} stays.`;
 }
 
 /** "53 of 53. Pick 1 to cut for L. Moss.", or that he fits without a cut. */

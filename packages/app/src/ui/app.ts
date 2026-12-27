@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, FreeAgent, InjuryNotice, MoveAnswer, MovePreview, OpinionTradePreview, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView, UserGameOnLoad } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, FreeAgent, InjuryNotice, MoveAnswer, MovePreview, MoveRecord, OpinionTradePreview, PlayerView, PlayResult, Position, SeasonResult, Standings, TeamId, TeamPool, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView, UserGameOnLoad } from "@clipboard-football/shared";
 import type { BoxScore, Drive, TeamBox } from "@clipboard-football/sim";
 import type { SaveData, SaveReplay } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -244,7 +244,18 @@ import {
   changePartner,
   emptyOffer,
   keepOnRoster,
+  cutsLine,
+  cutsNote,
+  fitCuts,
+  markCut,
   meterValues,
+  movesText,
+  THEY_DID,
+  THEY_WOULD,
+  YOU_DID,
+  overBy,
+  ownGap,
+  partnerHidden,
   partnerWord,
   offerEmpty,
   offerPositions,
@@ -260,7 +271,7 @@ import {
   type TradeLine,
   type TradeSide,
 } from "./trade";
-import { offerSide, partnerLine, tradeTable, valueMeter } from "./tradeDom";
+import { offerSide, ownMeter, partnerLine, tradeTable, valueMeter } from "./tradeDom";
 import { boxView, bracketTable, bracketView, championBlock, drawBracketLinks, hubDivisionTable, hubSeedsTable, myScheduleTable, pictureTable, progressBar, standingsTable, teamsTable, weekResultsTable, weekScheduleTable } from "./seasonDom";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
 import {
@@ -298,7 +309,7 @@ import { at as atKeys, timeline, type Timeline, type TimelineCtx } from "./timel
 import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presnap";
 
 /** The season actions that change the franchise or leave it: they wait for the save of a training, a depth change or a roster move to settle. */
-const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|hubOffice|officeFree|moveSign|fCut|moveDo|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
+const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|tradePropose|hubOffice|officeFree|moveSign|fCut|moveDo|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
@@ -334,6 +345,9 @@ import {
   signLines,
   signRow,
   roomNeeded,
+  markedText,
+  tradeWhoLines,
+  tradeWhoText,
   whoGoesLine,
   whoGoesScreen,
   whoLines,
@@ -415,8 +429,8 @@ const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchise
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "office", "moveSheet"]);
 /** How soon after a move a second press of its key is still the same press (leftoverCut). */
 const SECOND_PRESS_MS = 500;
-/** The rows that make a move or start a cut, on the screens whose opening tap can have a second one behind it (movePress). */
-const MOVE_ROWS: ReadonlySet<string> = new Set(["moveSign", "moveDo", "fCut"]);
+/** The rows that make a move or start a cut, and the trade screen's once Who goes has closed on it: the tap that opened (or closed) the screen before can have a second one behind it (movePress). */
+const MOVE_ROWS: ReadonlySet<string> = new Set(["moveSign", "moveDo", "fCut", "tradePropose", "tradeCuts", "tradeToggle", "tradeSide", "tradeUnit", "tradePartner"]);
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
 const STORAGE_BLOCKED = "This game can't be saved in this browser window.";
@@ -501,7 +515,9 @@ type Overlay =
   | { readonly id: "office" }
   | { readonly id: "freeAgents"; tab: number; sort: number; sel: number; players: readonly FreeAgent[] | null; failed: boolean }
   | { readonly id: "faCard"; players: readonly FreeAgent[]; index: number; preview: MovePreview | null; previewId: number }
-  | { readonly id: "whoGoes"; readonly sign: FreeAgent; sel: number }
+  | { readonly id: "whoGoes"; readonly sign: FreeAgent; sel: number; readonly trade?: undefined }
+  // The trade screen's Who goes: `at` when it opened, `last` the man last marked or kept, and when.
+  | { readonly id: "whoGoes"; readonly trade: TradeFront; sel: number; readonly at: number; last?: { readonly id: string; readonly at: number } }
   | { readonly id: "moveSheet"; readonly cut: PlayerView; readonly sign: FreeAgent | null; preview: MovePreview | null; previewId: number };
 
 /** F10 while the trade screen is open: the offer as built, both rosters and the worker's latest replies. */
@@ -523,7 +539,7 @@ interface TradeFront {
   /** The request id of the evaluateTrade whose reply is current; older replies are dropped. */
   previewId: number;
   /** The answer after Propose: it replaces the after lines until the offer next changes. */
-  answer: { readonly answer: TradeAnswer; readonly partner: TeamId } | null;
+  answer: { readonly answer: TradeAnswer; readonly partner: TeamId; /** What it did beside the swap (answerLines). */ readonly extra?: readonly string[] } | null;
   /** proposeTrade is out: every key waits ("Waiting for the Comets..." after the client's slow mark). */
   waiting: boolean;
   /** FR18: the code of the no just given; what he does next is logged once. */
@@ -589,6 +605,8 @@ interface MovedOn {
   readonly to: string | undefined;
 }
 
+const TRADE_SAVE = { waiting: "Still working on the trade.", failed: "Couldn't save. The trade wasn't made." } as const;
+
 /** While a pick, a drill, a depth change or a roster move is being saved, the season screens' other actions wait, so a failed save undoes only that change. */
 interface SaveHold {
   readonly words: { readonly waiting: string; readonly failed: string };
@@ -596,8 +614,10 @@ interface SaveHold {
   readonly mover?: string;
   /** A roster move: the list it went back to, the man the highlight was on and the man it went to. */
   moved?: MovedOn;
-  /** A roster move: his team before it. */
+  /** A roster move, or a trade in a franchise with them: his team before it. */
   team?: MyTeam;
+  /** A trade: its screen as it was when he proposed. */
+  trade?: { readonly t: TradeFront; readonly was: Pick<TradeFront, "offer" | "side" | "sel" | "user" | "partner"> & { readonly facts?: TradeFront["facts"] } };
   /** The stored record it was made on: what a failed save goes back to. */
   readonly before: FranchiseFront["record"];
   /** The last action pressed meanwhile, or every Move up: they run once the save is written, and are dropped if it fails. */
@@ -3440,7 +3460,52 @@ export class App {
   }
 
   private whoLines(top: Extract<Overlay, { id: "whoGoes" }>): WhoLine[] {
-    return whoLines(this.myTeam(), top.sign, this.fr.league?.rounds ?? 0);
+    const t = top.trade;
+    if (t === undefined) return whoLines(this.myTeam(), top.sign, this.fr.league?.rounds ?? 0);
+    const theirs = playersById(t.partner);
+    const team: MyTeam | null = t.user === null ? null : { summary: t.user, ...(t.facts?.user === undefined ? {} : { facts: t.facts.user }) };
+    return tradeWhoLines(team, t.offer, t.offer.get.flatMap((id) => theirs.get(id) ?? []), this.tradeOver(t));
+  }
+
+  /** How many of his men the offer needs cut, in a franchise with roster moves. */
+  private tradeOver(t: TradeFront): number {
+    return this.movesOn() ? overBy(t.offer, t.user, this.fr.league?.rounds ?? 0) : 0;
+  }
+
+  /** The offer changed: its marks still fit it, the answer to the old one goes, and the new one is asked about. */
+  private tradeChanged(t: TradeFront, offer: OfferDraft): void {
+    t.offer = this.movesOn() ? fitCuts(offer, overBy(offer, t.user, this.fr.league?.rounds ?? 0)) : offer;
+    t.answer = null;
+    // A Propose kept until a save settles was for the offer before.
+    const hold = this.fr.season?.saveHold;
+    if (hold !== undefined) hold.next = hold.next.filter((n) => n.action !== "tradePropose");
+    this.requestPreview(t);
+  }
+
+  /** Marks the man under the highlight to go with the trade, or keeps him. With enough marked, back to the trade. */
+  private markToGo(top: Extract<Overlay, { readonly trade: TradeFront }>, p: PlayerView): void {
+    const now = performance.now();
+    // The second press of one that has just done it.
+    if (top.last?.id === p.id && now - top.last.at < SECOND_PRESS_MS) return;
+    top.last = { id: p.id, at: now };
+    const t = top.trade;
+    const over = this.tradeOver(t);
+    const marked = t.offer.cuts?.includes(p.id) !== true;
+    this.tradeAfterNo(t, "changed");
+    this.tradeChanged(t, markCut(t.offer, p.id, over));
+    const left = over - (t.offer.cuts?.length ?? 0);
+    const words = markedText(p, marked, left);
+    if (marked && left === 0) {
+      this.back();
+      const under = this.top();
+      // The second tap or Enter behind this one does nothing on the trade screen.
+      if (under !== undefined) this.moveScreen = { top: under, at: now };
+      this.cutAt = now;
+      this.revealPending = true;
+    }
+    this.status = words;
+    this.say(words);
+    this.render();
   }
 
   /** The man before or after on the free agent card; the list under it follows. */
@@ -3529,7 +3594,9 @@ export class App {
       }
       case "whoPick": {
         const l = top.id === "whoGoes" ? this.whoLines(top)[top.sel] : undefined;
-        if (top.id === "whoGoes" && l !== undefined) this.openMoveSheet(l.p, top.sign);
+        if (top.id !== "whoGoes" || l === undefined) return true;
+        if (top.trade === undefined) this.openMoveSheet(l.p, top.sign);
+        else this.markToGo(top, l.p);
         return true;
       }
       default:
@@ -3563,16 +3630,20 @@ export class App {
   private whoFrame(top: Extract<Overlay, { id: "whoGoes" }>): HTMLElement {
     const model = this.screenModel() as ScreenModel;
     const guy = this.training()?.project?.playerId ?? null;
+    const t = top.trade;
     const onRow = (i: number, e: MouseEvent): void => {
-      if (!this.rowTap(top, e)) return;
+      // For a trade a tap marks a man at once: not the second one of the tap that opened the list.
+      if (!this.rowTap(top, e) || (t !== undefined && performance.now() - top.at < SECOND_PRESS_MS)) return;
       top.sel = i;
       this.render();
       this.pick("Enter");
     };
+    const rounds = this.fr.league?.rounds ?? 0;
+    const line = t === undefined ? whoGoesLine(this.myTeam(), rounds, top.sign) : tradeWhoText(this.tradeOver(t), t.offer.cuts?.length ?? 0, rounds);
     return h(
       "div",
       { class: "menu-frame dashboard franchise-roster-frame free-frame lineups" },
-      h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), h("span", { class: "note" }, whoGoesLine(this.myTeam(), this.fr.league?.rounds ?? 0, top.sign))),
+      h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), h("span", { class: "note" }, line)),
       h("section", { class: "sheet who-sheet" }, h("div", { class: "roster-scroll" }, whoTable(this.whoLines(top), guy, { sel: top.sel, label: "Your roster, lowest overall first", onRow }))),
       this.keyLegend(model, model.title, {}, true),
     );
@@ -3682,6 +3753,8 @@ export class App {
   private holdAction(top: Overlay, action: string): boolean {
     const hold = this.fr.season?.saveHold;
     if (hold === undefined || !WAITS_FOR_SAVE.test(action)) return false;
+    // A second Propose while the answer is out is not kept: the trade screen says it is waiting.
+    if (top.id === "trade" && top.t.waiting) return false;
     const next = { top, action };
     hold.next = action === "fMoveUp" && hold.next.every((n) => n.action === "fMoveUp") ? [...hold.next, next] : [next];
     this.status = hold.words.waiting;
@@ -3702,6 +3775,7 @@ export class App {
         undone.next = [];
         this.status = undone.words.failed;
       }
+      if (undone?.trade !== undefined) this.tradeUndone(undone.trade);
       this.settleHold();
       this.askOpenRosters();
       this.askFree();
@@ -4521,6 +4595,14 @@ export class App {
     if (top?.id === "tradePartner") return this.tradePartnerKey(e, top);
     if (top?.id === "freeAgents") return this.freeKey(e, top);
     if (top?.id === "whoGoes") return this.whoKey(e, top);
+    if (top?.id === "moveSheet" && (e.key === "PageDown" || e.key === "PageUp")) {
+      // Large text in a small desktop window: the sheet's lines scroll in their own column, which takes no focus.
+      const lines = this.root.menu.querySelector<HTMLElement>(".sf-head");
+      if (lines === null || lines.scrollHeight <= lines.clientHeight) return false;
+      lines.scrollTop += (e.key === "PageDown" ? 0.8 : -0.8) * lines.clientHeight;
+      e.preventDefault();
+      return true;
+    }
     if (top?.id === "faCard" && /^s$/i.test(e.key)) {
       if (!e.repeat) this.pick("S");
       e.preventDefault();
@@ -4661,7 +4743,7 @@ export class App {
 
   /** The lines a side shows now: its unit's players in depth order, those in the offer marked. */
   private tradeSideLines(t: TradeFront, side: TradeSide): TradeLine[] {
-    return tradeLines(side === "user" ? t.user : t.partner, this.fr.league, t.unit[side], side === "user" ? t.offer.give : t.offer.get, t.facts?.[side]);
+    return tradeLines(side === "user" ? t.user : t.partner, this.fr.league, t.unit[side], side === "user" ? t.offer.give : t.offer.get, t.facts?.[side], side === "user" ? t.offer.cuts : undefined);
   }
 
   /** Why Propose is off now (trade.ts proposeOff), or null. */
@@ -4677,7 +4759,44 @@ export class App {
     const lines = this.tradeSideLines(t, t.side);
     const roster = t.side === "user" ? t.user : t.partner;
     const toggleOff = t.offer.partner === null && t.side === "partner" ? "choose a team to trade with" : roster === null ? "loading the roster" : lines.length === 0 ? "no players in this unit" : null;
-    return tradeScreen({ partner: t.offer.partner === null ? null : this.seasonNick(t.offer.partner), unit, proposeOff: this.tradeProposeOff(t), toggleOff });
+    return tradeScreen({ partner: t.offer.partner === null ? null : this.seasonNick(t.offer.partner), unit, proposeOff: this.tradeProposeOff(t), toggleOff, ...(this.movesOn() ? { cuts: this.tradeCutsRow(t) } : {}) });
+  }
+
+  /** The trade screen's Who goes row: why it is off, or who goes so far. */
+  private tradeCutsRow(t: TradeFront): { readonly off: string | null; readonly note?: string } {
+    const over = this.tradeOver(t);
+    if (t.user === null) return { off: "loading the roster" };
+    return over === 0 ? { off: "nobody has to go" } : { off: null, note: cutsNote(this.tradeCutMen(t), over) };
+  }
+
+  private tradeCutMen(t: TradeFront): PlayerView[] {
+    const users = playersById(t.user);
+    return (t.offer.cuts ?? []).flatMap((id) => users.get(id) ?? []);
+  }
+
+  /** A trade whose save failed: both rosters, the offer and its marks as they were when he proposed, asked about again. An offer begun since keeps the picks that still stand. */
+  private tradeUndone({ t, was }: NonNullable<SaveHold["trade"]>): void {
+    const begun = !offerEmpty(t.offer);
+    if (!begun) {
+      t.offer = was.offer;
+      t.side = was.side;
+      Object.assign(t.sel, was.sel);
+    }
+    const facts = { ...t.facts };
+    t.user = was.user;
+    delete facts.user;
+    if (was.facts?.user !== undefined) facts.user = was.facts.user;
+    if (t.offer.partner === was.offer.partner) {
+      t.partner = was.partner;
+      delete facts.partner;
+      if (was.facts?.partner !== undefined) facts.partner = was.facts.partner;
+    }
+    t.facts = facts;
+    this.tradeChanged(t, keepOnRoster(t.offer, t.user, t.partner).offer);
+    const me = this.userTeamId();
+    if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
+    if (t.offer.partner !== null) this.frSend({ op: "teamSummary", teamId: t.offer.partner }, "tradePartnerSummary");
+    this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
   }
 
   /** Asks evaluateTrade for the offer as it stands (F10: after each change); nothing to ask with no partner or an empty offer. */
@@ -4698,13 +4817,11 @@ export class App {
     const c = changePartner(t.offer, teamId, this.seasonNick(teamId));
     if (was !== teamId) {
       if (was !== null) this.tradeAfterNo(t, "partner");
-      t.offer = c.offer;
       t.partner = null;
       t.sel.partner = 0;
       t.scroll.partner = 0;
-      t.answer = null;
       this.frSend({ op: "teamSummary", teamId }, "tradePartnerSummary");
-      this.requestPreview(t);
+      this.tradeChanged(t, c.offer);
     }
     // Back to the trade screen (the list closes).
     if (this.top()?.id === "tradePartner") this.back();
@@ -4750,9 +4867,7 @@ export class App {
         const r = toggleOffer(t.offer, t.side, line.p.id, this.fr.league?.maxPerSide ?? 0);
         if (r.offer !== t.offer) {
           this.tradeAfterNo(t, "changed");
-          t.offer = r.offer;
-          t.answer = null;
-          this.requestPreview(t);
+          this.tradeChanged(t, r.offer);
           // Enter sent a request: its reply reveals the line once more (the meter and after lines land above it).
           this.tradeAwaitReply = true;
         }
@@ -4773,11 +4888,23 @@ export class App {
         t.scroll[t.side] = 0;
         this.render();
         return true;
+      case "tradeCuts": {
+        if (this.tradeOver(t) === 0) return true;
+        const who: Extract<Overlay, { readonly trade: TradeFront }> = { id: "whoGoes", trade: t, sel: 0, at: performance.now() };
+        const lines = this.whoLines(who);
+        // On the first man marked, else the first who can go.
+        const marked = lines.findIndex((l) => l.cut === true);
+        who.sel = Math.max(0, marked >= 0 ? marked : lines.findIndex((l) => l.off === null));
+        this.revealPending = true;
+        this.openOverlay(who);
+        return true;
+      }
       case "tradePropose": {
         const offer = tradeOffer(t.offer);
         if (offer === null || this.tradeProposeOff(t) !== null) return true;
         this.tradeAfterNo(t, "proposedAgain");
         t.waiting = true;
+        if (this.movesOn()) this.holdTrade(t);
         // FR18: the gaps (the partner's logged, never shown) and the word the meter showed for him.
         // With opinions on the preview has no partner's gap, so neither is logged.
         const values = t.preview?.values ?? null;
@@ -4822,6 +4949,10 @@ export class App {
       const inLists = at === null || at === document.body || (at instanceof HTMLElement && at.closest(".trade-sheet") !== null);
       if (!inLists || (e.shiftKey ? t.side === "user" : t.side === "partner")) return false;
       this.pick("Tab");
+      return done();
+    }
+    if ((k === "c" || k === "C") && this.movesOn()) {
+      if (!e.repeat) this.pick("C");
       return done();
     }
     if (e.repeat && k !== "ArrowLeft" && k !== "ArrowRight") return k === "Enter" || k === "u" || k === "U" || k === "p" || k === "P" ? done() : false;
@@ -4895,6 +5026,12 @@ export class App {
           this.status = `${kept.gone.length === 1 ? "A player is" : "Players are"} no longer on the roster: removed from the offer.`;
           this.requestPreview(t);
         }
+        if (this.movesOn()) {
+          // How many must go follows his roster; the highlight stays on a line of the list.
+          const fit = fitCuts(kept.offer, overBy(kept.offer, t.user, this.fr.league?.rounds ?? 0));
+          if (fit !== t.offer) this.tradeChanged(t, fit);
+          t.sel[which] = Math.max(0, Math.min(t.sel[which], this.tradeSideLines(t, which).length - 1));
+        }
         return false;
       }
       case "tradePreview": {
@@ -4936,6 +5073,7 @@ export class App {
       console.error(`Franchise proposeTrade failed: ${JSON.stringify(res)}`);
       if (open) this.status = "No answer came back. Nothing changed. Try again.";
       this.tradeLog({ event: "offer", partner, give: offer.give.length, get: offer.get.length, answer: "noAnswer" });
+      this.tradeUnheld(t);
       return false;
     }
     const a = res.answer;
@@ -4943,14 +5081,15 @@ export class App {
     if (a.code === "accepted") {
       if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
       this.frSend({ op: "teamSummary", teamId: partner }, "tradePartnerSummary");
-      this.frSend({ op: "save" }, "tradeSave");
+      this.frSend({ op: "save" }, this.movesOn() ? "heldSave" : "tradeSave");
       this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
       // Who is hurt may have changed teams.
       if (this.health() !== undefined) this.frSend({ op: "seasonView" }, "seasonView");
       this.askTraining();
       if (this.movesOn()) this.askMine();
-    }
-    const lines = answerLines(a, this.seasonNick(partner));
+    } else this.tradeUnheld(t);
+    const extra = a.code === "accepted" && this.movesOn() ? this.tradeMoves(t, res.moves ?? [], partner) : [];
+    const lines = answerLines(a, this.seasonNick(partner), extra);
     // Polite live region: both lines (Accessibility), wherever the player is.
     if (lines !== null) this.say(`${lines.result} ${lines.body}`);
     if (!open) return false;
@@ -4959,7 +5098,7 @@ export class App {
       this.status = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0) ?? "Nothing changed.";
       return false;
     }
-    t.answer = { answer: a, partner };
+    t.answer = { answer: a, partner, ...(extra.length === 0 ? {} : { extra }) };
     this.tradeAnswerDue = this.phone();
     if (a.code === "accepted") {
       // The offer empties only if it still names this partner (it can't change while waiting).
@@ -4969,6 +5108,25 @@ export class App {
       t.previewId = 0;
     } else if (PROPOSABLE.has(a.code)) t.afterNo = a.code;
     return false;
+  }
+
+  /** No trade was made, so there is nothing to save: what he pressed meanwhile goes on. */
+  private tradeUnheld(t: TradeFront): void {
+    if (this.fr.season?.saveHold?.trade?.t === t) this.settleHold();
+  }
+
+  /** What an accepted trade did beside the swap: "You cut R. Pell." "They cut J. Hale." From the rosters and the preview as they were proposed. */
+  private tradeMoves(t: TradeFront, moves: readonly MoveRecord[], partner: TeamId): string[] {
+    const names = new Map([...playersById(t.preview?.after?.partner ?? null), ...playersById(t.partner), ...playersById(t.user)]);
+    const nameOf = (id: string): string => shortName(names.get(id)?.name ?? "a player");
+    return [...movesText(moves.filter((m) => m.teamId !== partner), nameOf, YOU_DID), ...movesText(moves.filter((m) => m.teamId === partner), nameOf, THEY_DID)];
+  }
+
+  /** In a franchise with roster moves: from Propose until the answer is saved the other actions wait, as for a move, so a save that fails undoes the trade alone. */
+  private holdTrade(t: TradeFront): void {
+    const s = this.ensureSeason();
+    const was = { offer: t.offer, side: t.side, sel: { ...t.sel }, user: t.user, partner: t.partner, ...(t.facts === undefined ? {} : { facts: t.facts }) };
+    s.saveHold = { words: TRADE_SAVE, before: this.fr.record, next: [], ...(s.mine === undefined ? {} : { team: s.mine }), trade: { t, was } };
   }
 
   /** Before a rebuild: each roster list's scroll. */
@@ -5056,7 +5214,7 @@ export class App {
     const v = s?.view ?? null;
     const model = this.tradeModel(t);
     const one = this.tradeOneRoster();
-    const frame = h("div", { class: `menu-frame dashboard trade-frame${one ? " one-roster" : ""}${t.facts?.user === undefined ? "" : " lineups"}` });
+    const frame = h("div", { class: `menu-frame dashboard trade-frame${this.movesOn() ? " uneven" : ""}${one ? " one-roster" : ""}${t.facts?.user === undefined ? "" : " lineups"}` });
     const partnerId = t.offer.partner;
     const pnick = partnerId === null ? "" : this.seasonNick(partnerId);
     const team = partnerId === null ? undefined : this.seasonTeam(partnerId);
@@ -5073,30 +5231,40 @@ export class App {
     if (offerEmpty(t.offer)) offer.append(h("p", { class: "note trade-empty" }, "Add players from each roster."));
     else {
       const m = meterValues(t.preview);
+      const own = ownGap(t.preview);
+      const cut = this.tradeCutMen(t);
+      const max = this.motion?.trade.meterMax ?? 0;
       const hurt = (side: TradeSide, players: readonly PlayerView[]): Map<string, string> =>
         new Map(players.flatMap((p) => {
           const out = hurtOf(t.facts?.[side], p.id);
           return out === undefined ? [] : [[p.id, offerHurtText(p, out)] as const];
         }));
-      offer.append(offerSide("You give", give, "give", hurt("user", give)), m === null ? h("div", { class: "trade-meter none", "aria-hidden": "true" }) : valueMeter(m, pnick, this.motion?.trade.meterMax ?? 0), offerSide("You get", get, "get", hurt("partner", get)));
+      offer.append(offerSide("You give", give, "give", hurt("user", give), cut.length === 0 ? null : cutsLine(cut)), m !== null ? valueMeter(m, pnick, max) : own !== null ? ownMeter(own, max) : h("div", { class: "trade-meter none", "aria-hidden": "true" }), offerSide("You get", get, "get", hurt("partner", get)));
     }
     const off = this.tradeProposeOff(t);
     const notes = h("div", { class: "trade-notes" });
     // Beside Propose: the note, or why it is off (the empty offer's sentence is already where the offer goes).
     if (!offerEmpty(t.offer)) notes.append(h("p", { class: `note trade-propose${off === null ? "" : " off"}` }, off ?? "If they accept, the trade is made."));
-    const warn = tradeWarning(this.training(), t.offer.give);
+    const warn = tradeWarning(this.training(), [...t.offer.give, ...(t.offer.cuts ?? [])]);
     if (warn !== null) notes.append(h("p", { class: "note" }, warn));
     // The answer replaces the after lines until the offer next changes (F10).
-    const lines = t.answer === null ? null : answerLines(t.answer.answer, this.seasonNick(t.answer.partner));
+    const lines = t.answer === null ? null : answerLines(t.answer.answer, this.seasonNick(t.answer.partner), t.answer.extra);
     if (lines !== null) notes.append(h("p", { class: "trade-answer" }, lines.result), h("p", { class: "trade-answer-body" }, lines.body));
     else {
       const after = t.preview?.after ?? null;
       if (after !== null && t.user !== null && t.partner !== null) {
-        const both = new Map([...users, ...theirs]);
-        const moved = offerPositions([...t.offer.give, ...t.offer.get], both, this.fr.league);
-        const you = afterLine("you", afterParts(t.user, after.user, moved));
-        const them = afterLine("they", afterParts(t.partner, after.partner, moved));
-        for (const l of [you, them]) if (l !== null) notes.append(h("p", { class: "note trade-after" }, l));
+        const moves = t.preview?.moves ?? [];
+        // With opinions on nothing of theirs shows until they answer (docs/specs/m6a-screens-build.md, section 7).
+        const hidden = partnerHidden(t.preview);
+        const both = new Map([...(moves.length === 0 ? [] : playersById(after.partner)), ...users, ...theirs]);
+        const offered = [...t.offer.give, ...t.offer.get];
+        const of = (team: TeamId | null): string[] => moves.filter((x) => x.teamId === team).map((x) => x.playerId);
+        const you = afterLine("you", afterParts(t.user, after.user, offerPositions([...offered, ...(t.offer.cuts ?? [])], both, this.fr.league)));
+        const them = hidden ? null : afterLine("they", afterParts(t.partner, after.partner, offerPositions([...offered, ...of(partnerId)], both, this.fr.league)));
+        const { playerCount } = after.user;
+        const count = this.movesOn() && playerCount < (this.fr.league?.rounds ?? 0) ? `You'd have ${playerCount} players.` : null;
+        const theirMoves = hidden || partnerId === null ? "" : movesText(moves.filter((x) => x.teamId === partnerId), (id) => shortName(both.get(id)?.name ?? "a player"), THEY_WOULD).join(" ");
+        for (const l of [you, count, them, theirMoves === "" ? null : theirMoves]) if (l !== null) notes.append(h("p", { class: "note trade-after" }, l));
       }
     }
     frame.append(offer, notes);
@@ -5122,6 +5290,8 @@ export class App {
               phone: this.phone(),
               short: this.stacked(),
               onRow: (i) => {
+                // The second tap of the one that closed Who goes.
+                if (this.moveScreen != null && this.moveScreen.top === this.top() && performance.now() - this.moveScreen.at < SECOND_PRESS_MS) return;
                 if (t.waiting) {
                   this.tradeWaiting();
                   return;
@@ -5138,7 +5308,7 @@ export class App {
     if (one) sheet.append(side(t.side));
     else sheet.append(side("user"), side("partner"));
     const legend = this.keyLegend({ ...model, rows: model.rows.filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
-    const help = h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
+    const help = h("p", { class: "small soft trade-help" }, this.movesOn() ? "How the trade model values your roster before and after. What they need to say yes is not shown." : "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
     // On a phone the bar is pinned: the help scrolls with the screen, not in the bar.
     if (!this.phone()) legend.append(help);
     frame.append(sheet, ...(this.phone() ? [help] : []), h("p", { class: live ? "status" : "trade-status", role: "status" }), legend);
@@ -8809,7 +8979,7 @@ export class App {
       case "faCard":
         return this.freeCardModel(top);
       case "whoGoes":
-        return whoGoesScreen({ off: this.whoLines(top)[top.sel]?.off ?? null });
+        return whoGoesScreen({ off: this.whoLines(top)[top.sel]?.off ?? null, marked: this.whoLines(top)[top.sel]?.cut === true });
       case "moveSheet":
         return this.moveSheetModel(top);
       case "hub":

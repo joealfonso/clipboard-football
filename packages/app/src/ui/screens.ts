@@ -416,9 +416,10 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
  * F10. Trade: Partner (P), the focused roster (Enter adds or removes the highlighted player), the
  * other roster (Tab), Unit (U, the focused roster's), Propose (Space), Esc. Six choices; one decision,
  * Propose (building an offer changes nothing until it). `proposeOff`: why Propose is off, or null.
- * `toggleOff`: why Enter does nothing on the focused roster (no players in its unit), or null.
+ * `toggleOff`: why Enter does nothing on the focused roster (no players in its unit), or null. `cuts`:
+ * Who goes (C), in a franchise with roster moves only (docs/specs/m6a-screens-build.md 4.7): the seventh choice.
  */
-export function tradeScreen(o: { readonly partner: string | null; readonly unit: string; readonly proposeOff: string | null; readonly toggleOff?: string | null }): ScreenModel {
+export function tradeScreen(o: { readonly partner: string | null; readonly unit: string; readonly proposeOff: string | null; readonly toggleOff?: string | null; readonly cuts?: { readonly off: string | null; readonly note?: string } }): ScreenModel {
   const off = (reason: string | null | undefined): Partial<ScreenRow> => (reason === null || reason === undefined ? {} : { on: false, reason: reason.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase()) });
   return {
     id: "trade",
@@ -428,6 +429,7 @@ export function tradeScreen(o: { readonly partner: string | null; readonly unit:
       row("Enter", "Add or remove", "tradeToggle", off(o.toggleOff)),
       row("Tab", "Other side", "tradeSide"),
       row("U", "Unit", "tradeUnit", { note: o.unit }),
+      ...(o.cuts === undefined ? [] : [row("C", "Who goes?", "tradeCuts", o.cuts.off === null ? (o.cuts.note === undefined ? {} : { note: o.cuts.note }) : { on: false, reason: o.cuts.off })]),
       row("Space", "Propose", "tradePropose", { note: "If they accept, the trade is made.", ...off(o.proposeOff) }),
       row("Esc", "Back", "back"),
     ],

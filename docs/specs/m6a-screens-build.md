@@ -107,12 +107,14 @@ Save fails: "Couldn't save. L. Moss wasn't signed." "Couldn't save. T. Nash wasn
 ### 4.7 Uneven trades (switch on only)
 - 1 to 3 a side, any counts. `C` **Who goes?**, action `tradeCuts`, sits between Unit and Propose.
 - `over = max(0, his playerCount - give + get - rounds)`. `C` is off with "nobody has to go" when `over` is 0. Its note is "1 to cut", then "R. Pell".
-- Who goes leaves out the men he is giving. Counts are after the trade and the cuts already marked. Enter marks a man, "You cut him" in the last column. When `over` men are marked, it closes. Enter on a marked man unmarks him. Marking one more replaces the oldest mark.
+- Who goes leaves out the men he is giving. Counts are after the trade and the cuts already marked. Enter marks a man, "You cut him" in the last column. When `over` men are marked, it closes. Enter on a marked man ("Keep him") unmarks him. Marking one more replaces the oldest mark. He can't mark a man whose loss leaves a position short, or when the cuts left couldn't bring a position back under its most.
+- For half a second after Who goes opens, a tap on a man does nothing, and a second press on the man just marked does nothing. For half a second after it closes, no tap on the trade screen counts but Back, nor a second Enter.
 - `OfferDraft` gains optional `cuts`. `tradeOffer` adds `cuts` only when there are some. If `over` falls, the newest marks go first. A marked man added to "You give" loses his mark. Each change asks for a new preview and clears the answer.
 - The offer shows "You cut: R. Pell, WR 58" under You give. On his roster the last column reads "You cut him".
 - Beside Propose, over 53: PR 69's sentence, "Choose 1 player to cut to stay at 53."
 - After lines add "You'd have 52 players." when he ends under 53, and "They'd cut J. Hale." or "They'd sign K. Dunn." from `preview.moves`. Section 7 says when these are hidden.
 - `tradeWarning` gets `[...give, ...cuts]`. The accepted line adds the cuts: "The trade is made. You cut R. Pell."
+- From Propose until the trade is saved, the other actions wait, as for a move. If the save fails, both teams, the picks and the cuts go back: "Couldn't save. The trade wasn't made." With roster moves off, a failed save reads as today.
 - The help line becomes: "How the trade model values your roster before and after. What they need to say yes is not shown." It is true with opinions on or off.
 ### 4.8 Focus, touch, phone
 - Tables have one tab stop, `aria-activedescendant`, and the legend buttons after it. A row tap highlights and acts, as Roster does. All targets are 44 px on phones.
@@ -153,14 +155,14 @@ Only the first row can hold up a slice. The rest have a safe answer in the app.
 |---|---|---|
 | A free agent's absence. `gamesLeft?: number` and `outForSeason?: boolean` on `FreeAgent`, absent when healthy. **In PR 69 since 98f5508** | `freeAgents` reply | Nothing to wait for. One adapter, `freeAbsence(p)`, reads both |
 | `LeagueFacts.opinionsOn?: true` | `teams` reply | Not needed in A. A preview with `values.partner === null` means opinions are on |
-| `TradePreview.values.partner` typed as nullable. PR 69 sends null and declares it non-null | `trade` reply | The app widens the type at one place, `meterValues` |
+| Nothing for the null partner: the engine now types it, as `OpinionTradePreview` | `trade` reply | `partnerHidden` in `trade.ts` reads it |
 | How your guy left: `tradedAway.how: "trade" \| "cut"` | `training` reply | Neutral words (section 8) |
 | Why moves are closed | `season` reply | `movesClosed` |
 
 His roster count comes from `teamSummary` for his team, asked for in `refreshSeason` when `movesOn()` and kept as `SeasonFront.mine` with its `RosterFacts`.
 ## 7. Trade with opinions on: the minimum
 The app doesn't turn opinions on in slice A. A save that has them must still not crash or leak. Today `meterValues`, `valueMeter` and the `tradePropose` action read `values.partner.gap` and would throw.
-- `meterValues` returns `partner: number | null`. With null, the meter shows his side only: no word, nickname or bar for them, and the accessible name ends after his number. "They gain" and "They lose" are gone, as Joseph approved. "Not asked" is slice B.
+- `meterValues` stays null when the partner's number is null, as an existing test pins. `ownGap` gives his number then, and the meter shows his side only: no word, nickname or bar for them, and the accessible name ends after his number. "They gain" and "They lose" are gone, as Joseph approved. "Not asked" is slice B.
 - The trade log leaves out `partnerGap` and `meterWord`.
 - `PROPOSABLE` gains `notAsked` and `refused`. `answerLines` handles both forms of `accepted`.
 - **Before Propose, hide the partner's after line and its cuts and signings.** The playtest on PR 69 found those names change with the team's opinion. After a yes, name them: "They cut J. Hale."
@@ -195,7 +197,8 @@ Cutting him clears the project and keeps his used trainings used. The engine the
 - **The card's signing lines** are 20 px, the size of the bars above them.
 - **The hub's row 5 note** with an open spot takes two lines at 1200x700, inside its row.
 - Every rule is under `html[data-stage]`, so phones are as they were.
-- **For step 3:** Trade's legend has seven keys. It may wrap and must not drop one.
+- **Trade** keeps its own frame. Its seven choices are the Partner line and six legend keys, which wrap at large text.
+- **At 200% text** the sheet's title grows by a tenth only, so a long surname stays whole, and Page Up and Page Down scroll its lines in a small desktop window.
 
 ## 10. Acceptance criteria
 - **SA1. Switch off.** Before any change, record the models and page HTML of the hub (all eight states), Roster, his player card, Trade, the partner list and Pick your guy, and the requests sent. After the build, a franchise without the switch gives the same. Fails on any difference, or if "Front office", "Free agents", "Who goes" or a "Cut" key is anywhere in the HTML.
