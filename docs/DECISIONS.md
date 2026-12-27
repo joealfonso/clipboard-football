@@ -2917,6 +2917,18 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - The nflverse credit is one line on the Franchise menu. The app had no place for data credits.
 - The phone fixes for Roster, its card, Trade and the hub's table apply only in a franchise with M5, so older ones look as they did. There, Trade's roster list is still blank on a phone.
 
+### Sack credit and the order of the drills (Joseph, 2026-12-27)
+
+- Four seasons played in the app showed a trained lineman with 37 sacks in 16 games, and a running back whose first drill was Speed 61 with Elusiveness at 87. Asked "Should I fix the sack totals and the training list order?", Joseph: "Fix both".
+- Cause of the sacks: a pass rusher of 93 was weighted 2.3 times for his rating and 1.7 times more as a star, so one man got about half his team's sacks. The league's totals were right, so the balance gate did not see it.
+- Fix: `credit.sackerTilt` in roster-play.json, 0.005 in place of 0.03, in franchises with everything on. data/engine/participants.json keeps 0.03: it is part of the calibrated data, and quick play has no season totals. No score changes.
+- Bounds in data/franchise/m5-leader-tolerances.json, committed alone before the first check run. They sit around the real 2016 to 2023 leaders (15 to 22.5, median 18.75).
+- Tuning, seeds 100011 to 100022 (12 seasons): 0.01 gives a median leader of 22 and a most of 30; 0.005 gives 20 and 26; 0 gives 18 and 24. Expected on the check seeds at 0.005: a median near 20, 4 men a season with 15 or more, 21 with 10 or more.
+- Check run 1, and the only one, seeds 1 to 20, commit b050065: every row passes. The leader's median is 19 and the most 24; 3.5 men a season have 15 or more, 19.4 have 10 or more. The balance gate on the same seeds passes with every league figure as on 2026-12-26 but star plays, now +10.8% (SE 2.2%) against everything off, from +21.4%: a sack is a star play only when the star is the man named.
+- It reaches every franchise with everything on, one already started too. Sacks already credited stay as they are.
+- Left: interception leaders have 9 to 16 a season on seeds 1 to 20, where the real ones had 6 to 11 from 2016 to 2023. The same two weights are behind it.
+- The first drill on his screen is now the star rating closest to 90.
+
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
 - Date: 2026-12-25
@@ -3329,6 +3341,7 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Pre-registered before any code or run: data/game/m5-deep-ball-tolerances.json, sha256 `02a0ffa7b7143ac8e2d4830c2b8cfccbf89d4d2a1c5929e085c689664b8edc76`. data/game/m2-standout-tolerances.json stays frozen and still holds the league bounds.
 - Holdout: Joseph first said "Not the holdout" (2026-12-26), then "Rerun all the reports" (2026-12-27). The game report is run 27: identical.
 - The engine report took two holdout runs, 17 and 18. The pipeline downloads nflverse's data and refits, and rows of the fitting seasons (kneels, penalties) were revised since run 16, so run 17's refit gave slightly different tables. They were put back, because keeping them would change the game. Run 18 checks the shipped tables (`--keep-tables`): all 118 holdout metrics are identical to run 16. A real refit on the revised data is a separate decision; it would need every calibration run again.
+- With the sack credit change merged (2026-12-27), the balance gate and the sack leader check were rerun on seeds 1 to 20 for the two together: every row of both passes. Star plays +11.0%; the sack leader's median is 19 and the most 22.
 - The coach advice reports were rerun with the deep ball on. Following the advice is worth +4.13 points a game (standard error 0.44) against a ceiling of +3.00; it was +3.15. With coach styles it is +3.84 (0.44); it was +3.40. G3, G4, H2, H4 and H6 pass, and H3's miss is unchanged. Nothing was tuned (G8). The larger G2 misses are Joseph's to rule on.
 - The in-sample game calibration (2016-2023, no holdout data) was rerun on 2026-12-27: every metric, diagnostic and invariant count is identical. The 1,000 slice digests changed only because a game's record holds its data files' hashes; with the two old hashes put back, all 1,000 match (Q1).
 - Tuning (seeds 100001 to 100108 only): the multiplier stayed at its first value, 1.35. deepBall's centering is 0.964864 (standouts.json, the in-sample leagues), 0.959611 (pool.json), 0.939309 (training.json) and 0.943944 (roster-play.json). The last two files' other kinds were tuned again, because AI teams now train quarterbacks; the first two files' were not, since the same runs gave them back to four decimals.
