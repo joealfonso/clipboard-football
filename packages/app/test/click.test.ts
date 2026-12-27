@@ -53,6 +53,50 @@ describe("press and release (ClickPicker)", () => {
     expect(p.up("1", screen, 0)).toBeNull();
   });
 
+  describe("a press's leftover click (a phone sends it after the release, to whatever is there by then)", () => {
+    it("reaches nothing once the release picked a row, whether or not the screen changed", () => {
+      for (const after of ["same", "next"] as const) {
+        const p = new ClickPicker<unknown>();
+        const screen = {};
+        p.begin(screen);
+        expect(click(p, "1", screen)).toBe("1");
+        expect(p.eats(after === "same" ? screen : {}, 1), after).toBe(true);
+      }
+    });
+
+    it("reaches nothing when the screen it lands on is not the one pressed, though no row was picked", () => {
+      const p = new ClickPicker<unknown>();
+      p.begin({});
+      expect(p.eats({}, 1)).toBe(true);
+    });
+
+    it("a click pressed and released on one screen, off the rows, goes through: a team in the list, a table line", () => {
+      const p = new ClickPicker<unknown>();
+      const screen = {};
+      p.begin(screen);
+      expect(click(p, null, screen)).toBeNull();
+      expect(p.eats(screen, 1)).toBe(false);
+    });
+
+    it("only one click is lost: the next press starts fresh", () => {
+      const p = new ClickPicker<unknown>();
+      const [a, b] = [{}, {}];
+      p.begin(a);
+      click(p, "1", a);
+      expect(p.eats(b, 1)).toBe(true);
+      p.begin(b);
+      expect(p.eats(b, 1)).toBe(false);
+    });
+
+    it("a click no pointer made (Enter, Space, assistive tech) always goes through", () => {
+      const p = new ClickPicker<unknown>();
+      expect(p.eats({}, 1)).toBe(false);
+      p.begin({});
+      click(p, "1", {});
+      expect(p.eats({}, 0)).toBe(false);
+    });
+  });
+
   it("a release on a different screen picks nothing, even over the same key", () => {
     const p = new ClickPicker<unknown>();
     p.down("1", { screen: "formation" }, 0);

@@ -1199,6 +1199,10 @@ export class App {
     // handlers already see the mode this press or move sets.
     window.addEventListener("pointerdown", (e) => this.noteInput({ type: "pointerdown", pointerType: e.pointerType }), { capture: true });
     window.addEventListener("pointermove", (e) => this.noteInput({ type: "pointermove", pointerType: e.pointerType }), { capture: true });
+    // One tap, one action (click.ts): the click a press leaves behind, after its release picked a row
+    // or opened another screen, reaches nothing.
+    window.addEventListener("pointerdown", () => this.clicks.begin(this.clickScreen()), { capture: true });
+    window.addEventListener("click", (e) => this.onClickFirst(e), { capture: true });
     // A press is over (in the bubble phase, after a row's own release): no tile is held any more,
     // even if the lift landed off the panel (on the board, say), and tiles take the input mode now.
     window.addEventListener("pointerup", () => {
@@ -9084,6 +9088,13 @@ export class App {
     const at = document.elementFromPoint(e.clientX, e.clientY);
     const b = at !== null && this.container().contains(at) ? at.closest<HTMLElement>("button[data-key]") : null;
     return b?.dataset.key ?? null;
+  }
+
+  /** Every click, before any listener on the page: a press's leftover click stops here. */
+  private onClickFirst(e: MouseEvent): void {
+    if (!this.clicks.eats(this.clickScreen(), e.detail)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
   }
 
   /** What a click must start and end on: the game menu screen (a new object per screen), else the top overlay. */
