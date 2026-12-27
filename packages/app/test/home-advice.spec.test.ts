@@ -398,3 +398,40 @@ describe("the try and Continue (FS3)", () => {
     }
   });
 });
+
+describe("the mouse: a kick, a kneel or a timeout is never a double click away", () => {
+  /** A press and release on the row with this key, wherever it is now: `n` is the browser's click count. */
+  const click = (r: Rig, key: string, n: number): void => {
+    Object.assign(r.h.app, { rowKeyAt: () => key, tileAt: () => null, releaseTile: () => undefined });
+    const e = { button: 0, detail: 0, pointerType: "mouse", target: null, preventDefault: () => undefined };
+    r.h.call("rowDown", e);
+    r.h.call("restOfPick", { ...e, detail: n });
+    r.h.call("rowUp", e);
+  };
+
+  it("the second click on All calls, Clock, Kick or Go for two picks nothing on the screen it opened; a click of its own does", async () => {
+    const s = open(find((x) => kicks(x) && legal(x.request, "timeout")));
+    for (const under of ["T", "1", "2", "3"]) {
+      const r = await home(s, timed(s, clockOf("kneel")));
+      click(r, "4", 1);
+      const [screen, sent] = [r.screen(), r.sent.length];
+      expect(screen).toBe("offense.playType");
+      for (const n of [2, 3]) click(r, under, n);
+      expect([r.screen(), r.sent.length]).toEqual([screen, sent]);
+      for (const id of ["clock", "kick"]) {
+        const key = r.rows().find((x) => x.option === id)?.key as string;
+        click(r, key, 1);
+        expect(r.screen()).toBe(`offense.${id}`);
+        click(r, under, 2);
+        expect([r.screen(), r.answers()]).toEqual([`offense.${id}`, []]);
+        r.key("Escape");
+      }
+    }
+    const two = await home(onTry());
+    click(two, "2", 1);
+    click(two, "1", 2);
+    expect(two.answers()).toEqual([]);
+    click(two, "1", 1);
+    expect(two.answers()).toHaveLength(1);
+  });
+});

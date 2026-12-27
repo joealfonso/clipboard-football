@@ -74,6 +74,12 @@ The app also doesn't ask when Auto defense or auto-advance is about to answer. I
 - It ends with where to do it: "All calls, Clock" for a kneel, a spike or a tempo, "T" for a timeout.
 - The same row carries the note "coordinator's pick" where it lives: T on Home, Clock on All calls, and the row on the Clock screen.
 - It sits above the picks because it replaces the snap they are for. When kneel is advised, the picks stay as they came.
+- As built on desktop (2026-12-27): "hurry-up" and "run the clock" name the tempos in the line. A line whose row isn't legal isn't shown, nor its sentence on the Why sheet. A sentence that can't be read is left out and the line keeps the rest. The try has no clock line and no note for one.
+- The notes on All calls and Clock are there when the advice had come before the player went on from Home. A later reply doesn't change those screens; it is on Home after Esc.
+- T, the try's rows and Continue's T keep the note's room from the start. Where "3 left, coordinator's pick" doesn't fit, "3 left" is hidden (the scoreboard has the count; a screen reader still gets it).
+- The clock's line takes its height from the picks on the snaps that have it, never from the fixed rows: 27 px on one line and 48 px on two at 1280x720 and 100% text. The art there goes from 104 px to 77 to 79 px or 56 to 58 px; at 1200x700 from 65 px to 38 or 39 px, and to 18 px with a long reason. At 1440x900 and 1920x1080 it costs 0 to 10 px. In text rows (1024x600, large text) the picks scroll by the line's height.
+- The try's reason and Continue's line stand under the rows in a place of fixed height, there from the start. Where the card has no room for it (1024x600 at 200% text) the card scrolls to it.
+- On these screens the later clicks of a double click on a row pick nothing on the screen the first one opened.
 
 **FS6. No percentages on Home. The exact numbers are on the Why sheet.** Decision 2 bans numbers that would read as a forecast. The shipped fourth down, try and clock sentences carry two other things: the share of real coaches who do this, and the gap in expected points (required by E4 of docs/specs/m3-recommendations.md). So:
 
@@ -167,7 +173,7 @@ Rulings of 2026-12-27 (step 4): nothing on the sheet calls a play, so there is n
 - The field shows the tab's play while the sheet is open, as if the highlight were on it, with the same motion. Closing the sheet puts the field back on Home's highlight, which never changes. Nothing is called and nothing is sent to the worker.
 - It opens on the highlighted pick, else on pick 1. Closing it keeps Home's highlight and scroll, and the focus goes back to what had it.
 - It stays with the picks it opened on. A new snap, fresh picks for the same snap, a play or another screen closes it. A resize keeps it open on the same pick.
-- On the try's two rows it has one tab per option (step 5). With one pick there are no tabs.
+- On the try's two rows it has one tab per option (step 5), in the rows' order. From another row it opens on the advised one. With one pick there are no tabs.
 - With no picks W does nothing, the control isn't there, and the legend doesn't list it. Home's legend gets W when the slice is turned on (step 7).
 
 Contents:
@@ -188,6 +194,8 @@ Contents:
 | `coachStyle` | His style: use "{name}'s style", no pronoun |
 
 Two factors with the same title share one row, and each keeps its own direction and size beside its own sentence, because the two can point opposite ways. Each row has the shipped detail sentences and the direction and size in words: "For, strong", "Against, slight". The sign of the contribution gives the direction. Size is slight, clear or strong.
+
+When a second note in a row gives the same facts as the one before it (the same share, gap and comparison, by the typed parts and not the text), only the first is there (ruling, 2026-12-27). Notes that differ in any fact both stay. The note left out can point the other way or have another size: in 30 seeds, 143 of 349 such pairs on fourth down did.
 
 6. Footer, at the sheet's foot when there is room: "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."
 

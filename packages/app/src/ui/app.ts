@@ -1191,6 +1191,8 @@ export class App {
   private whyClosedAt = Number.NEGATIVE_INFINITY;
   /** The clicks that go on after the one on the Why sheet's Close. */
   private readonly whyRun = new ClickRun();
+  /** The last press on Home, or on a screen past it, picked a row: the clicks that go on from it pick nothing (restOfPick). */
+  private pickRun = false;
   private queue: Promise<void> = Promise.resolve();
   /**
    * The play rail's text for the play on the field (DESIGN.md Play screen): the calls, shown from
@@ -1416,6 +1418,7 @@ export class App {
     // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
     // The same rule on the main menu (main menu spec MM21).
     for (const t of ["mousedown", "click"] as const) window.addEventListener(t, (e) => this.afterWhy(e), { capture: true });
+    window.addEventListener("mousedown", (e) => this.restOfPick(e), { capture: true });
     for (const el of [root.panel, root.menu]) {
       el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
       el.addEventListener("pointermove", (e) => this.tileMove(e));
@@ -5294,6 +5297,12 @@ export class App {
     this.clicks.cancel();
   }
 
+  /** The rest of a double click on a row where the coordinator advises: what the first click brought under the pointer, such as Punt or Timeout, isn't pressed. */
+  private restOfPick(e: MouseEvent): void {
+    if (e.detail <= 1) this.pickRun = false;
+    else if (this.pickRun) this.clicks.cancel();
+  }
+
   /** Every key while the Why sheet is open: W and Esc close it, 1 to 3, Left and Right turn it, Tab goes round its buttons, and none reaches the rows under it. */
   private whyKey(e: KeyboardEvent): boolean {
     const why = this.whyOpen();
@@ -7350,6 +7359,8 @@ export class App {
     this.releaseTile();
     if (key !== null && !this.animating) {
       this.rowPicked = true;
+      const g = this.game;
+      this.pickRun = g !== null && this.top()?.id === "game" && this.home?.asks(g, g.request) === true;
       this.pick(key);
     }
   }
