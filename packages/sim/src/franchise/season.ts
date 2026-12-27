@@ -124,13 +124,13 @@ export function completeUserGame(before: FranchiseState, data: FranchiseData, re
   if (record.gameType !== setup.gameType) return reject("wrongGameType");
   if (record.final.phase !== "final") return reject("notFinal");
   if (!scoreConsistent(record, data.game.engine.rules)) return reject("scoreMismatch");
-  return ok(commit(state, data, { result: resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules), seasonTotals: gameTotals(state, data, game, record) }));
+  return ok(commit(state, data, { result: resultOf(game, record, data.game.engine.rules, "user", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules), seasonTotals: gameTotals(data, record) }));
 }
 
 function play(state: FranchiseState, data: FranchiseData, kit: GameKit, game: ScheduledGame): FinalGame {
   const setup = gameSetup(state, data, game);
   const record = playFranchiseGame(state, data, setup, kit);
-  return { result: resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules), seasonTotals: gameTotals(state, data, game, record) };
+  return { result: resultOf(game, record, data.game.engine.rules, "sim", resultWp(state, data, game, setup, false)), injuries: storedInjuries(state, data, game, setup, record), lines: gameLines(state, game, record, data.game.engine.rules), seasonTotals: gameTotals(data, record) };
 }
 
 /** Plays one game of the open week headless, the user's own included. A game that throws is not caught here. */

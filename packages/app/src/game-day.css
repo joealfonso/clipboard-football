@@ -840,6 +840,19 @@ html[data-stage] .menu-frame:not(.splash, .stage-frame, .dashboard, .draft-room)
   margin-block: 0;
   padding-bottom: 0;
 }
+/* League and Roster keep their keys at the window's foot, however long the table, so V and the tabs never move them. */
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) {
+  box-sizing: border-box;
+  min-height: 100%;
+  margin-block: 0;
+  padding-bottom: 0;
+}
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) > .sheet {
+  margin-bottom: 12px;
+}
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) > .key-legend {
+  margin-top: auto;
+}
 html[data-stage] .menu-frame:not(.stage-frame) > .panel-foot {
   margin-top: auto;
   /* A shadow, not a wider box: it never counts as something to scroll to. */

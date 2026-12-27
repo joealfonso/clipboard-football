@@ -55,10 +55,10 @@ describe("training.ts: who to pick", () => {
     expect(T.suggestions(v).list.map((c) => c.playerId)).toEqual(["b", "c"]);
   });
 
-  it("a position with no star plays can't be picked, nor can a quarterback yet", () => {
+  it("a position with no star plays can't be picked; a quarterback can", () => {
     expect(T.pickBlock(cand("x", null, { position: "OL" }))).toBe("no star plays at this position");
     expect(T.pickBlock(cand("w", star(5), { position: "WR" }))).toBeNull();
-    expect(T.pickBlock(cand("q", null, { position: "QB" }))).toBe("quarterbacks can't train yet");
+    expect(T.pickBlock(cand("q", star(5), { position: "QB" }))).toBeNull();
   });
 
   it("words: the countdown, the bench, and out of reach", () => {
@@ -97,8 +97,8 @@ describe("training.ts: his screens", () => {
   it("his season line: none before a game, his position's numbers, and 'Since week' for an old save", () => {
     expect(T.seasonLineText(project())).toBeNull();
     const season = { playerId: "P1", games: 1, starPlays: 0, receiving };
-    expect(T.seasonLineText(project({ season }))).toBe("Okafor: 1 game, 6 catches, 84 yds. Star plays: 0.");
-    expect(T.seasonLineText(project({ season, linesSince: 6 }))).toBe("Since week 6, Okafor: 1 game, 6 catches, 84 yds. Star plays: 0.");
+    expect(T.seasonLineText(project({ season }))).toBe("Okafor for your team, playoffs included: 1 game, 6 catches, 84 yds. Star plays: 0.");
+    expect(T.seasonLineText(project({ season, linesSince: 6 }))).toBe("Since week 6, Okafor for your team, playoffs included: 1 game, 6 catches, 84 yds. Star plays: 0.");
   });
 
   it("week results: his training, his game, and a first star play only from a simmed game; nothing with nobody picked", () => {
@@ -576,6 +576,6 @@ describe("the App: pick, train, play", () => {
     a.key(" ");
     await a.settle();
     expect(a.top()).toBe("hub");
-    expect(a.text()).toMatch(new RegExp(`${name}: 1 game, .+ Star plays: \\d+\\.`));
+    expect(a.text()).toMatch(new RegExp(`${name} for your team, playoffs included: 1 game, .+ Star plays: \\d+\\.`));
   });
 });

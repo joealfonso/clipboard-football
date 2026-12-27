@@ -13,7 +13,7 @@ import type { Field, Means } from "../engine/effects";
 import type { ScrimmageCall } from "./odds";
 import type { ExpectedValue, OnField, Valuer } from "./values";
 
-const OFFENSE_ROLES: ReadonlySet<StandoutKind["role"]> = new Set(["ballCarrier", "target", "kicker"]);
+const OFFENSE_ROLES: ReadonlySet<StandoutKind["role"]> = new Set(["ballCarrier", "target", "passer", "kicker"]);
 const FLAT = 1e-12;
 
 const valueOf = (p: Player, rating: string): number => (p.ratings as Readonly<Record<string, number>>)[rating] ?? p.skills[rating] ?? 0;
