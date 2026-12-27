@@ -40,7 +40,40 @@ Every figure passed in both. The games without training are the same games.
 | fieldGoals50Made | 2713 | 2703 | -0.4% | 2695 | -0.7% | ±15% |
 | starPlays | 12541 | 17031 | +35.8% | 17125 | +36.6% | 0.0% to +70.0% |
 
-### Second run: quarterbacks left out (current)
+### Third run: quarterbacks train, with the deep ball (current)
+
+Checked 2026-12-26 (docs/specs/m5-qb-star-play.md, Q6). The games without training differ from the earlier runs' because the deep ball is in both arms.
+
+Seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20; 5440 games an arm. training.json sha256 6b350978f861848f9d51bd63fe539cebdc36f9bd2a296bf82a491093fa9364f3; tolerances sha256 40458ae723810dc51c959b99e0d443a6f0a8415da596995919033267fd81567d.
+
+| League figure | Without | With | Difference | Allowed | Result |
+| --- | --- | --- | --- | --- | --- |
+| pointsPerTeamGame | 22.109 | 22.132 | +0.023 | ±0.7 | pass |
+| yardsPerTeamGame | 337.664 | 337.875 | +0.211 | ±6 | pass |
+| turnoversPerTeamGame | 1.227 | 1.231 | +0.004 | ±0.1 | pass |
+| sacks | 26998 | 27125 | +0.5% | ±5% | pass |
+| interceptions | 8659 | 8688 | +0.3% | ±5% | pass |
+| runs20 | 7403 | 7470 | +0.9% | ±5% | pass |
+| catches20 | 32388 | 32548 | +0.5% | ±5% | pass |
+| fieldGoals50Made | 2699 | 2640 | -2.2% | ±15% | pass |
+| starPlays | 13527 | 18437 | +36.3% | 0.0% to +70.0% | pass |
+
+T3.1: pass. Star plays per game: 2.49 without, 3.39 with.
+Star plays by week, with over without: 0.92, 0.91, 0.96, 1.08, 1.22, 1.26, 1.42, 1.44, 1.48, 1.61, 1.57, 1.51, 1.58, 1.59, 1.58, 1.56, 1.52, 1.55.
+
+T3.2: pass. 523 projects reached 90 with games before and after: 0.030 star plays a game before, 0.892 after (mean over projects).
+- CB: 54 projects, 0.000 before, 0.371 after.
+- DL: 93 projects, 0.000 before, 1.297 after.
+- K: 8 projects, 0.000 before, 0.298 after.
+- QB: 44 projects, 0.000 before, 1.014 after.
+- RB: 71 projects, 0.085 before, 1.105 after.
+- S: 25 projects, 0.000 before, 0.401 after.
+- TE: 84 projects, 0.000 before, 0.456 after.
+- WR: 144 projects, 0.069 before, 1.057 after.
+
+T3.3: 589 of 640 teams (92.0%) have a starter whose best star rating is 80 to 89. 640 teams trained somebody; 523 projects reached 90 in the regular season, 25.8 new stars a season, against 45.5 starters already at 90 after the draft. Mean week reached: 6.1. T00 had no reachable starter in 0 of 20 leagues.
+
+### Second run: quarterbacks left out (superseded)
 
 Seeds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20; 5440 games an arm. training.json sha256 ddb9aacb3fc83fa18536339dbbe05be8959fdf5f95fac2008876445e738f45e0; tolerances sha256 40458ae723810dc51c959b99e0d443a6f0a8415da596995919033267fd81567d.
 
@@ -70,7 +103,7 @@ T3.2: pass. 509 projects reached 90 with games before and after: 0.031 star play
 
 T3.3: 580 of 640 teams (90.6%) have a starter whose best star rating is 80 to 89. 640 teams trained somebody; 509 projects reached 90 in the regular season, 25.1 new stars a season, against 42.7 starters already at 90 after the draft. Mean week reached: 6.1. T00 had no reachable starter in 0 of 20 leagues.
 
-Starters "already at 90" count positions that can train, so quarterbacks are no longer in it.
+In the second run, starters "already at 90" count positions that could train then, so quarterbacks are not in it.
 
 ### First run: quarterbacks could train (superseded)
 
