@@ -249,6 +249,8 @@ describe("FS-6 and FS-12: Home opens on All calls and picks move nothing", () =>
       r.hold = true;
       await r.until(onOffense);
       if (shown) r.key("5");
+      // A pointer that crossed a row on its way to the Menu row isn't a touch either.
+      else r.h.app["highlight"] = 3 as never;
       vi.advanceTimersByTime(REPLY_WAIT_MS);
       r.key("Escape");
       r.key("ArrowDown");
@@ -360,6 +362,26 @@ describe("FS-2 and FS-3: the keys players use today", () => {
       expect(r.top()).toBe("pause");
       r.key("Escape");
       expect([r.top(), r.screen()]).toEqual(["game", HOME]);
+    }
+  });
+
+  it("Enter on an off Same call or Timeout keeps the highlight and says why, however often", async () => {
+    for (const [key, id] of [["5", "sameCall"], ["T", "timeout"]] as const) {
+      const r = await quick(41);
+      await r.until((q) => onOffense(q) && q.screens[0]?.options.some((o) => o.id === id) === true);
+      // The engine's own off row: this one turned off, with its reason.
+      const { request } = r;
+      const off = { ...request, screens: request.screens.map((s, i) => (i > 0 ? s : { ...s, options: s.options.map((o) => (o.id === id ? { ...o, legal: false, reason: id === "timeout" ? "noTimeouts" : "noEarlierCall" } : o)) })) };
+      Object.assign(r.game(), { request: off, menu: { ...r.game().menu, request: off } });
+      const n = r.answers().length;
+      const pick1 = r.line();
+      for (let i = 0; i < 8 && r.shown() !== key; i++) r.key("ArrowDown");
+      for (let i = 0; i < 3; i++) {
+        expect([r.screen(), r.shown(), r.answers().length]).toEqual([HOME, key, n]);
+        expect(r.line()).not.toBe(pick1);
+        expect(r.line()).toMatch(id === "timeout" ? /^Timeout: ./ : /^Same call.*: ./);
+        r.key("Enter");
+      }
     }
   });
 
@@ -659,6 +681,13 @@ describe("the worker's handle", () => {
     worker.onmessage?.({ data: { t: "recommendation", seq: 9, recommendation: { plays: 3 } } });
     expect(got).toEqual([{ t: "recommendation", seq: 9, recommendation: null }]);
     expect(warn).toHaveBeenCalledTimes(1);
+    // One that names no request: a warning, and nobody's picks change.
+    for (const seq of [undefined, null, "9", 1.5, Number.NaN]) {
+      warn.mockClear();
+      warn.mockImplementationOnce(() => undefined);
+      worker.onmessage?.({ data: { t: "recommendation", seq, recommendation: { plays: 3 } } });
+      expect([got.length, warn.mock.calls.length]).toEqual([1, 1]);
+    }
     // The answer he is waiting for still says so, whatever advice comes meanwhile.
     c.send({ t: "answer", answer: { seq: 9, path: ["sameCall"] } });
     worker.onmessage?.({ data: { t: "recommendation", seq: 9, recommendation: null } });

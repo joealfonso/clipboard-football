@@ -119,6 +119,26 @@ describe("the part checks", () => {
     expect(reasonProblem({ template: "availability.replaced", parts: { out: { type: "player", player: man }, in: { type: "player", player: { ...man, id: "p9" } } } }, facts)).toMatch(/isn't on that roster/);
   });
 
+  it("a part that is there but can't be said doesn't pass, whatever its kind", () => {
+    const cases: readonly (readonly [string, object | null])[] = [
+      ["null", null],
+      ["no type", {}],
+      ["unknown type", { type: "mystery", value: 3 }],
+      ["empty label", { type: "label", id: "x", label: "" }],
+      ["blank label", { type: "label", id: "x", label: "  " }],
+      ["no position", { type: "positions", side: "mine", positions: [] }],
+      ["unknown position", { type: "positions", side: "mine", positions: ["QB", "XX"] }],
+      ["unknown side", { type: "positions", side: "ours", positions: ["QB"] }],
+      ["rating with no label", { type: "rating", player: man, rating: "speed", label: "", value: 90 }],
+      ["rating with no value", { type: "rating", player: man, rating: "speed", label: "speed" }],
+      ["gap with no label", { type: "gap", points: 0.2, than: "punt", label: "" }],
+      ["gap with no points", { type: "gap", than: "punt", label: "a punt" }],
+      ["clock with no seconds", { type: "clock" }],
+      ...(["count", "about", "share", "margin"] as const).flatMap((type): [string, object][] => [[`${type} with no value`, { type }], [`${type} NaN`, { type, value: Number.NaN }]]),
+    ];
+    for (const [what, top] of cases) expect(reasonProblem({ template: "situation.other", parts: { top: top as ReasonPart } }, facts), what).toBe("{top} can't be read");
+  });
+
   it("a missing part, an unknown template and another coordinator's name don't pass", () => {
     expect(reasonProblem({ template: "situation.other", parts: {} }, facts)).toMatch(/nothing for \{top\}/);
     expect(reasonProblem({ template: "no.such" as ReasonTemplate, parts: {} }, facts)).toMatch(/no template/);

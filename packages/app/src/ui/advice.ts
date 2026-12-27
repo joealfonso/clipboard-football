@@ -116,22 +116,45 @@ export interface ReasonFacts {
   readonly coach: { readonly name: string };
 }
 
-function partProblem(name: string, p: ReasonPart, facts: ReasonFacts): string | null {
-  switch (p.type) {
+const isWord = (x: unknown): boolean => typeof x === "string" && x.trim() !== "";
+
+/** Whether a part has everything its words need. The types say so; a reply from the worker can still lack it. */
+function readable(p: ReasonPart | null, words: ReasonsConfig["words"]): p is ReasonPart {
+  switch (p?.type) {
     case "label":
-      // {coach} is always the coordinator giving the advice.
-      return name === "coach" && p.label !== facts.coach.name ? `${p.label} isn't the coordinator speaking` : null;
+      return isWord(p.label);
     case "player":
-    case "rating": {
-      const man = facts.rosters[p.player.side].find((x) => x.id === p.player.id);
-      return man === undefined || man.name !== p.player.name || man.number !== p.player.number ? `#${p.player.number} ${p.player.name} isn't on that roster` : null;
+      return true;
+    case "rating":
+      return isWord(p.label) && Number.isFinite(p.value);
+    case "positions": {
+      const { side, positions } = p as Partial<typeof p>;
+      return side !== undefined && positions !== undefined && isWord(words.possessive[side]) && positions.length > 0 && positions.every((x) => isWord(words.positions[x]));
     }
+    case "count":
+    case "about":
+    case "share":
+    case "margin":
+      return Number.isFinite(p.value);
+    case "gap":
+      return isWord(p.label) && Number.isFinite(p.points);
+    case "clock":
+      return Number.isFinite(p.seconds);
     default:
-      return null;
+      return false;
   }
 }
 
-/** Why a reason must not be shown (an unknown template, a missing part, a man on neither roster), or null when it may be. */
+function partProblem(name: string, p: ReasonPart | null, facts: ReasonFacts): string | null {
+  if (!readable(p, facts.reasons.words)) return `{${name}} can't be read`;
+  // {coach} is always the coordinator giving the advice.
+  if (p.type === "label") return name === "coach" && p.label !== facts.coach.name ? `${p.label} isn't the coordinator speaking` : null;
+  if (p.type !== "player" && p.type !== "rating") return null;
+  const man = facts.rosters[p.player.side].find((x) => x.id === p.player.id);
+  return man === undefined || man.name !== p.player.name || man.number !== p.player.number ? `#${p.player.number} ${p.player.name} isn't on that roster` : null;
+}
+
+/** Why a reason must not be shown (an unknown template, a part that is missing or can't be read, a man on neither roster), or null when it may be. */
 export function reasonProblem(reason: ReasonText, facts: ReasonFacts): string | null {
   const template = (facts.reasons.templates as Readonly<Record<string, string | undefined>>)[reason.template];
   if (template === undefined) return `no template ${reason.template}`;

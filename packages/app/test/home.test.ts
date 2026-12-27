@@ -240,6 +240,12 @@ describe("FS-12 and FS-13: replies", () => {
     expect(readPicks({ ...fourth.recommendation, decision: { ...fourth.recommendation.decision, options: mixed } } as Recommendation, fourth.request, wordsFor(fourth), () => undefined).map((p) => p.title)).not.toContain("Go for it");
   });
 
+  it("fourth down with no legal kick: Go for it alone, never filled with plays", () => {
+    const a = find((x) => x.request.kind === "offenseCall" && x.recommendation.plays.length === 3 && (x.recommendation.decision?.options ?? []).some((o) => o.id === "go") && (x.recommendation.decision?.options.length ?? 0) > 1);
+    const request = { ...a.request, screens: a.request.screens.map((s) => (s.id === "offense.kick" ? { ...s, options: s.options.map((o) => ({ ...o, legal: false })) } : s)) } as DecisionRequest;
+    expect(readPicks(a.recommendation, request, wordsFor(a), () => undefined).map((p) => `${p.key} ${p.title}`)).toEqual(["1 Go for it"]);
+  });
+
   it("a reason that fails its check isn't shown, and its pick stays", () => {
     const { rec, r } = open();
     const plays = rec.plays.map((p, i) => (i === 0 ? { ...p, reason: { ...p.reason, template: "situation.other" as const, parts: {} } } : p));

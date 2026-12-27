@@ -4926,6 +4926,10 @@ export class App {
   }
 
   private onAdvice(seq: number, advice: Recommendation | null): void {
+    // A row under the pointer or a held tile is in use, as after a key: a late reply then changes nothing.
+    // The highlight is Home's only while nothing is open over it.
+    const m = this.game?.menu;
+    if (m != null && onHome(m) && this.top()?.id === "game" && (this.highlight !== 0 || this.heldKey != null)) this.home?.touch();
     if (this.home?.reply(seq, advice) === true) this.adviceChanged();
   }
 
@@ -5849,6 +5853,11 @@ export class App {
     // A pick that opens the next menu, or Back: its rows enter (DESIGN.md Rows, Menu change).
     if (menu !== was && !this.reducedMotion()) this.menuEnter = { menu, back: menu.screens.length < was.screens.length, at: performance.now() };
     this.highlight = 0;
+    // An off row called on Home has the highlight, so another Enter says why again and doesn't open All calls.
+    if (effect.t === "reason" && onHome(menu)) {
+      this.home?.touch();
+      this.highlight = Math.max(0, menuRows(menu, this.menuData(), extra).findIndex((r) => r.key === key));
+    }
     switch (effect.t) {
       case "reason":
         this.status = reasonText(effect.reason);
@@ -7248,6 +7257,9 @@ export class App {
       const tileRows = kind === "formation" || kind === "package" ? this.withPersonnel(m, list) : list.map((r) => withoutNote(r));
       const tiles = this.rowsGroup(menuTitle(m), tileRows, m, true);
       tiles.classList.add("tiles");
+      // A first screen's Esc row ("Menu") is the strip's Menu button on a phone; Back rows stay tiles. The
+      // others keep their places in the whole list, which the highlight, the board and the notes go by.
+      if (isFirstScreen(m)) tiles.querySelector('button[data-key="Esc"]')?.remove();
       if (this.tileKeyless === true) tiles.classList.add("keyless");
       out.push(tiles);
       if (current(m) === "offense.clock" && req.kind === "offenseCall") out.push(h("p", { class: "soft" }, `Clock ${req.clockRunning ? "running" : "stopped"}. Tempo: ${tempoText(req.tempo)} (resets each drive).`));
@@ -10294,8 +10306,6 @@ export class App {
     this.revealPending = false;
     for (const x of this.container().querySelectorAll<HTMLElement>("button[data-i]")) x.classList.toggle("hl", x.dataset.i === String(this.highlight));
     const g = this.game;
-    // A hover or a held tile on Home is the player's doing: a late reply then changes nothing.
-    if (g?.menu != null && onHome(g.menu) && this.top()?.id === "game" && (this.highlight !== 0 || this.heldKey != null)) this.home?.touch();
     const line = g?.menu != null && onHome(g.menu) ? this.root.panel.querySelector<HTMLElement>(".home-line") : null;
     if (g !== null && line !== null) line.textContent = this.homeText(g);
     this.placeHighlights();
@@ -10460,9 +10470,6 @@ export class App {
     const group = h("div", { class: "rows", role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
     for (const i of readingOrder(list)) {
       const r = list[i] as (typeof list)[number];
-      // A first screen's Esc row ("Menu") is the strip's Menu button on a phone; Back rows stay tiles. The
-      // others keep their places in the whole list, which the highlight, the board and the notes go by.
-      if (tiles && menu !== null && isFirstScreen(menu) && r.key === "Esc") continue;
       const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)), tiles);
       b.style.setProperty("--row-i", String(i));
       group.append(b);

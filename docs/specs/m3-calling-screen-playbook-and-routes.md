@@ -33,7 +33,8 @@ Pixel figures here are estimates from the code and docs/PERF.md. Nothing was mea
 - Esc on All calls goes back to Home. Esc on Home opens the pause menu.
 - 4 becomes "Playbook" in the next slice. Same place, same key.
 - 4 and 5 never move, with three picks or none.
-- Same call with nothing to repeat, or not legal now, is an off row with today's reason.
+- Same call with nothing to repeat, or not legal now, is an off row with today's reason. Enter on it calls nothing and the highlight stays on 5, so a second Enter doesn't open All calls (ruling, 2026-12-27).
+- T with no timeouts left stays as an off row, as today. Its reason shows when it is highlighted (ruling, 2026-12-27).
 
 **FS2. On Home a number shows a call. Enter calls it.** 1, 2, 3 and 5 move the highlight, put that call on the board and show its reason. Enter calls the highlighted one. Pressing the same number again does nothing more. 4 and T act at once.
 
@@ -66,6 +67,7 @@ The app also doesn't ask when Auto defense or auto-advance is about to answer. I
 - Label: "4th down: coordinator's picks". On downs 1 to 3 (late in a half): "Go or kick: coordinator's picks".
 - If the only option is to go, or there are no options, Home shows the plays instead.
 - One or two options leave the other slots empty. They are never filled with plays.
+- When the decision has a kick that isn't legal now, only the legal options show, so "Go for it" can stand alone (ruling, 2026-12-27).
 
 **FS5. Clock advice is a line above the picks, never a card and never one key.** Example: "Clock: kneel. Up 4 with 0:52 left. Kneeling runs out the clock. All calls, Clock."
 
@@ -182,7 +184,7 @@ Rules: a factor that didn't come has no row and isn't mentioned. The most common
 | State | What the player sees and can do |
 |---|---|
 | Waiting for picks | The pick area keeps its full height and reads "Picks are on the way." 4, 5, T and Esc work at once; 1 to 3 do nothing. When picks arrive, the highlight and the keys don't move. If the player already left Home, nothing jumps |
-| No reply after 2 s | "No picks for this snap." A late reply for the same request still fills in while Home is untouched |
+| No reply after 2 s | "No picks for this snap." A late reply for the same request still fills in while Home is untouched. Opening and closing the pause menu or the game log doesn't count as touching it (ruling, 2026-12-27) |
 | Null reply, or a reply that fails its check | "No picks for this snap." and a console warning when it failed. No dialog |
 | Advice files didn't load | The same line on every snap. The game plays as it does today |
 | Empty `plays` with clock advice | The clock line, then "No picks for this snap." |
@@ -234,7 +236,7 @@ What the franchise field is, exactly: for each team, both coordinators with name
 Automatic unless marked manual.
 
 - **FS-1** Over 200 seeded games, offense and defense, no screen has more than seven choices, counted as in "How choices are counted".
-- **FS-2** From Home at rest, no single key press sends an answer except T where it is offered. Holding or repeating Space sends nothing from any Home state. 1, 1, 1, 1 sends nothing.
+- **FS-2** From Home at rest, no single key press sends an answer except T where it is offered and, on defense, A, which hands the defense to Auto (ruling, 2026-12-27). Holding or repeating Space sends nothing from any Home state. 1, 1, 1, 1 sends nothing.
 - **FS-3** After 1, 2, 3 or 5, Enter sends exactly the highlighted call's path, and that path passes `pathLegal`.
 - **FS-4** For every request in FS-1's games, every option path legal before this slice can be reached through 4 with the same later keys as before.
 - **FS-5** 4, 5, T and Esc do the same with zero, one, two and three picks, while waiting, and after a failure.

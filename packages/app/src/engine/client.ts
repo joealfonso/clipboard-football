@@ -18,11 +18,13 @@ export class SimClient {
     this.worker.onmessage = (e: MessageEvent<unknown>) => {
       const m = e.data;
       if (!isFromWorker(m)) {
-        // Advice that can't be read costs the picks for that snap, never the game.
+        // Advice that can't be read costs the picks for that snap, never the game. With no seq to say
+        // which snap it was for, nobody hears of it: Home's own wait runs out, and no other snap's picks change.
         const { t, seq } = (m ?? {}) as { readonly t?: unknown; readonly seq?: unknown };
-        if (t === "recommendation" && Number.isSafeInteger(seq)) {
-          console.warn(`The advice on request ${String(seq)} is malformed.`);
-          this.onMessage({ t, seq: seq as number, recommendation: null });
+        if (t === "recommendation") {
+          const known = Number.isSafeInteger(seq);
+          console.warn(known ? `The advice on request ${String(seq)} is malformed.` : "Malformed advice, for no request it names.");
+          if (known) this.onMessage({ t, seq: seq as number, recommendation: null });
           return;
         }
         this.settle();
