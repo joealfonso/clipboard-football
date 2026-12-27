@@ -504,7 +504,7 @@ describe("PH24: the player card never covers its mark, and pages by buttons and 
     const r = 7;
     for (let y = geo.stripBottom + r; y <= geo.play.bottom - r; y += 3) {
       const mark = { top: y - r, bottom: y + r };
-      const box = phoneCardBox(mark, { windowHeight: h, stripBottom: geo.stripBottom, bandBottom: geo.bandBottom });
+      const box = phoneCardBox(mark, { windowHeight: h, stripBottom: geo.stripBottom, bandBottom: geo.bandBottom, textScale: 1 });
       expect(box.bottom <= mark.top || box.top >= mark.bottom, `mark at ${y}`).toBe(true);
       const room = Math.max(h - (mark.bottom + 16), mark.top - 16 - geo.stripBottom);
       // Gap ruling 1: when neither side has 240, the taller side, the top side measured from under the bug.
@@ -514,11 +514,11 @@ describe("PH24: the player card never covers its mark, and pages by buttons and 
   });
 
   it("from the bottom when that leaves 240 px, else from under the strip", () => {
-    expect(phoneCardBox({ top: 200, bottom: 214 }, { windowHeight: 844, stripBottom: 148, bandBottom: 104 })).toEqual({ top: 230, bottom: 844, from: "bottom" });
-    expect(phoneCardBox({ top: 700, bottom: 714 }, { windowHeight: 844, stripBottom: 148, bandBottom: 104 })).toEqual({ top: 148, bottom: 684, from: "top" });
+    expect(phoneCardBox({ top: 200, bottom: 214 }, { windowHeight: 844, stripBottom: 148, bandBottom: 104, textScale: 1 })).toEqual({ top: 230, bottom: 844, from: "bottom" });
+    expect(phoneCardBox({ top: 700, bottom: 714 }, { windowHeight: 844, stripBottom: 148, bandBottom: 104, textScale: 1 })).toEqual({ top: 148, bottom: 684, from: "top" });
     // 320x480 (band bottom 56, strip bottom 100), a mark low on the field: neither side has 240; the
     // top side, from under the bug, is the taller.
-    expect(phoneCardBox({ top: 300, bottom: 314 }, { windowHeight: 480, stripBottom: 100, bandBottom: 56 })).toEqual({ top: 56, bottom: 284, from: "top" });
+    expect(phoneCardBox({ top: 300, bottom: 314 }, { windowHeight: 480, stripBottom: 100, bandBottom: 56, textScale: 1 })).toEqual({ top: 56, bottom: 284, from: "top" });
   });
 
   it("a sideways swipe pages (left is Next), unless it starts within 32 px of an edge, is shorter than 44 px, or is more up and down than across", () => {

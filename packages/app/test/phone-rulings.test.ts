@@ -78,15 +78,15 @@ describe("the call tiles", () => {
 });
 
 describe("the draft room", () => {
-  it("the bar's Target button is a pressed Remove target, with the diamond, on a target", () => {
+  it("the bar's Target button keeps its word and its diamond's room, and is pressed on a target (M4)", () => {
     const a = phoneDraft(390, 660);
     const btn = (): FakeEl => a.frame().querySelectorAll(".room-actions button")[1] as FakeEl;
-    expect([btn().getAttribute("aria-label"), btn().getAttribute("aria-pressed")]).toEqual(["Target", "false"]);
+    const seen = (): unknown[] => [btn().getAttribute("aria-label"), btn().textContent.endsWith("Target"), btn().getAttribute("aria-pressed"), btn().querySelector(".diamond")?.has("none")];
+    expect(seen()).toEqual(["Target", true, "false", true]);
     a.key("t");
-    expect([btn().getAttribute("aria-label"), btn().getAttribute("aria-pressed")]).toEqual(["Remove target", "true"]);
-    expect(btn().querySelector(".diamond")).not.toBeNull();
+    expect(seen()).toEqual(["Target", true, "true", false]);
     a.key("t");
-    expect(btn().getAttribute("aria-pressed")).toBe("false");
+    expect(seen()).toEqual(["Target", true, "false", true]);
   });
 
   it("at 150% text and up, upright, the lines come after the board", () => {

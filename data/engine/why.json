@@ -302,6 +302,18 @@
       ]
     },
     {
+      "id": "standoutDeepBall",
+      "when": "standout",
+      "variant": "deepBall",
+      "text": "{call.label} for {class.label}: {standout.name}'s {standout.ratingLabel} ({standout.value}) made it a standout (x{standout.applied}).",
+      "headline": "Standout: #{standout.number} {standout.name}'s {standout.ratingLabel} ({standout.value}) threw {class.label}.",
+      "factors": [
+        "standout",
+        "class",
+        "call"
+      ]
+    },
+    {
       "id": "standoutSack",
       "when": "standout",
       "variant": "sack",

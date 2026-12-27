@@ -41,7 +41,9 @@ import { playerBoxScore } from "../../src/loop/player-box";
 import { Rng } from "../../src/rng";
 import { loadGameData, REPO } from "../../../../scripts/game/data";
 
-const data = loadGameData();
+const shipped = loadGameData();
+// The old tree's games, seeds and digests alike, came before a quarterback's deep ball (docs/specs/m5-qb-star-play.md).
+const data = { ...shipped, engine: { ...shipped.engine, standouts: { ...shipped.engine.standouts, kinds: shipped.engine.standouts.kinds.filter((k) => k.id !== "deepBall") } } };
 const rules = data.engine.rules;
 // As the app plays: standouts and close calls on.
 const kit = prepareGame(data, { standouts: true, closeCalls: true });

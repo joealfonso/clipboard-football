@@ -199,7 +199,7 @@ describe("FS-6 and FS-12: Home opens on All calls and picks move nothing", () =>
     await r.reply();
     expect([r.screen(), r.shown(), threeKeys(r)]).toEqual([HOME, "4", ["1", "2", "3"]]);
     expect(r.answers()).toHaveLength(answers);
-    expect(r.line()).toMatch(/^[A-Z].*: [A-Z]/);
+    expect(r.line()).toMatch(/^[A-Z].*: [A-Z#]/);
     // The panel draws the picks first.
     const keys = r.h.call<FakeEl[]>("gamePanel").flatMap((e) => e.querySelectorAll("button[data-key]").map((b) => b.dataset["key"]));
     expect(keys.slice(0, 5)).toEqual(["1", "2", "3", "4", "5"]);

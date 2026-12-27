@@ -123,7 +123,7 @@ describe("T1.3: one session a week", () => {
 });
 
 describe("the project", () => {
-  it("every position with a star rating can be picked and offered its choices; QB, OL, LB and P cannot", () => {
+  it("every position with a star rating can be picked and offered its choices; OL, LB and P cannot", () => {
     for (const position of POSITIONS) {
       const id = best(base, data, position);
       const r = setProject(base, data, id);
@@ -220,7 +220,7 @@ describe("T1.3: refusals are typed and change nothing", () => {
   });
 
   it("no star rating", () => {
-    for (const p of ["QB", "OL", "LB", "P"] as const) expect(refused(start, (x) => setProject(x, data, best(start, data, p)))).toBe("noStarRating");
+    for (const p of ["OL", "LB", "P"] as const) expect(refused(start, (x) => setProject(x, data, best(start, data, p)))).toBe("noStarRating");
   });
 
   it("rating not offered: a real rating he has but is not offered, and nonsense", () => {

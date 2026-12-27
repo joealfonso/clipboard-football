@@ -482,16 +482,18 @@ export function markAt<T extends { readonly x: number; readonly y: number }>(mar
 
 /**
  * Decision 10: the player card opens from the bottom up to 16 px under the tapped mark; if that
- * leaves under 240 px, from under the strip down to 16 px above the mark. It never covers its mark.
- * When neither side has 240 px (a short window, a mark mid-screen), it takes the taller side, the top
- * side then measured from under the bug, as every phone sheet opens (gap ruling 1).
+ * leaves under 240 px (times the text scale, up to 1.5: M5 ruling), from under the strip down to 16 px
+ * above the mark. It never covers its mark. When neither side has that (a short window, a mark
+ * mid-screen), it takes the taller side, the top side then measured from under the bug, as every
+ * phone sheet opens (gap ruling 1).
  */
-export function phoneCardBox(mark: Span, o: { readonly windowHeight: number; readonly stripBottom: number; readonly bandBottom: number }): Span & { readonly from: "bottom" | "top" } {
+export function phoneCardBox(mark: Span, o: { readonly windowHeight: number; readonly stripBottom: number; readonly bandBottom: number; readonly textScale: number }): Span & { readonly from: "bottom" | "top" } {
   const below = { top: mark.bottom + PHONE.cardGap, bottom: o.windowHeight };
   const hb = below.bottom - below.top;
-  if (hb >= CARD_MIN_HEIGHT) return { ...below, from: "bottom" };
+  const min = CARD_MIN_HEIGHT * Math.min(o.textScale, 1.5);
+  if (hb >= min) return { ...below, from: "bottom" };
   const above = { top: o.stripBottom, bottom: mark.top - PHONE.cardGap };
-  if (above.bottom - above.top >= CARD_MIN_HEIGHT) return { ...above, from: "top" };
+  if (above.bottom - above.top >= min) return { ...above, from: "top" };
   const underBug = { top: o.bandBottom, bottom: mark.top - PHONE.cardGap };
   return hb >= underBug.bottom - underBug.top ? { ...below, from: "bottom" } : { ...underBug, from: "top" };
 }
