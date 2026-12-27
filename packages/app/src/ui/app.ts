@@ -5196,6 +5196,8 @@ export class App {
     if (area.classList.contains("cards-row")) {
       const cards = [...area.querySelectorAll<HTMLElement>(".play-card")];
       const least = this.wide === true ? STAGE.cardArtMin : CARD_ART_MIN;
+      // The number stands over the art, or beside it where that leaves the art under its floor.
+      if (this.artHeight(menu) < least) area.classList.add("beside");
       if (this.artHeight(menu) >= least && !cards.some((c) => c.scrollHeight > c.clientHeight + 1 || cut(c)) && advice.scrollHeight <= advice.clientHeight + 1) return false;
       this.textRowsFor = m;
       this.render();

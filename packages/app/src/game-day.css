@@ -753,7 +753,7 @@ html[data-stage] .home-picks.cards-row {
   flex: 1 1 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: minmax(0, calc(150px * var(--display-k))) repeat(3, auto) 1fr;
+  grid-template-rows: minmax(0, calc(178px * var(--display-k))) repeat(3, auto) 1fr;
   gap: 0 var(--seam);
   min-height: 0;
   background: var(--bg);
@@ -786,7 +786,10 @@ html[data-stage] .home-picks > .play-card .key {
 }
 html[data-stage] .home-picks .play-card-art {
   min-height: 0;
-  margin: 0 0 6px 24px;
+  margin: 28px 8px 6px 0;
+}
+html[data-stage] .home-picks.beside .play-card-art {
+  margin: 0 8px 6px 24px;
 }
 html[data-stage] .home-picks .play-card-art svg {
   width: 100%;
@@ -933,8 +936,8 @@ html[data-stage] .home-why {
   flex: none;
   display: grid;
   align-content: start;
-  min-height: calc(42px * var(--text-scale) + 14px);
-  padding: 7px 0;
+  min-height: calc(42px * var(--text-scale) + 12px);
+  padding: 6px 0;
 }
 html[data-stage] .home-advice.pin > .home-why {
   position: sticky;
@@ -974,7 +977,7 @@ html[data-stage="wide"] :is(.home-coach, .home-head > .crumbs) {
   font-size: calc(13px * var(--text-scale) * var(--display-k));
 }
 html[data-stage="wide"] .home-why {
-  padding-inline: 20px;
+  padding: 5px 20px;
 }
 html[data-stage="wide"] .home-why > p {
   font-size: calc(15px * var(--text-scale) * var(--display-k));
@@ -984,6 +987,9 @@ html[data-stage="wide"] .home .row {
 }
 html[data-stage="wide"] .panel.screen .home-picks > .play-card {
   padding-left: 20px;
+}
+html[data-stage="wide"] .home-picks .play-card-art {
+  margin-right: 12px;
 }
 html[data-stage="wide"] .home-picks > .play-card .key {
   left: 20px;
