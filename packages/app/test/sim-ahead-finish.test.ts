@@ -188,7 +188,8 @@ describe("the worker finishes his game in progress (simGame)", () => {
   it("D5: a playoff game is played on until someone wins, through overtime", () => {
     // His first few calls, different each time, until the coach's game from there is tied at the end.
     let overtime: FranchiseState | null = null;
-    for (let salt = 1; salt <= 80 && overtime === null; salt++) {
+    // About one of these games in 90 goes to overtime. 169 does; the rest are there for when a sim change moves it.
+    for (let salt = 165; salt <= 284 && overtime === null; salt++) {
       const { save } = partWay(playoffs, (_r, n) => n === 2 + (salt % 9), salt);
       const r = new Page(save).want({ op: "simGame", gameId: gameId(save) }, "sim");
       expect(r.failed).toBeNull();
