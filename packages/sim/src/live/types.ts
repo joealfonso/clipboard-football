@@ -120,7 +120,7 @@ export interface LiveInsideRun {
     readonly minForward: number;
     /** A defender more than this far behind him (his y minus theirs) does not push his path. */
     readonly avoidBehindYards: number;
-    /** Pressing the hole: short of pressUntilY (the line is 0) the carrier runs at pressEffort of his top speed. */
+    /** Pressing the hole: short of pressUntilY (the line is 0) the carrier runs at pressEffort of his top speed, but not outside the box or on his way there. */
     readonly pressEffort: number;
     readonly pressUntilY: number;
     /** Carrying the ball, he runs at this share of his top speed. */

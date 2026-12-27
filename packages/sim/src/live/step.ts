@@ -327,7 +327,8 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
           pi = 2 * push - pj;
         }
         // Too slow to run past them, he puts his shoulder into his own men and beaten ones: they give all
-        // of it, so they never pin him. A defender held in a block stands his ground.
+        // of it, so they never pin him. A defender held in a block stands his ground against him, but a
+        // teammate who is blocking takes the shove into his man: the runner pushes the pile.
         const met = i === k0 ? j : j === k0 ? i : -1;
         if (met >= 0 && !meshing && !stacked && (speed[k0] as number) < freeSpeed && shouldered(w, met)) {
           pi = i === k0 ? 0 : 2 * push;
@@ -552,7 +553,7 @@ function squeezed(w: World, i: number): boolean {
   return w.side[i] === "O" || (w.blockA[i] as number) >= 0 || (w.stunUntil[i] as number) > w.tick;
 }
 
-/** A runner stopped against player i can shove him aside: a teammate, or a beaten defender nobody blocks. */
+/** A runner stopped against player i can shove him aside: a teammate, blocking or not, or a beaten defender nobody blocks. */
 function shouldered(w: World, i: number): boolean {
   return w.side[i] === "O" || ((w.blockA[i] as number) < 0 && (w.stunUntil[i] as number) > w.tick);
 }
