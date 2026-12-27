@@ -2,7 +2,7 @@
 // by values.smoke.test.ts and B2 by test/recommend/value-parity.heavy.test.ts.
 
 import { readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -237,7 +237,8 @@ describe("B7: the recommender can't be handed the game Rng or a coach", () => {
   }, 30_000);
 
   it("the check sees them when they are there, plain or nested", () => {
-    const bad = join(src, "recommend", "zz-bad-fixture.ts");
+    // TypeScript names files with forward slashes on every OS.
+    const bad = join(src, "recommend", "zz-bad-fixture.ts").split(sep).join("/");
     const text = `import type { Rng } from "../rng";
       import type { CoachPolicies } from "../loop/play";
       export const a = (rng: Rng): void => void rng;

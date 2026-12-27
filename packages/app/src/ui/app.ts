@@ -14,7 +14,7 @@ import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, L
 import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, emptyTimeline, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
-import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
+import { pendingKey, pendingPlay, unruledPlay, type PendingPlay, stillAtHalf } from "./pending";
 import { bar, h, markRoad, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
@@ -262,7 +262,7 @@ import {
 import { offerSide, partnerLine, tradeTable, valueMeter } from "./tradeDom";
 import { boxView, bracketTable, bracketView, championBlock, drawBracketLinks, hubDivisionTable, hubSeedsTable, myScheduleTable, pictureTable, progressBar, standingsTable, teamsTable, weekResultsTable, weekScheduleTable } from "./seasonDom";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
-import {
+import { isSentence,
   callsLine,
   callsParts,
   catalogLabels,
@@ -371,6 +371,11 @@ export const DATA_CREDIT = "Injury and snap numbers are based on data from NFL N
 const DRAFT_BUG_STEPS = 6;
 /** Rows screens that go side by side on a sideways phone, title left and rows right (phone layout spec, Every screen). */
 const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam"]);
+/** Titles that read as sentences stay out of caps. */
+function markSentences(root: HTMLElement): void {
+  for (const t of root.querySelectorAll<HTMLElement>("h1, h2")) t.classList.toggle("sentence", isSentence(t.textContent ?? ""));
+}
+
 const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute"]);
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
@@ -390,8 +395,8 @@ const SAVE_FAILED = "Your last game couldn't be saved. Continue resumes the last
 const SAVE_NOT_KEPT = "Couldn't keep your old save, so no new game was started. It's still here.";
 
 /** A menu row as displayed: its reason already in words. */
-/** What scrolls by itself in a desktop frame: its content, or the key table in the Controls dock. */
-const FRAME_SCROLL = ".sf-body, .sf-keys";
+/** What scrolls by itself in a desktop frame: its content, the key table in the Controls dock, or the title column of Back up and Load confirm. */
+const FRAME_SCROLL = ".sf-body, .sf-keys, .sf-head[tabindex]";
 
 interface FrameScroll {
   readonly screen: unknown;
@@ -1078,7 +1083,8 @@ export class App {
   /**
    * A key came after the pointer's last real move. Until the pointer moves again, a mouseenter is
    * not a hover: the reveal scroll (or a rebuild) slides rows under a resting cursor, and that must
-   * not take the highlight back from the keys.
+   * not take the highlight back from the keys. Load confirm sets it too, when it opens, redraws or
+   * sends him back to a row: a resting pointer must not turn Enter into Replace.
    */
   private keyedSinceMove = false;
   /** Where the pointer was at its last pointermove (pointerMoved). */
@@ -1268,6 +1274,8 @@ export class App {
   private routeFadeAt: number | null = null;
   /** When the stacked calling screen appeared (after its return motion), for the misfire guard (Decision 9). */
   private callingAt = 0;
+  /** Ends the wait of the step in progress (`wait`; there is one at most) without its Continue, or null. */
+  private dropWait: (() => void) | null = null;
   /** The tile a finger holds (stacked, touch), or null. */
   private heldKey: string | null = null;
   /** The main menu's row a finger holds (touch), or null: its highlight and arrow show while it is held (clipboard spec CL11). */
@@ -1571,7 +1579,9 @@ export class App {
         this.render();
         return;
       case "box":
-        // The reply carries the tag its request was sent with (R1): no queue to fall out of step.
+        // The reply carries the tag its request was sent with (R1): no queue to fall out of step. One of
+        // another game, or older than the one here, never replaces it.
+        if (m.tag !== undefined && ((this.game != null && this.game.matchup.seed !== m.tag.seed) || (this.box?.seed === m.tag.seed && (this.box.events ?? 0) > m.tag.events))) return;
         this.box = { box: m.box, players: Object.values(m.players.players), ...(m.tag === undefined ? {} : { events: m.tag.events, seed: m.tag.seed }) };
         this.render();
         return;
@@ -1911,6 +1921,7 @@ export class App {
       },
       toRow: (action) => {
         const i = rowOf(action);
+        this.keyedSinceMove = true;
         if (i !== this.highlight) {
           this.highlight = i;
           this.render();
@@ -1919,9 +1930,14 @@ export class App {
       },
       redrawn: () => {
         this.clicks.cancel();
+        this.keyedSinceMove = true;
         this.highlight = (this.screenModel()?.rows.length ?? 1) - 1;
         this.revealPending = false;
         this.root.menu.scrollTop = 0;
+        // A rebuild keeps the title column where it was, and the focus Tab gave it: here both go back.
+        const column = this.root.menu.querySelector<HTMLElement>(FRAME_SCROLL);
+        if (column !== null) column.scrollTop = 0;
+        this.tabFocus = false;
         this.render();
       },
       dropReplies: () => {
@@ -3727,9 +3743,26 @@ export class App {
     this.intro?.skip();
     this.animator.stop();
     this.animating = false;
-    this.autoAdvancing = false;
-    this.game = null;
+    this.leaveGame();
     this.matchup = null;
+  }
+
+  /**
+   * The one way out of a game, quick play's or a franchise's: its run stops, and a step of it still
+   * waiting on a screen or a play (onStep) ends there and does nothing more. Steps go one at a time, so
+   * a wait left open would hold up every game after it.
+   */
+  private leaveGame(): void {
+    if (this.game != null) this.stopRun(this.game);
+    this.autoAdvancing = false;
+    this.autoPlay = false;
+    this.game = null;
+    this.dropWait?.();
+  }
+
+  /** The game was left (or a sim error took its screens) while a step of it waited. */
+  private gameLeft(g: GameView): boolean {
+    return this.game !== g || !this.stack.some((o) => o.id === "game");
   }
 
   /** The Esc menu's Quit to the hub: the game stays in progress and saved; the hub offers Resume the game (O7). */
@@ -4652,6 +4685,8 @@ export class App {
     const franchise = this.fr.season !== null || this.fr.room !== null || this.game?.franchise !== undefined;
     if (this.fr.season !== null) this.fr.season.play = null;
     this.stack = [{ id: "title" }, { id: "simError", info: { ...info, seed: info.seed ?? this.game?.matchup.seed ?? null, playCount: info.playCount ?? this.game?.state?.playCount ?? null }, ...(franchise ? { franchise: true } : {}) }];
+    // A game's screen that waited is gone with the rest.
+    this.dropWait?.();
     this.render();
   }
 
@@ -4817,6 +4852,11 @@ export class App {
         // Decision 12 (PH22): the last play's replay record, rebuilt from the event log.
         this.rebuildRecord(g, last, m.events, g.replayHint);
       }
+      // Reloaded at Halftime, or before the second half's first call: it opens again.
+      if (this.ui !== null && stillAtHalf(m.events, m.request, this.ui.rules.game.periodsPerHalf)) {
+        await this.wait((done) => ({ id: "halftime", done }));
+        if (this.gameLeft(g)) return;
+      }
     } else {
       let prev = before;
       let runoff = 0;
@@ -4852,6 +4892,7 @@ export class App {
           else if (g.shownPending !== key) await this.animate(g, ev, runoff, prev);
           // Shown already while a request was pending: its moment fires now, from the committed result.
           else await this.replayMoment(g, ev);
+          if (this.gameLeft(g)) return;
           g.runoffShown = 0;
           g.shownPending = null;
           runoff = 0;
@@ -4890,8 +4931,8 @@ export class App {
           this.endRun(g);
           this.render();
           // Before the wait, or Halftime has no stats until it closes. The worker stops at the half, so it counts nothing later.
-          this.requestBox();
           await this.wait((done) => ({ id: "halftime", done }));
+          if (this.gameLeft(g)) return;
         }
       }
       if (pre.length > 0) g.eventLines.push(...pre);
@@ -4921,6 +4962,7 @@ export class App {
       this.autoAdvancing = false;
       this.endRun(g);
       if (pending !== null) await this.showPending(g, pending);
+      if (this.gameLeft(g)) return;
     }
     this.idleField(g);
     this.autoAdvancing = false;
@@ -4944,11 +4986,13 @@ export class App {
     }
     // This screen waits for him.
     g.hurtShown = true;
+    // A card or box score left open through the play gets its numbers now.
+    this.askStats();
     if (m.request === null && g.state?.phase === "final") {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
       noteGameFinished();
-      this.requestBox();
+      this.askStats();
       // A franchise game's series is stored when it is final; quick play's is pushed (wpWire.ts).
       if (g.franchise !== undefined) this.askWp(g.franchise);
     }
@@ -5037,15 +5081,18 @@ export class App {
       this.queue = this.queue
         .then(async () => {
           await this.showPending(g, pending);
+          if (this.gameLeft(g)) return;
           g.requestAt = performance.now();
           if (this.autoCanStart(g)) this.startRun(g);
           else g.hurtShown = true;
+          this.askStats();
           this.render();
         })
         .catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: g.matchup.seed, playCount: g.state?.playCount ?? null }));
       return;
     }
     g.hurtShown = true;
+    this.askStats();
     this.render();
   }
 
@@ -5220,15 +5267,21 @@ export class App {
     if (f < 1 && els.length > 0) requestAnimationFrame(() => this.countUp());
   }
 
-  /** Pushes an overlay and resolves when its Continue is picked. */
+  /** Pushes an overlay and resolves when its Continue is picked, or the game is left with it open (then gameLeft is true). */
   private wait(make: (done: () => void) => Overlay): Promise<void> {
     return new Promise((resolve) => {
       const o = make(() => {
+        this.dropWait = null;
         this.stack = this.stack.filter((x) => x !== o);
         this.render();
         resolve();
       });
+      this.dropWait = () => {
+        this.dropWait = null;
+        resolve();
+      };
       this.stack.push(o);
+      this.askStats();
       this.highlight = 0;
       this.render();
     });
@@ -5420,6 +5473,7 @@ export class App {
     const result = plainText(marked);
     const why = whyHeadline(ev.play);
     await this.animate(g, ev, 0, g.state, false);
+    if (this.gameLeft(g)) return;
     g.shownPending = key;
     g.lastPlay = ev;
     // C5: the ruled play's short result, with its flag as the note ("12 yard gain. Flag: holding.").
@@ -5972,22 +6026,17 @@ export class App {
     this.render();
   }
 
-  /** Asks the worker for the box score, tagged with the game and its event count now (S2, R1). */
-  private requestBox(): void {
-    const g = this.game;
-    this.client.send(g === null ? { t: "box" } : { t: "box", tag: { seed: g.matchup.seed, events: g.events.length }, ...(g.franchise === undefined ? {} : { franchise: true }) });
-  }
-
   private openOverlay(o: Overlay): void {
     // Nothing opens over replay mode but the player card; anything that must (an error) ends it first.
     if (this.replay != null) this.closeReplay(true);
     if (o.id === "box" && o.tab === "Game log") this.focusLog = true;
     if (o.id === "details") bumpLog((l) => l.detailsOpens++);
-    if (o.id === "box" || o.id === "card") this.requestBox();
     if (o.id === "fBox") this.askWp(o.result.gameId);
     this.screenTrail.open(o, this.highlight);
     this.stack.push(o);
+    if (o.id === "box" || o.id === "card") this.requestBox();
     // The saved franchise error opens on Back up, Load confirm on Back.
+    if (o.id === "loadConfirm") this.keyedSinceMove = true;
     this.highlight = o.id === "franchiseSaveError" ? 1 : o.id === "loadConfirm" ? (this.screenModel()?.rows.length ?? 1) - 1 : 0;
     this.render();
     if (o.id === "franchise" || o.id === "franchiseNew" || o.id === "franchiseSaveError") this.backup.opened(o);
@@ -6146,7 +6195,7 @@ export class App {
         return;
       case "newMatchup":
         this.dropMarkCard();
-        this.game = null;
+        this.leaveGame();
         this.quickPlay();
         return;
       case "rematch":
@@ -6157,7 +6206,7 @@ export class App {
           // The worker answers with the same two teams under a new seed; the game starts on that answer.
           this.startOnMatchup = true;
           this.client.send({ t: "rematch", leagueSeed: this.game.matchup.leagueSeed, seed: this.game.matchup.seed });
-          this.game = null;
+          this.leaveGame();
         }
         this.render();
         return;
@@ -6235,7 +6284,7 @@ export class App {
         this.fr.season = null;
         this.animator.stop();
         this.animating = false;
-        this.game = null;
+        this.leaveGame();
         this.stack = [{ id: "title" }];
         this.autoHighlight = true;
         this.say(this.hasSave && !this.saveFailed && this.storageWarning === null ? "Main menu. Your game is saved." : "Main menu.");
@@ -6603,12 +6652,14 @@ export class App {
     const kind = cardKind(current(m));
     const grid = h("div", { class: "cards", role: "group", "aria-label": menuTitle(m) });
     const rest: HTMLElement[] = [];
+    const restLabels: string[] = [];
     // The wide stage shows only the part of the art that holds something, at one scale across the screen's cards (stage.ts artWindow).
     const drawn: { readonly el: HTMLElement; readonly art: ReturnType<typeof cardArt>; readonly side: "offense" | "defense" }[] = [];
     list.forEach((r, i) => {
       const c = r.option === undefined || r.option === "sameCall" || r.option === "timeout" ? null : this.countsFor(m, r.option);
       if (c === null || t === null || kind === null) {
         rest.push(this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key))));
+        restLabels.push(r.label);
         return;
       }
       const personnel = kind === "formation" || kind === "package" ? personnelLine(c.counts, c.side) : null;
@@ -6617,7 +6668,7 @@ export class App {
       const b = h(
         "button",
         { class: `play-card${r.on ? "" : " off"}${i === this.highlight ? " hl" : ""}`, type: "button", "data-i": String(i), "data-key": r.key, "aria-label": name, "aria-description": desc, "aria-disabled": r.on ? undefined : "true" },
-        h("span", { class: "play-card-label" }, h("span", { class: "key" }, r.key), " ", r.label, r.on ? "" : ` (${r.reason ?? "not now"})`),
+        h("span", { class: "play-card-label" }, h("span", { class: "key" }, r.key), " ", r.label, r.on ? "" : h("span", { class: "play-card-why" }, ` (${r.reason ?? "not now"})`)),
       );
       const art = h("span", { class: "play-card-art", "aria-hidden": "true" });
       const plan = cardArt(kind, c.unit, c.call, c.counts, t);
@@ -6658,7 +6709,7 @@ export class App {
       const win = artWindow(drawn.map((d) => d.art), first.side);
       for (const d of drawn) d.el.innerHTML = windowedArt(cardSvg(d.art, d.side), win);
     }
-    return h("div", { class: "card-block" }, grid, h("div", { class: "rows" }, ...rest));
+    return h("div", { class: "card-block" }, grid, h("div", { class: `rows${restLabels.some(isSentence) ? " sentence" : ""}` }, ...rest));
   }
 
   /**
@@ -8053,10 +8104,18 @@ export class App {
     this.markCard = id;
     this.animator.pause();
     this.requestRanks(id);
-    if (this.game !== null && this.box === null) this.requestBox();
+    this.askStats();
     this.render();
     this.animator.redraw();
     this.root.markCard.querySelector<HTMLElement>(".mark-card")?.focus({ preventScroll: true });
+  }
+
+  /** A player's line for the game so far, or why it isn't here: never an older one. */
+  private gameLine(id: string, none: string): string {
+    const now = this.boxNow();
+    if (now === null && (this.animating || this.game?.events.some((e) => e.t === "play") === true)) return this.statsWait();
+    const line = now?.players.find((l) => l.id === id);
+    return line === undefined ? none : statLine(line);
   }
 
   private closeMarkCard(): void {
@@ -8102,7 +8161,6 @@ export class App {
     });
     const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, ...(of === undefined ? [""] : big ? ["Rank", h("span", { class: "sr-only" }, ` of ${of} ${plural}`)] : [`Rank of ${of} ${plural}`])));
     const play = playLines(id, this.game?.lastPlay ?? null);
-    const line = this.box?.players.find((l) => l.id === id);
     return [
       h(
         "section",
@@ -8113,7 +8171,7 @@ export class App {
         h("h3", {}, "This play"),
         play.length === 0 ? h("p", { class: "soft" }, NO_PLAY_STAT) : h("ul", {}, ...play.map((x) => h("li", {}, x))),
         h("h3", {}, "This game"),
-        h("p", {}, line === undefined ? "No stats yet" : statLine(line)),
+        h("p", {}, this.gameLine(id, "No stats yet")),
         // Stacked: the footer's buttons are the card's controls (Decision 10).
         this.phone() ? this.cardFooter() : h("p", { class: "hint" }, "M: next player. Esc or Enter: close."),
       ),
@@ -8321,6 +8379,7 @@ export class App {
     // The chart's period labels are placed in px: again once the panel has its width (a resize).
     if (this.desk === true) fitWpChart(p);
     this.stageEnter(p);
+    markSentences(p);
     this.fitPhoneTables(p);
     // Halftime and Final draw their band here, not in the menu.
     this.fitDesktopFaceoffs(p);
@@ -8497,7 +8556,7 @@ export class App {
   private fitDesktopFaceoffs(root: HTMLElement): void {
     // Most screens have no band: nothing to key or measure.
     if (this.phone() || root.querySelector(".faceoff") === null) return;
-    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.box == null ? "" : "box"}`);
+    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.boxNow() === null ? "" : "box"}`);
     // The wide stage's face-off sets both names at one size, the longer one's: neither team outranks the other.
     if (this.wide !== true) return;
     for (const band of root.querySelectorAll<HTMLElement>(".sf-hero > .faceoff:not(.scored), .toss > .faceoff, .intro-band")) {
@@ -8603,6 +8662,7 @@ export class App {
     // The same player card drawn again (Move up, Automatic, its save) stays where it was scrolled to.
     const cardAt = same && top?.id === "fCard" && !this.revealPending ? menu.scrollTop : null;
     const frame = this.menuFrame();
+    markSentences(frame);
     menu.replaceChildren(frame);
     fitWpChart(frame);
     fitBackupFoot(menu);
@@ -8768,13 +8828,11 @@ export class App {
     const draft = this.draftFrame(top);
     if (draft !== null) return draft;
     const model = this.screenModel() as ScreenModel;
-    if (top.id === "backup" || top.id === "loadConfirm") {
-      const rows = this.rowsGroup(this.backup.groupLabel(top, model.title), model.rows);
-      if (top.id === "loadConfirm") rows.querySelector(`button[data-key="Esc"]`)?.setAttribute("aria-describedby", "load-here load-file");
-      return h("div", { class: "menu-frame narrow" }, h("h1", { class: `menu-title${top.id === "loadConfirm" ? " load-title" : ""}` }, model.title), h("section", { class: "sheet backup-sheet" }, ...this.backup.body(top), h("div", { class: "backup-foot" }, rows, h("p", { class: "status", role: "status" }))), this.footer(false));
-    }
     const kind = this.frameKind(top);
     if (kind !== null) return this.stageFrame(kind, top, model, h("h1", {}, model.title));
+    if (top.id === "backup" || top.id === "loadConfirm") {
+      return h("div", { class: "menu-frame narrow" }, h("h1", { class: `menu-title${top.id === "loadConfirm" ? " load-title" : ""}` }, model.title), h("section", { class: "sheet backup-sheet" }, ...this.backup.body(top), h("div", { class: "backup-foot" }, this.screenRows(top, model), h("p", { class: "status", role: "status" }))), this.footer(false));
+    }
     return h(
       "div",
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}` },
@@ -10474,7 +10532,7 @@ export class App {
       const [head, result] = run ?? [];
       if (run !== null && !mine && head !== undefined) {
         el.classList.add("plain");
-        el.append(h("p", { class: "matchup-who" }, head), h("p", { class: "matchup-call" }, result ?? nick));
+        el.append(h("p", { class: "matchup-who" }, head), h("p", { class: `matchup-call${isSentence(result ?? nick) ? " sentence" : ""}` }, result ?? nick));
         return el;
       }
       const part = run !== null || r === null || r.phase === "pre" ? undefined : r.calls.find((c) => c.team === t);
@@ -10485,7 +10543,7 @@ export class App {
       }
       const who = mine ? "You" : "They";
       const words = part.text.replace(/^(You|They): /, "").replace(/\.$/, "");
-      el.append(h("p", { class: "matchup-who" }, sideGlyph(part.mark, inks[t], STAGE.matchupGlyph), mine && r?.auto === true ? `${who} (auto)` : who), h("p", { class: "matchup-call" }, words));
+      el.append(h("p", { class: "matchup-who" }, sideGlyph(part.mark, inks[t], STAGE.matchupGlyph), mine && r?.auto === true ? `${who} (auto)` : who), h("p", { class: `matchup-call${isSentence(words) ? " sentence" : ""}` }, words));
       const c = part.mark === "O" ? (r?.offense === undefined ? null : this.offenseCounts(r.offense)) : r?.defense == null ? null : this.defenseCounts(r.defense);
       if (c !== null && this.templates !== null) {
         const plan = cardArt(c.side === "offense" ? "play" : "coverage", c.unit, c.call, c.counts, this.templates);
@@ -10761,7 +10819,9 @@ export class App {
    * show, so a pick or Back that just opened it plays the menu change entrance.
    */
   private rowsGroup(label: string, list: readonly { key: string; label: string; on: boolean; reason?: string; note?: string; swatches?: ScreenRow["swatches"]; swatch?: string }[], menu: MenuState | null = null, tiles = false): HTMLElement {
-    const group = h("div", { class: "rows", role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
+    // A penalty choice says what happens ("Accept holding: 1st & 10 at OPP 33"), so that screen is never in caps.
+    const sentence = (menu !== null && current(menu) === "penalty") || list.some((r) => isSentence(r.label));
+    const group = h("div", { class: `rows${sentence ? " sentence" : ""}`, role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
     list.forEach((r, i) => {
       const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)), tiles);
       b.style.setProperty("--row-i", String(i));
@@ -10778,6 +10838,11 @@ export class App {
 
   /** A screen's rows; Settings on a phone has its notes under the labels (Every screen, Settings). */
   private screenRows(top: Overlay, model: ScreenModel): HTMLElement {
+    if (top.id === "backup" || top.id === "loadConfirm") {
+      const rows = this.rowsGroup(this.backup.groupLabel(top, model.title), model.rows);
+      if (top.id === "loadConfirm") rows.querySelector(`button[data-key="Esc"]`)?.setAttribute("aria-describedby", "load-here load-file");
+      return rows;
+    }
     const rows = this.rowsGroup(model.title, model.rows);
     if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy" || top.id === "franchise" || top.id === "franchiseNew" || top.id === "franchiseSaveError" || top.id === "franchiseMenu")) rows.classList.add("notes-under");
     // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
@@ -10844,18 +10909,21 @@ export class App {
     heading.classList.add("sf-title");
     const lines = (model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l));
     const status = h("p", { class: "status", role: "status" });
+    // The content scrolls by itself, so it takes focus: the arrows and Page Up and Down then move it.
+    const scrolls = { tabindex: "0", role: "region", "aria-label": `${title}, details` };
     const rows = (): HTMLElement => this.screenRows(top, model);
     const dock = (...parts: HTMLElement[]): HTMLElement => h("section", { class: "sf-dock", "aria-label": title }, ...parts);
-    // The content scrolls by itself, so it takes focus: the arrows and Page Up and Down then move it.
-    const scroller = (...parts: HTMLElement[]): HTMLElement => h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": `${title}, details` }, ...parts);
+    const scroller = (...parts: HTMLElement[]): HTMLElement => h("div", { class: "sf-body", ...scrolls }, ...parts);
     const grow = (el: HTMLElement): HTMLElement => this.growText(el);
     const parts = ((): HTMLElement[] => {
       if (kind === "pick" && top.id === "franchiseTeam") return this.pickTeamFrame(top, model, heading, status, grow);
-      const body = this.screenBody(top);
+      // GD61, GD64: Back up and Load confirm have all their text in the title column, which scrolls.
+      const reads = top.id === "backup" || top.id === "loadConfirm";
+      const body = reads ? this.backup.body(top) : this.screenBody(top);
       if (kind === "split") {
         // GD42: the key table belongs with the commands; Back stays under it.
         const inDock = top.id === "controls" ? [grow(h("div", { class: "sf-keys", tabindex: "0", role: "region", "aria-label": `${title}, keys` }, ...body))] : [];
-        const head = h("section", { class: "sf-head" }, h("div", { class: "sf-block" }, heading, ...lines, ...(inDock.length > 0 ? [] : body), ...this.afterRows(top)));
+        const head = h("section", { class: "sf-head", ...(reads ? scrolls : {}) }, h("div", { class: "sf-block" }, heading, ...lines, ...(inDock.length > 0 ? [] : body), ...this.afterRows(top)));
         if (g !== null) this.slabInk(head, this.inks(g.matchup)[g.human]);
         return [head, dock(...inDock, rows(), status), this.footer(false)];
       }
@@ -11960,10 +12028,9 @@ export class App {
       const fill = r === undefined ? 0 : r.of <= 1 ? 1 : (r.of - r.rank) / (r.of - 1);
       return bar(RATING_NAME[k] ?? k, v, fill);
     });
-    const line = this.box?.players.find((l) => l.id === id);
     return [
       h("div", { class: "card" }, teamHead(this.teamInkOf(team), h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
-      h("p", {}, `Today: ${line === undefined ? "no stats" : statLine(line)}`),
+      h("p", {}, `Today: ${this.gameLine(id, "no stats")}`),
     ];
   }
 
@@ -11975,6 +12042,37 @@ export class App {
     return [h("p", {}, `#${found.p.number} ${found.p.name}, ${found.p.position}`), ...Object.entries(ranks).map(([rating, r]) => h("p", { class: "mono" }, `${RATING_NAME[rating] ?? rating} ${r.value}: ${ordinalRank(r.rank)} of ${r.of} ${plural}`)), h("p", { class: "soft" }, "Ranks are across the whole generated league. Ties share the higher rank.")];
   }
 
+  /**
+   * The one rule for the game's stats on any screen (Halftime, Final, the box score, a player's card): the
+   * box score of this game at the last play that is over, or null. During a play there is none to show:
+   * the worker has already counted it, and the game's own events include it.
+   */
+  private boxNow(): NonNullable<App["box"]> | null {
+    const g = this.game;
+    const b = this.box;
+    if (g === null || b == null || this.animating) return null;
+    return (b.seed === undefined || b.seed === g.matchup.seed) && (b.events === undefined || b.events === g.events.length) ? b : null;
+  }
+
+  /** Asks the worker for the box score, tagged with the game and its event count now (S2, R1). Never during a play (boxNow). */
+  private requestBox(): void {
+    if (this.animating) return;
+    const g = this.game;
+    this.client.send(g === null ? { t: "box" } : { t: "box", tag: { seed: g.matchup.seed, events: g.events.length }, ...(g.franchise === undefined ? {} : { franchise: true }) });
+  }
+
+  /** Asks again for a screen that is open with its stats still to come: as a card opens, and as each step ends. */
+  private askStats(): void {
+    const id = this.top()?.id;
+    const open = this.markCard !== null || id === "box" || id === "card" || id === "halftime" || id === "end";
+    if (open && this.game !== null && this.boxNow() === null) this.requestBox();
+  }
+
+  /** What stands in for the stats while boxNow has none. */
+  private statsWait(): string {
+    return this.animating ? "Shown after the play" : "Loading...";
+  }
+
   private halftimeBody(): HTMLElement[] {
     const g = this.game;
     if (g === null || g.state === null) return [];
@@ -11982,19 +12080,21 @@ export class App {
     const t = g.matchup;
     const receiver = s.toss.secondHalfReceiver;
     const out: HTMLElement[] = this.scoreHero(g, "halftime");
-    if (this.box !== null) {
-      const b = this.box.box;
+    const now = this.boxNow();
+    if (now !== null) {
+      const b = now.box;
       const stat = (name: string, f: (x: TeamBox) => string): HTMLElement => h("tr", {}, h("th", {}, name), h("td", { class: "mono" }, f(b.away)), h("td", { class: "mono" }, f(b.home)));
       out.push(h("table", { class: "box" }, h("tr", {}, h("th", {}, ""), h("th", {}, ...this.teamWord(t.away)), h("th", {}, ...this.teamWord(t.home))), stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)), stat("Turnovers", (x) => String(x.interceptions + x.fumblesLost)), stat("3rd down", (x) => `${x.thirdDownConversions}-${x.thirdDownAttempts}`)));
-    } else out.push(h("p", { class: "soft" }, "Loading the box score..."));
+    }
     out.push(this.topPlayers(3));
     out.push(h("p", {}, receiver === g.human ? "You receive the second-half kickoff." : `The ${t[receiver].nickname} receive the second-half kickoff.`));
     return out;
   }
 
   private topPlayers(n: number): HTMLElement {
-    const lines = this.box?.players ?? [];
-    const scored = lines
+    const now = this.boxNow();
+    if (now === null) return h("p", { class: "soft" }, "Loading the box score...");
+    const scored = now.players
       .map((l) => ({ l, y: (l.passing?.yards ?? 0) + (l.rushing?.yards ?? 0) + (l.receiving?.yards ?? 0) + 20 * ((l.defense?.sacks ?? 0) + (l.defense?.interceptions ?? 0)) }))
       .sort((a, b) => b.y - a.y)
       .slice(0, n);
@@ -12101,8 +12201,9 @@ export class App {
     const t = g.matchup;
     const sw = this.swatches(t);
     const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
-    if (this.box === null) return [teams, h("p", { class: "soft" }, "Loading...")];
-    const { box, players } = this.box;
+    const shown = this.boxNow();
+    if (shown === null) return [teams, h("p", { class: "soft" }, this.statsWait())];
+    const { box, players } = shown;
     const reg = this.ui?.rules.game.regulationPeriods ?? 4;
     const byQ = h(
       "table",
@@ -12192,10 +12293,8 @@ export class App {
     const reg = ui.rules.game.regulationPeriods;
     if (!g.events.some((e) => e.t === "play")) return [h("p", { class: "soft" }, "No plays yet.")];
     // S2: a box built over fewer events (or another game) is stale: the drive totals load again.
-    const b = this.box;
-    const current = b !== null && (b.seed === undefined || b.seed === g.matchup.seed) && (b.events === undefined || b.events === g.events.length);
     // (Opening the box score asks for a fresh one; until it arrives the headers say their totals are loading.)
-    const box = current ? (b?.box ?? null) : null;
+    const box = this.boxNow()?.box ?? null;
     // Built once per new event or box (S1): a render in between keeps the same list, its focus and scroll.
     const key = JSON.stringify([g.matchup.seed, g.events.length, box === null ? -1 : box.drives.length, g.drive?.plays ?? null, g.state?.phase ?? null]);
     if (this.logCache?.key === key) return [this.logCache.el];

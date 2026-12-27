@@ -152,7 +152,7 @@ async function main(): Promise<void> {
       worstSd: round(gap.sd, 3),
       draftAiSha256: sha256(JSON.stringify(readJson(FRANCHISE_FILES.draftAi))),
       rosterSha256: sha256(JSON.stringify(readJson(FRANCHISE_FILES.roster))),
-      note: `Over the ratings the overall weights name. Standout centering over the first ${CENTERING_LEAGUES} tuning leagues, ${A6A_GAMES_PER_LEAGUE} games each.`,
+      note: `Over the ratings the overall weights name. Standout centering over the first ${CENTERING_LEAGUES} tuning leagues, ${A6A_GAMES_PER_LEAGUE} games each, clock sense on.`,
     },
   };
   const text = `${pretty(out)}\n`;

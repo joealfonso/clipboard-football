@@ -169,7 +169,7 @@ for (const jobs of [1, 4, 8]) runs.push(await playTasks(arms, tasks, jobs));
 process.stdout.write(JSON.stringify(runs));
 `,
       );
-      const r = spawnSync(process.execPath, ["--import", resolve("scripts/engine/register.mjs"), script], { encoding: "utf8" });
+      const r = spawnSync(process.execPath, ["--import", pathToFileURL(resolve("scripts/engine/register.mjs")).href, script], { encoding: "utf8" });
       expect(r.status, r.stderr).toBe(0);
       const [one, four, eight] = JSON.parse(r.stdout) as { arm: number; seed: number; faults: unknown[] }[][];
       expect(one?.map((l) => [l.arm, l.seed - SEED - 30])).toEqual([[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]]);

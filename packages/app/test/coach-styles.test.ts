@@ -186,7 +186,7 @@ describe("franchises", () => {
     const s = made.fs.current as FranchiseState;
     expect(teamsOf(s).length).toBe(32);
     const game = s.season.schedule[0] as Parameters<typeof gameSetup>[2];
-    // Clock sense goes over the styled coach (packages/sim/test/coach/play.test.ts); off, he is the styled coach himself.
+    // Clock sense goes over the styled coach (clock-sense-styles.test.ts); off, he is the styled coach himself.
     const plain = withoutClockSense(data);
     const on = gameSetup(s, plain, game, "regularSeason");
     const coaches = styledCoaches({ game: data.game, staff: withStyles(staff, true) }, s.seed);
@@ -197,4 +197,3 @@ describe("franchises", () => {
     expect({ ...on, home: { ...on.home, coach: null }, away: { ...on.away, coach: null } }).toEqual({ ...off, home: { ...off.home, coach: null }, away: { ...off.away, coach: null } });
   });
 });
-

@@ -299,6 +299,12 @@ export interface RosterPlayConfig {
     /** The user's training project can't get hurt (Joseph, 2026-12-25; until a second season exists). */
     readonly projectProtected: boolean;
   };
+  /**
+   * Who gets the credit, in the same franchises as standoutCentering: `sackerTilt` and
+   * `interceptorTilt` replace the sacker's pass rush tilt and the interceptor's ball skills tilt in
+   * participants.json. Names only: no outcome reads them.
+   */
+  readonly credit: { readonly sackerTilt: number; readonly interceptorTilt: number };
   /** Used by franchiseKit in place of training.json's in a franchise with training and every roster switch on. */
   readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
   /** Where `onField`, `tired.offset`, `level` and `standoutCentering` came from. Nothing reads it. */

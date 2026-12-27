@@ -195,6 +195,8 @@ Same seeds and real seasons as the calibration (2016-2023), which itself stays o
 
 ### Franchise
 
+The training and centering rows were measured before the sack and interception credit change of the same day (docs/DECISIONS.md, "Sack credit and the order of the drills"), which names players and changes no score. Balance was played again after it, with clock sense on: all 13 rows pass with styles on and with styles off, with star plays +6.3% and +6.8% over all off. So does `leaders.ts check` (clock sense on, styles off): the top interception total is 11 (at most 13) and the top sack total 24 (at most 28).
+
 | Check | Off | On |
 |---|---|---|
 | Balance, 13 rows, seeds 1 to 20 (balance.ts) | all pass | all pass |
