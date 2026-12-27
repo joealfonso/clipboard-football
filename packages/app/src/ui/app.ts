@@ -14,7 +14,7 @@ import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, L
 import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
 import { Animator, emptyTimeline, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
-import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
+import { pendingKey, pendingPlay, unruledPlay, type PendingPlay, stillAtHalf } from "./pending";
 import { bar, h, markRoad, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
@@ -1354,6 +1354,8 @@ export class App {
   private routeFadeAt: number | null = null;
   /** When the stacked calling screen appeared (after its return motion), for the misfire guard (Decision 9). */
   private callingAt = 0;
+  /** Ends the wait of the step in progress (`wait`; there is one at most) without its Continue, or null. */
+  private dropWait: (() => void) | null = null;
   /** The tile a finger holds (stacked, touch), or null. */
   private heldKey: string | null = null;
   /** The main menu's row a finger holds (touch), or null: its highlight and arrow show while it is held (clipboard spec CL11). */
@@ -1658,7 +1660,9 @@ export class App {
         this.render();
         return;
       case "box":
-        // The reply carries the tag its request was sent with (R1): no queue to fall out of step.
+        // The reply carries the tag its request was sent with (R1): no queue to fall out of step. One of
+        // another game, or older than the one here, never replaces it.
+        if (m.tag !== undefined && ((this.game != null && this.game.matchup.seed !== m.tag.seed) || (this.box?.seed === m.tag.seed && (this.box.events ?? 0) > m.tag.events))) return;
         this.box = { box: m.box, players: Object.values(m.players.players), ...(m.tag === undefined ? {} : { events: m.tag.events, seed: m.tag.seed }) };
         this.render();
         return;
@@ -4328,9 +4332,26 @@ export class App {
     this.intro?.skip();
     this.animator.stop();
     this.animating = false;
-    this.autoAdvancing = false;
-    this.game = null;
+    this.leaveGame();
     this.matchup = null;
+  }
+
+  /**
+   * The one way out of a game, quick play's or a franchise's: its run stops, and a step of it still
+   * waiting on a screen or a play (onStep) ends there and does nothing more. Steps go one at a time, so
+   * a wait left open would hold up every game after it.
+   */
+  private leaveGame(): void {
+    if (this.game != null) this.stopRun(this.game);
+    this.autoAdvancing = false;
+    this.autoPlay = false;
+    this.game = null;
+    this.dropWait?.();
+  }
+
+  /** The game was left (or a sim error took its screens) while a step of it waited. */
+  private gameLeft(g: GameView): boolean {
+    return this.game !== g || !this.stack.some((o) => o.id === "game");
   }
 
   /** The Esc menu's Quit to the hub: the game stays in progress and saved; the hub offers Resume the game (O7). */
@@ -5384,6 +5405,8 @@ export class App {
     const franchise = this.fr.season !== null || this.fr.room !== null || this.game?.franchise !== undefined;
     if (this.fr.season !== null) this.fr.season.play = null;
     this.stack = [{ id: "title" }, { id: "simError", info: { ...info, seed: info.seed ?? this.game?.matchup.seed ?? null, playCount: info.playCount ?? this.game?.state?.playCount ?? null }, ...(franchise ? { franchise: true } : {}) }];
+    // A game's screen that waited is gone with the rest.
+    this.dropWait?.();
     this.render();
   }
 
@@ -5549,6 +5572,11 @@ export class App {
         // Decision 12 (PH22): the last play's replay record, rebuilt from the event log.
         this.rebuildRecord(g, last, m.events, g.replayHint);
       }
+      // Reloaded at Halftime, or before the second half's first call: it opens again.
+      if (this.ui !== null && stillAtHalf(m.events, m.request, this.ui.rules.game.periodsPerHalf)) {
+        await this.wait((done) => ({ id: "halftime", done }));
+        if (this.gameLeft(g)) return;
+      }
     } else {
       let prev = before;
       let runoff = 0;
@@ -5584,6 +5612,7 @@ export class App {
           else if (g.shownPending !== key) await this.animate(g, ev, runoff, prev);
           // Shown already while a request was pending: its moment fires now, from the committed result.
           else await this.replayMoment(g, ev);
+          if (this.gameLeft(g)) return;
           g.runoffShown = 0;
           g.shownPending = null;
           runoff = 0;
@@ -5622,8 +5651,8 @@ export class App {
           this.endRun(g);
           this.render();
           // Before the wait, or Halftime has no stats until it closes. The worker stops at the half, so it counts nothing later.
-          this.requestBox();
           await this.wait((done) => ({ id: "halftime", done }));
+          if (this.gameLeft(g)) return;
         }
       }
       if (pre.length > 0) g.eventLines.push(...pre);
@@ -5653,6 +5682,7 @@ export class App {
       this.autoAdvancing = false;
       this.endRun(g);
       if (pending !== null) await this.showPending(g, pending);
+      if (this.gameLeft(g)) return;
     }
     this.idleField(g);
     this.autoAdvancing = false;
@@ -5676,11 +5706,13 @@ export class App {
     }
     // This screen waits for him.
     g.hurtShown = true;
+    // A card or box score left open through the play gets its numbers now.
+    this.askStats();
     if (m.request === null && g.state?.phase === "final") {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
       noteGameFinished();
-      this.requestBox();
+      this.askStats();
       // A franchise game's series is stored when it is final; quick play's is pushed (wpWire.ts).
       if (g.franchise !== undefined) this.askWp(g.franchise);
     }
@@ -5769,15 +5801,18 @@ export class App {
       this.queue = this.queue
         .then(async () => {
           await this.showPending(g, pending);
+          if (this.gameLeft(g)) return;
           g.requestAt = performance.now();
           if (this.autoCanStart(g)) this.startRun(g);
           else g.hurtShown = true;
+          this.askStats();
           this.render();
         })
         .catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: g.matchup.seed, playCount: g.state?.playCount ?? null }));
       return;
     }
     g.hurtShown = true;
+    this.askStats();
     this.render();
   }
 
@@ -5952,15 +5987,21 @@ export class App {
     if (f < 1 && els.length > 0) requestAnimationFrame(() => this.countUp());
   }
 
-  /** Pushes an overlay and resolves when its Continue is picked. */
+  /** Pushes an overlay and resolves when its Continue is picked, or the game is left with it open (then gameLeft is true). */
   private wait(make: (done: () => void) => Overlay): Promise<void> {
     return new Promise((resolve) => {
       const o = make(() => {
+        this.dropWait = null;
         this.stack = this.stack.filter((x) => x !== o);
         this.render();
         resolve();
       });
+      this.dropWait = () => {
+        this.dropWait = null;
+        resolve();
+      };
       this.stack.push(o);
+      this.askStats();
       this.highlight = 0;
       this.render();
     });
@@ -6152,6 +6193,7 @@ export class App {
     const result = plainText(marked);
     const why = whyHeadline(ev.play);
     await this.animate(g, ev, 0, g.state, false);
+    if (this.gameLeft(g)) return;
     g.shownPending = key;
     g.lastPlay = ev;
     // C5: the ruled play's short result, with its flag as the note ("12 yard gain. Flag: holding.").
@@ -6713,22 +6755,16 @@ export class App {
     this.render();
   }
 
-  /** Asks the worker for the box score, tagged with the game and its event count now (S2, R1). */
-  private requestBox(): void {
-    const g = this.game;
-    this.client.send(g === null ? { t: "box" } : { t: "box", tag: { seed: g.matchup.seed, events: g.events.length }, ...(g.franchise === undefined ? {} : { franchise: true }) });
-  }
-
   private openOverlay(o: Overlay): void {
     // Nothing opens over replay mode but the player card; anything that must (an error) ends it first.
     if (this.replay != null) this.closeReplay(true);
     if (o.id === "box" && o.tab === "Game log") this.focusLog = true;
     if (o.id === "details") bumpLog((l) => l.detailsOpens++);
-    if (o.id === "box" || o.id === "card") this.requestBox();
     if (o.id === "fBox") this.askWp(o.result.gameId);
     this.screenTrail.open(o, this.highlight);
     this.stack.push(o);
     this.moveScreen = o.id === "faCard" || o.id === "moveSheet" || o.id === "fCard" ? { top: o, at: performance.now() } : null;
+    if (o.id === "box" || o.id === "card") this.requestBox();
     // The saved franchise error opens on Back up, Load confirm on Back.
     this.highlight = o.id === "franchiseSaveError" ? 1 : o.id === "loadConfirm" ? (this.screenModel()?.rows.length ?? 1) - 1 : 0;
     this.render();
@@ -6889,7 +6925,7 @@ export class App {
         return;
       case "newMatchup":
         this.dropMarkCard();
-        this.game = null;
+        this.leaveGame();
         this.quickPlay();
         return;
       case "rematch":
@@ -6900,7 +6936,7 @@ export class App {
           // The worker answers with the same two teams under a new seed; the game starts on that answer.
           this.startOnMatchup = true;
           this.client.send({ t: "rematch", leagueSeed: this.game.matchup.leagueSeed, seed: this.game.matchup.seed });
-          this.game = null;
+          this.leaveGame();
         }
         this.render();
         return;
@@ -6978,7 +7014,7 @@ export class App {
         this.fr.season = null;
         this.animator.stop();
         this.animating = false;
-        this.game = null;
+        this.leaveGame();
         this.stack = [{ id: "title" }];
         this.autoHighlight = true;
         this.say(this.hasSave && !this.saveFailed && this.storageWarning === null ? "Main menu. Your game is saved." : "Main menu.");
@@ -8826,10 +8862,18 @@ export class App {
     this.markCard = id;
     this.animator.pause();
     this.requestRanks(id);
-    if (this.game !== null && this.box === null) this.requestBox();
+    this.askStats();
     this.render();
     this.animator.redraw();
     this.root.markCard.querySelector<HTMLElement>(".mark-card")?.focus({ preventScroll: true });
+  }
+
+  /** A player's line for the game so far, or why it isn't here: never an older one. */
+  private gameLine(id: string, none: string): string {
+    const now = this.boxNow();
+    if (now === null && (this.animating || this.game?.events.some((e) => e.t === "play") === true)) return this.statsWait();
+    const line = now?.players.find((l) => l.id === id);
+    return line === undefined ? none : statLine(line);
   }
 
   private closeMarkCard(): void {
@@ -8875,7 +8919,6 @@ export class App {
     });
     const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, ...(of === undefined ? [""] : big ? ["Rank", h("span", { class: "sr-only" }, ` of ${of} ${plural}`)] : [`Rank of ${of} ${plural}`])));
     const play = playLines(id, this.game?.lastPlay ?? null);
-    const line = this.box?.players.find((l) => l.id === id);
     return [
       h(
         "section",
@@ -8886,7 +8929,7 @@ export class App {
         h("h3", {}, "This play"),
         play.length === 0 ? h("p", { class: "soft" }, NO_PLAY_STAT) : h("ul", {}, ...play.map((x) => h("li", {}, x))),
         h("h3", {}, "This game"),
-        h("p", {}, line === undefined ? "No stats yet" : statLine(line)),
+        h("p", {}, this.gameLine(id, "No stats yet")),
         // Stacked: the footer's buttons are the card's controls (Decision 10).
         this.phone() ? this.cardFooter() : h("p", { class: "hint" }, "M: next player. Esc or Enter: close."),
       ),
@@ -9280,7 +9323,7 @@ export class App {
   private fitDesktopFaceoffs(root: HTMLElement): void {
     // Most screens have no band: nothing to key or measure.
     if (this.phone() || root.querySelector(".faceoff") === null) return;
-    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.box == null ? "" : "box"}`);
+    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.boxNow() === null ? "" : "box"}`);
     // The wide stage's face-off sets both names at one size, the longer one's: neither team outranks the other.
     if (this.wide !== true) return;
     for (const band of root.querySelectorAll<HTMLElement>(".sf-hero > .faceoff:not(.scored), .toss > .faceoff, .intro-band")) {
@@ -12746,10 +12789,9 @@ export class App {
       const fill = r === undefined ? 0 : r.of <= 1 ? 1 : (r.of - r.rank) / (r.of - 1);
       return bar(RATING_NAME[k] ?? k, v, fill);
     });
-    const line = this.box?.players.find((l) => l.id === id);
     return [
       h("div", { class: "card" }, teamHead(this.teamInkOf(team), h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
-      h("p", {}, `Today: ${line === undefined ? "no stats" : statLine(line)}`),
+      h("p", {}, `Today: ${this.gameLine(id, "no stats")}`),
     ];
   }
 
@@ -12761,6 +12803,37 @@ export class App {
     return [h("p", {}, `#${found.p.number} ${found.p.name}, ${found.p.position}`), ...Object.entries(ranks).map(([rating, r]) => h("p", { class: "mono" }, `${RATING_NAME[rating] ?? rating} ${r.value}: ${ordinalRank(r.rank)} of ${r.of} ${plural}`)), h("p", { class: "soft" }, "Ranks are across the whole generated league. Ties share the higher rank.")];
   }
 
+  /**
+   * The one rule for the game's stats on any screen (Halftime, Final, the box score, a player's card): the
+   * box score of this game at the last play that is over, or null. During a play there is none to show:
+   * the worker has already counted it, and the game's own events include it.
+   */
+  private boxNow(): NonNullable<App["box"]> | null {
+    const g = this.game;
+    const b = this.box;
+    if (g === null || b == null || this.animating) return null;
+    return (b.seed === undefined || b.seed === g.matchup.seed) && (b.events === undefined || b.events === g.events.length) ? b : null;
+  }
+
+  /** Asks the worker for the box score, tagged with the game and its event count now (S2, R1). Never during a play (boxNow). */
+  private requestBox(): void {
+    if (this.animating) return;
+    const g = this.game;
+    this.client.send(g === null ? { t: "box" } : { t: "box", tag: { seed: g.matchup.seed, events: g.events.length }, ...(g.franchise === undefined ? {} : { franchise: true }) });
+  }
+
+  /** Asks again for a screen that is open with its stats still to come: as a card opens, and as each step ends. */
+  private askStats(): void {
+    const id = this.top()?.id;
+    const open = this.markCard !== null || id === "box" || id === "card" || id === "halftime" || id === "end";
+    if (open && this.game !== null && this.boxNow() === null) this.requestBox();
+  }
+
+  /** What stands in for the stats while boxNow has none. */
+  private statsWait(): string {
+    return this.animating ? "Shown after the play" : "Loading...";
+  }
+
   private halftimeBody(): HTMLElement[] {
     const g = this.game;
     if (g === null || g.state === null) return [];
@@ -12768,19 +12841,21 @@ export class App {
     const t = g.matchup;
     const receiver = s.toss.secondHalfReceiver;
     const out: HTMLElement[] = this.scoreHero(g, "halftime");
-    if (this.box !== null) {
-      const b = this.box.box;
+    const now = this.boxNow();
+    if (now !== null) {
+      const b = now.box;
       const stat = (name: string, f: (x: TeamBox) => string): HTMLElement => h("tr", {}, h("th", {}, name), h("td", { class: "mono" }, f(b.away)), h("td", { class: "mono" }, f(b.home)));
       out.push(h("table", { class: "box" }, h("tr", {}, h("th", {}, ""), h("th", {}, ...this.teamWord(t.away)), h("th", {}, ...this.teamWord(t.home))), stat("Total yards", (x) => String(x.rushYards + x.passYards - x.sackYards)), stat("Turnovers", (x) => String(x.interceptions + x.fumblesLost)), stat("3rd down", (x) => `${x.thirdDownConversions}-${x.thirdDownAttempts}`)));
-    } else out.push(h("p", { class: "soft" }, "Loading the box score..."));
+    }
     out.push(this.topPlayers(3));
     out.push(h("p", {}, receiver === g.human ? "You receive the second-half kickoff." : `The ${t[receiver].nickname} receive the second-half kickoff.`));
     return out;
   }
 
   private topPlayers(n: number): HTMLElement {
-    const lines = this.box?.players ?? [];
-    const scored = lines
+    const now = this.boxNow();
+    if (now === null) return h("p", { class: "soft" }, "Loading the box score...");
+    const scored = now.players
       .map((l) => ({ l, y: (l.passing?.yards ?? 0) + (l.rushing?.yards ?? 0) + (l.receiving?.yards ?? 0) + 20 * ((l.defense?.sacks ?? 0) + (l.defense?.interceptions ?? 0)) }))
       .sort((a, b) => b.y - a.y)
       .slice(0, n);
@@ -12887,8 +12962,9 @@ export class App {
     const t = g.matchup;
     const sw = this.swatches(t);
     const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
-    if (this.box === null) return [teams, h("p", { class: "soft" }, "Loading...")];
-    const { box, players } = this.box;
+    const shown = this.boxNow();
+    if (shown === null) return [teams, h("p", { class: "soft" }, this.statsWait())];
+    const { box, players } = shown;
     const reg = this.ui?.rules.game.regulationPeriods ?? 4;
     const byQ = h(
       "table",
@@ -12978,10 +13054,8 @@ export class App {
     const reg = ui.rules.game.regulationPeriods;
     if (!g.events.some((e) => e.t === "play")) return [h("p", { class: "soft" }, "No plays yet.")];
     // S2: a box built over fewer events (or another game) is stale: the drive totals load again.
-    const b = this.box;
-    const current = b !== null && (b.seed === undefined || b.seed === g.matchup.seed) && (b.events === undefined || b.events === g.events.length);
     // (Opening the box score asks for a fresh one; until it arrives the headers say their totals are loading.)
-    const box = current ? (b?.box ?? null) : null;
+    const box = this.boxNow()?.box ?? null;
     // Built once per new event or box (S1): a render in between keeps the same list, its focus and scroll.
     const key = JSON.stringify([g.matchup.seed, g.events.length, box === null ? -1 : box.drives.length, g.drive?.plays ?? null, g.state?.phase ?? null]);
     if (this.logCache?.key === key) return [this.logCache.el];
