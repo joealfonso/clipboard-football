@@ -1,13 +1,14 @@
 // AI coach clock sense (docs/specs/m2-ai-coach-clock.md, milestone 1): a designed layer over the
 // average coach that replaces a few late-clock decisions. The rules' conditions are data
-// (data/game/clock-sense.json); this file holds only what each rule does. Off unless a caller wraps
-// a team's coach with it.
+// (data/game/clock-sense.json); this file holds only what each rule does. On for every team in quick
+// play and franchise mode (playCoachFor); off in the calibrated baseline, which uses averageCoachFor.
 //
 // Every decision is first made by the wrapped coach, with its own draws. The layer draws nothing
 // unless it changes that decision, so a game with no reported change is byte-identical to the same
 // game without the layer. It acts through the team's policies, and the loop never asks a human
 // team's coach for a call or a timeout; tempo (a human's Normal) passes through.
 
+import type { ClockRuleId, ClockSense, ClockState } from "../../../shared/src/franchise";
 import type { CoachView, GameData, Situation } from "../../../shared/src/types";
 import { offenseShares, type OffenseCall } from "../caller/offense";
 import { fieldGoalMakeChance } from "../caller/range";
@@ -15,15 +16,7 @@ import type { Rng } from "../rng";
 import type { CoachPolicies, OffenseClock } from "./coach";
 import { averageCoachFor } from "./league";
 
-export type ClockRuleId = "R1" | "R2" | "R3" | "R4" | "R5";
-
-/** A rule's state: every named view field inside its inclusive range (or equal, for a flag). */
-export type ClockState = Readonly<Record<string, { readonly min?: number | undefined; readonly max?: number | undefined } | boolean>>;
-
-/** data/game/clock-sense.json, as the layer reads it (validated by shared/src/clock-sense-schema.ts). */
-export interface ClockSense {
-  readonly rules: Readonly<Record<ClockRuleId, { readonly state: ClockState }>>;
-}
+export type { ClockRuleId, ClockSense, ClockState };
 
 /** One decision the layer replaced: a call id, or "timeout" and "noTimeout". */
 export interface ClockSenseChange {
@@ -87,7 +80,10 @@ export function withClockSense(base: CoachPolicies, data: GameData, sense: Clock
       };
       if (called.call !== "fieldGoal" && inClockState(view, R1.state) && canMake(view)) return change("R1", { call: "fieldGoal" });
       if (called.call !== "kneel") return called;
-      if (inClockState(view, R4.state)) return change("R4", chooseAgain(view, rng, clock));
+      if (inClockState(view, R4.state)) {
+        const kick = inClockState(view, R4.kick) && canMake(view);
+        return change("R4", kick ? { call: "fieldGoal" } : chooseAgain(view, rng, clock));
+      }
       if (inClockState(view, R5.state)) return change("R5", chooseAgain(view, rng, clock));
       return called;
     },
@@ -104,4 +100,14 @@ export function withClockSense(base: CoachPolicies, data: GameData, sense: Clock
       return true;
     },
   };
+}
+
+/**
+ * The coach of every team in quick play and franchise mode, the human's included: the average coach
+ * with clock sense. "off" is for tests and scripts that need the games as they were without the
+ * layer. It has to be written out: the loaders only ever return the rules, and no default is off.
+ */
+export function playCoachFor(data: GameData, sense: ClockSense | "off"): CoachPolicies {
+  const base = averageCoachFor(data);
+  return sense === "off" ? base : withClockSense(base, data, sense);
 }

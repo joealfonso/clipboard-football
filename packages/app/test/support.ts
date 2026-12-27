@@ -1,6 +1,7 @@
 // Shared test helpers: the real data and engine, a scripted human that answers the engine's
 // requests by walking their screens, and a whole game played through the worker Session.
 
+import { loadClockSense } from "../../../scripts/game/clock-sense-layer";
 import { loadGameData } from "../../../scripts/game/data";
 import type { FromWorker } from "../src/engine/protocol";
 import { Session, prepare, type Prepared } from "../src/engine/session";
@@ -9,17 +10,17 @@ import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, Team } from
 let cached: Prepared | null = null;
 
 export function prepared(): Prepared {
-  cached ??= prepare(loadGameData(), "test-data-hash", "test-code-hash");
+  cached ??= prepare(loadGameData(), loadClockSense(), "test-data-hash", "test-code-hash");
   return cached;
 }
 
-let late: Prepared | null = null;
+let recorded: Prepared | null = null;
 
-/** The same, with a human defense asked after the run-off (GameKit.lateDefense). */
-function preparedLate(): Prepared {
+/** The same, with a human defense asked after the run-off (GameKit.lateDefense) and no clock sense (docs/specs/m2-ai-coach-clock.md). */
+function preparedRecorded(): Prepared {
   const p = prepared();
-  late ??= { ...p, kit: { ...p.kit, lateDefense: true } };
-  return late;
+  recorded ??= { ...p, clockSense: "off", kit: { ...p.kit, lateDefense: true } };
+  return recorded;
 }
 
 /** A tiny deterministic hash so the scripted human varies its picks without an Rng. */
@@ -66,11 +67,12 @@ export interface Played {
 
 /**
  * The games as they were before the player's defense was asked ahead of the run-off
- * (docs/specs/m2-defensive-timeouts.md). The drawing tests name plays by seed and number and compare
- * them with drawings captured from older trees, so they keep these games; everything else plays playGame's.
+ * (docs/specs/m2-defensive-timeouts.md) and before the AI coaches had clock sense
+ * (docs/specs/m2-ai-coach-clock.md). The drawing tests name plays by seed and number and compare them
+ * with drawings captured from older trees, so they keep these games; everything else plays playGame's.
  */
 export function playRecordedGame(seed: number, human: Team, salt = 0): Played {
-  return playGame(seed, human, salt, preparedLate());
+  return playGame(seed, human, salt, preparedRecorded());
 }
 
 /** A whole game through the worker Session, answering every request with the scripted human. */

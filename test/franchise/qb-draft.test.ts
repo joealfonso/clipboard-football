@@ -20,7 +20,7 @@ import type { Position } from "../../packages/shared/src/engine";
 import type { DraftAiInput, DraftProfile, FranchiseState } from "../../packages/shared/src/franchise";
 import { chooseAiPick, depthChart, draftLog, draftProfiles, overalls, rosterLimits } from "../../packages/sim/src/franchise/index";
 import * as tol from "../../packages/sim/test/franchise/tolerances";
-import { loadFranchise } from "../../scripts/franchise/data";
+import { loadFranchise, withoutClockSense } from "../../scripts/franchise/data";
 import { draftAs, measure, qbLine, qbMeans, REACH_MARGIN, SHARP_STYLE } from "../../scripts/franchise/draft-strength";
 import type { Drafted } from "../../scripts/franchise/draft-strength";
 import { USER_TEAM } from "../../scripts/franchise/season";
@@ -352,8 +352,8 @@ describe("W3's variance explained: least squares R squared (hand-built)", () => 
 });
 
 /** One per-seed line of win-rate.ts and its strategy summary, for one strategy. */
-function runWinRate(seed: number): string {
-  const r = spawnSync(process.execPath, ["--import", "./scripts/engine/register.mjs", "scripts/franchise/win-rate.ts", "--from", String(seed), "--count", "1", "--strategies", "needQB1", "--jobs", "1"], { cwd: REPO, encoding: "utf8" });
+function runWinRate(seed: number, ...more: string[]): string {
+  const r = spawnSync(process.execPath, ["--import", "./scripts/engine/register.mjs", "scripts/franchise/win-rate.ts", "--from", String(seed), "--count", "1", "--strategies", "needQB1", "--jobs", "1", ...more], { cwd: REPO, encoding: "utf8" });
   if (r.status !== 0) throw new Error(`win-rate.ts failed: ${r.stderr}`);
   return r.stdout;
 }
@@ -361,9 +361,10 @@ function runWinRate(seed: number): string {
 describe("win-rate.ts on one seed: T00's record, place by record and best record as the spec defines them, the same in a fresh process as in this one", () => {
   it("matches playAs, counts half a place per team level with T00, and calls a tie at the top the best record", () => {
     // Seed 38: T00 (needQB1) ties another team for the league's best record, so both the half place per
-    // level team and "a tie at the top counts as the best record" are exercised.
+    // level team and "a tie at the top counts as the best record" are exercised. Clock sense off: the
+    // season the seed was picked for.
     const seed = 38;
-    const season = playAs(data, seed, "needQB1");
+    const season = playAs(withoutClockSense(data), seed, "needQB1");
     expect(season.teams.length).toBe(32);
     const wins = (t: { w: number; t: number }): number => t.w + t.t / 2;
     const u = season.teams[0] as (typeof season.teams)[number];
@@ -373,7 +374,7 @@ describe("win-rate.ts on one seed: T00's record, place by record and best record
     const level = others.filter((x) => x === wins(u)).length;
     const place = 1 + better + level / 2;
     expect([better, level > 0]).toEqual([0, true]);
-    const out = runWinRate(seed);
+    const out = runWinRate(seed, "--no-clock-sense");
     expect(out).toContain(`${seed} needQB1:${u.w}-${u.l}-${u.t} place ${place}`);
     const pct = (u.w + u.t / 2) / (u.w + u.l + u.t);
     expect(out).toContain(`needQB1: T00 win% ${pct.toFixed(3)} (SE `);

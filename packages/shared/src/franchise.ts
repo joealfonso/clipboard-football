@@ -304,9 +304,25 @@ export interface RosterPlayConfig {
   readonly tuning: { readonly date: string; readonly command: string; readonly seeds: string };
 }
 
+// AI coach clock sense (docs/specs/m2-ai-coach-clock.md): quick play uses it too. Here because the sim
+// may import this file and not clock-sense-schema.ts (zod).
+
+export type ClockRuleId = "R1" | "R2" | "R3" | "R4" | "R5";
+
+/** A rule's state: every named view field inside its inclusive range (or equal, for a flag). */
+export type ClockState = Readonly<Record<string, { readonly min?: number | undefined; readonly max?: number | undefined } | boolean>>;
+
+/** data/game/clock-sense.json, as the layer reads it. */
+export interface ClockSense {
+  /** R4's `kick`: inside its state, where the kneel becomes a field goal and not another choice. */
+  readonly rules: Readonly<Record<ClockRuleId, { readonly state: ClockState }>> & { readonly R4: { readonly kick: ClockState } };
+}
+
 /** Everything the franchise layer reads. Its own bundle: GameData gains no field. */
 export interface FranchiseData {
   readonly game: GameData;
+  /** data/game/clock-sense.json, for every team's coach. "off" only in tests and scripts that ask for it: parseFranchiseData never gives it. */
+  readonly clockSense: ClockSense | "off";
   readonly league: FranchiseLeagueConfig;
   readonly roster: RosterConfig;
   readonly pool: PoolConfig;

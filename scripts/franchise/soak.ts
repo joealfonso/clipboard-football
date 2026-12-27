@@ -9,6 +9,9 @@
 // trade deadline), loaded with freshly read data and played out, and must end the same. It writes no
 // report file and no digests.
 //
+// Every game is played with clock sense on, as the app plays it. `--no-clock-sense` plays with it
+// off, as franchises played before it, and can't be combined with --report or --digests.
+//
 // Each franchise is sim:season's (scripts/franchise/season.ts: user team T00 on auto-draft, every
 // game simmed headless, createFranchise's default kit settings), plus one scripted trade offer
 // from the user's team whenever the trade window is open before a week (designed, DECISIONS.md
@@ -37,7 +40,7 @@ import { parseFranchiseSave } from "../../packages/shared/src/franchise-schema";
 import { aiProjectPick, bracket, checkDraft, createFranchise, depthChart, evaluateTrade, openWeek, poolCounts, proposeTrade, restoreFranchise, rosterLimits, runDraft, setAutoDraft, setProject, simFranchiseTo, standings, tradeWindow } from "../../packages/sim/src/franchise/index";
 import { Rng } from "../../packages/sim/src/rng";
 import { REPO } from "../game/data";
-import { loadFranchise } from "./data";
+import { loadFranchiseFor } from "./data";
 import { draftFranchise, must, playPlayoffs, playRegularSeason, USER_TEAM } from "./season";
 
 /** I2: the soak's franchise seeds are FIRST to FIRST + COUNT - 1; the CI slice is the first CI_SLICE of them. */
@@ -741,14 +744,15 @@ if (import.meta.main) {
   const args = process.argv.slice(2).filter((a) => a !== "--");
   const first = numArg(args, "--first", SOAK_FIRST_SEED);
   const count = numArg(args, "--count", SOAK_COUNT);
-  const data = loadFranchise();
+  const data = loadFranchiseFor(args);
   const allOn = args.includes("--all-on");
   const reloads = numArg(args, "--reload", 0);
   const report = strArg(args, "--report");
   const digests = strArg(args, "--digests");
+  if (args.includes("--no-clock-sense") && (report !== undefined || digests !== undefined)) throw new Error("--no-clock-sense writes no report file and no digests: the committed ones are the app's games");
   if (allOn && (report !== undefined || digests !== undefined)) throw new Error("--all-on writes no report file and no digests");
   if (!allOn && reloads > 0) throw new Error("--reload needs --all-on");
-  const again = reloads > 0 ? loadFranchise() : undefined;
+  const again = reloads > 0 ? loadFranchiseFor(args) : undefined;
   const t0 = performance.now();
   const rows = runSoak(data, first, count, (f) => {
     process.stderr.write(`seed ${f.seed}: ${f.problems.length === 0 ? "ok" : `${f.problems.length} problems`}, champion ${f.champion} (seed ${f.championSeed}), ${f.accepted}/${f.offers} trades\n`);

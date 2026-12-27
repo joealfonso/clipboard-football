@@ -32,7 +32,7 @@ export const clockSenseSchema = z.strictObject({
     R1: rule(z.strictObject({ quarter: quarter.closed, scoreDiff: score.closed, secondsLeftInGame: seconds.to, yardLine100: yards.to })),
     R2: rule(z.strictObject({ quarter: quarter.from, scoreDiff: score.closed, offenseTimeouts: timeouts.from, yardLine100: yards.to })),
     R3: rule(z.strictObject({ quarter: quarter.closed, previousSnapKneel: z.literal(true) })),
-    R4: rule(z.strictObject({ quarter: quarter.closed, yardLine100: yards.to })),
+    R4: rule(z.strictObject({ quarter: quarter.closed, yardLine100: yards.to })).extend({ kick: z.strictObject({ secondsLeftInHalf: seconds.to, yardLine100: yards.from }) }),
     R5: rule(z.strictObject({ quarter: quarter.from, scoreDiff: score.closed, down: downs.closed, secondsLeftInGame: seconds.from })),
   }),
 });

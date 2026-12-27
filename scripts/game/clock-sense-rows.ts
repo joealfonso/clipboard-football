@@ -31,7 +31,8 @@ const n = (...patterns: string[]): Cell => (c) => String(patterns.reduce((t, p) 
 const of = (hit: Cell, all: Cell): Cell => (c) => `${hit(c)} of ${all(c)}`;
 const parts = (labels: readonly (readonly [string, string])[]): Cell => (c) => labels.map(([l, p]) => `${sum(c, p)} ${l}`).join(", ");
 
-const calls = (state: string): Cell => parts([["field goals", `${state}.fieldGoal`], ["runs or passes", `${state}.runPass`], ["kneels", `${state}.kneel`], ["punts", `${state}.punt`], ["spikes", `${state}.spike`]]);
+const CALL_LABELS = [["field goals", "fieldGoal"], ["runs or passes", "runPass"], ["kneels", "kneel"], ["punts", "punt"], ["spikes", "spike"]] as const;
+const calls = (...states: string[]): Cell => (c) => CALL_LABELS.map(([l, k]) => `${states.reduce((t, s) => t + sum(c, `${s}.${k}`), 0)} ${l}`).join(", ");
 const goals = (state: string): Cell => of(n(`${state}.fieldGoal`), (c) => String(sum(c, `${state}.*`) - sum(c, `${state}.spike`)));
 const after = (state: string): Cell => parts([["then a field goal", `${state}.kneel.thenFieldGoal`], ["then a kneel", `${state}.kneel.thenKneel`], ["then another play", `${state}.kneel.thenOther`], ["no more snap", `${state}.kneel.noMoreSnap`]]);
 const deadBalls = (p: string): Cell => parts([["own timeout", `tiedDeadBall.${p}.ownTimeout`], ["other team's timeout", `tiedDeadBall.${p}.otherTimeout`], ["snapped in time", `tiedDeadBall.${p}.snap`], ["ran out", `tiedDeadBall.${p}.expired`]]);
@@ -61,6 +62,10 @@ export const ROWS: readonly (readonly [string, string, Cell])[] = [
   ["R2 state, overtime", "Same in overtime", deadBalls("ot")],
   ["3, not the last snap", "Q2 kneels followed by another snap of that team's in the quarter", n("q2Kneel.again")],
   ["4, final 60 s", "Q2 snaps in range in the final 60 s", n("q2Range.final60.snaps")],
+  ["4, last 4 s", "Q2, 4 s or less, range 3-42: all calls", calls("q2End.y3to10.*", "q2End.y11to42.*")],
+  ["4, last 4 s, 3-10", "Same, range 3-10", calls("q2End.y3to10.*")],
+  ["4, last 4 s, 11-42", "Same, range 11-42", calls("q2End.y11to42.*")],
+  ["4, last 4 s, 1-2", "Same, range 1-2", calls("q2End.y1to2.*")],
   ["5, by period", "R5 state: 4th-down snaps", parts([["in Q4", "lead4th.q4.snaps"], ["in overtime", "lead4th.ot.snaps"]])],
   ["6, no timeouts", "R6 state (Q4): kneels of snaps", of(n("trailRange.q4.*.TO0.kneel.*"), n("trailRange.q4.*.TO0.snaps"))],
   ["6, no timeouts, after", "R6 state: what followed the kneel", after("trailRange.q4.*.TO0")],

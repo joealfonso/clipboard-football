@@ -160,7 +160,7 @@ describe("R2: a tied team doesn't let the run-off end the quarter", () => {
     // R4 changes this game before the 4th quarter, so only R2 is let act: the game then reaches the same state.
     const never = { state: { quarter: { min: 9 } } };
     const rules: string[] = [];
-    const on = play("1/346", clockSenseCoaches(data, { rules: { R1: never, R2: sense.rules.R2, R3: never, R4: never, R5: never } }, (c) => rules.push(c.rule)));
+    const on = play("1/346", clockSenseCoaches(data, { rules: { R1: never, R2: sense.rules.R2, R3: never, R4: { ...never, kick: {} }, R5: never } }, (c) => rules.push(c.rule)));
     expect(rules).toEqual(["R2"]);
     const i = on.events.findIndex((e) => e.t === "timeout" && e.before.period === 4 && e.before.score.home === e.before.score.away && e.before.clock <= 40 && 100 - e.before.spot === 5);
     expect(i).toBeGreaterThan(0);
@@ -229,6 +229,53 @@ describe("R4 and R5: no kneel, the coach chooses again", () => {
     expect(r.off.map(name)).toContain("kneel");
     expect(r.on.map(name)).not.toContain("kneel");
     expect(new Set(r.changes.map((c) => c.rule))).toEqual(new Set(["R4"]));
+  });
+
+  /** 2nd quarter with `s` seconds left: the coach kneels on some draws at most of these. */
+  const halfEnd = (s: number, o: Partial<Situation> = {}): Situation => secondQuarter({ secondsLeftInHalf: s, secondsLeftInGame: 1800 + s, ...o });
+  const alwaysKneels = (from: ClockSense = sense): { coach: CoachPolicies; changes: ClockSenseChange[] } => {
+    const changes: ClockSenseChange[] = [];
+    return { coach: withClockSense({ ...average, offenseCall: () => ({ call: "kneel" }) }, data, from, (c) => changes.push(c)), changes };
+  };
+
+  it("E2: a kneel at the end of the half becomes a field goal on every draw, with no draw of its own", () => {
+    for (const down of [1, 2, 3, 4] as const) {
+      for (const s of [0, 1, 2, 3, 4]) {
+        for (const yardLine100 of [3, 42]) {
+          for (const scoreDiff of [0, 7, -7]) {
+            const view = halfEnd(s, { down, yardLine100, yardsToGo: Math.min(8, yardLine100), scoreDiff });
+            const { coach, changes } = alwaysKneels();
+            const rng = Rng.fromSeed(1);
+            const before = JSON.stringify(rng.getState());
+            for (let i = 0; i < DRAWS; i++) if (coach.offenseCall(view, rng, running).call !== "fieldGoal") throw new Error(`no kick: ${JSON.stringify(view)}`);
+            expect(JSON.stringify(rng.getState())).toBe(before);
+            expect(changes).toHaveLength(DRAWS);
+            expect(changes[0]).toEqual({ rule: "R4", was: "kneel", now: "fieldGoal", view });
+          }
+        }
+      }
+    }
+  });
+
+  it("E2: with the average coach's own draws, only its kneels change", () => {
+    const r = calls(halfEnd(4));
+    expect(r.changes.length).toBeGreaterThan(0);
+    r.off.forEach((c, i) => expect(r.on[i]).toBe(name(c) === "kneel" ? JSON.stringify({ call: "fieldGoal" }) : c));
+    expect(r.sameStream).toBe(true);
+  });
+
+  it("E3: at 5 s and at the 1 and 2 it still chooses again; range 43 and the 4th quarter keep the kneel", () => {
+    for (const view of [halfEnd(5), halfEnd(4, { yardLine100: 2, yardsToGo: 2 }), halfEnd(4, { yardLine100: 1, yardsToGo: 1 })]) {
+      const { coach } = alwaysKneels();
+      const seen = new Set(Array.from({ length: DRAWS }, (_, i) => coach.offenseCall(view, Rng.fromSeed(i + 1), running).call));
+      expect(seen).not.toContain("kneel");
+      expect([...seen].some((c) => c !== "fieldGoal"), JSON.stringify(view)).toBe(true);
+    }
+    for (const view of [halfEnd(4, { yardLine100: 43 }), fourthQuarter({ scoreDiff: 7 })]) {
+      const { coach, changes } = alwaysKneels();
+      expect(coach.offenseCall(view, Rng.fromSeed(1), running).call).toBe("kneel");
+      expect(changes).toEqual([]);
+    }
   });
 
   it.each([
@@ -388,6 +435,18 @@ describe("C12: the data file", () => {
     expect(calls(fourthQuarter(at(3)), running, tighter).changes).toEqual([]);
   });
 
+  it("R4's kick reads its seconds and nearest range from the file", () => {
+    const kicks = (view: Situation, kick: object): boolean => {
+      const from = parseClockSense(edited((r) => ((r["R4"] as unknown as { kick: object }).kick = kick)));
+      const coach = withClockSense({ ...average, offenseCall: () => ({ call: "kneel" }) }, data, from);
+      return Array.from({ length: DRAWS }, (_, i) => coach.offenseCall(view, Rng.fromSeed(i + 1), running).call).every((c) => c === "fieldGoal");
+    };
+    const at6 = secondQuarter({ yardLine100: 8, yardsToGo: 8, secondsLeftInHalf: 6, secondsLeftInGame: 1806 });
+    expect(kicks(at6, { secondsLeftInHalf: { max: 6 }, yardLine100: { min: 8 } })).toBe(true);
+    expect(kicks(at6, { secondsLeftInHalf: { max: 5 }, yardLine100: { min: 8 } })).toBe(false);
+    expect(kicks(at6, { secondsLeftInHalf: { max: 6 }, yardLine100: { min: 9 } })).toBe(false);
+  });
+
   it.each<[string, (rules: Rules, whole: Record<string, unknown>) => void]>([
     ["a missing rule", (r) => delete r["R3"]],
     ["an unknown rule", (r) => (r["R6"] = r["R4"] as Rules[string])],
@@ -399,6 +458,9 @@ describe("C12: the data file", () => {
     ["min above max", (r) => (state(r, "R5")["scoreDiff"] = { min: 8, max: 1 })],
     ["a value off the field", (r) => (state(r, "R4")["yardLine100"] = { max: 100 })],
     ["R2 without needing a timeout", (r) => (state(r, "R2")["offenseTimeouts"] = { min: 0 })],
+    ["R4 without its kick", (r) => delete (r["R4"] as { kick?: unknown }).kick],
+    ["R4's kick without the seconds", (r) => delete (r["R4"] as unknown as { kick: Record<string, unknown> }).kick["secondsLeftInHalf"]],
+    ["R4's kick without the nearest range", (r) => delete (r["R4"] as unknown as { kick: Record<string, unknown> }).kick["yardLine100"]],
     ["another schema version", (_r, f) => (f["schemaVersion"] = 2)],
     ["no rules", (_r, f) => delete f["rules"]],
   ])("rejects %s", (_what, edit) => {
@@ -428,8 +490,8 @@ describe("the committed off and on run", () => {
     expect(pairedChange([1], [2])).toBeNull();
     const report = readFileSync(join(REPO, "docs/CLOCK_REPORT.md"), "utf8");
     const quoted: Record<string, string> = {
-      "timeouts.perTeamGame": "-0.077, se 0.007", "absMargin.share.1-3": "-0.40, se 0.30", "driveStart.mean": "+0.011, se 0.012", "diag.late4thFieldGoal.tied": "-0.010, se 0.010",
-      "c.fg.50to59": "+0.002, se 0.005", "d.spike.trail0TO": "-0.0007, se 0.0008", "d.gap.trail0TO": "+0.69, se 0.32", "d.kneel.thenPlay.lead1to8": "+0.0004, se 0.0006",
+      "timeouts.perTeamGame": "-0.080, se 0.006", "absMargin.share.1-3": "-0.51, se 0.31", "driveStart.mean": "+0.013, se 0.013", "diag.late4thFieldGoal.tied": "-0.003, se 0.011",
+      "c.fg.50to59": "+0.006, se 0.005", "d.spike.trail0TO": "-0.0015, se 0.0009", "d.gap.trail0TO": "+0.73, se 0.26", "d.kneel.thenPlay.lead1to8": "+0.0005, se 0.0007",
     };
     const regressed = [...run.calibration, ...run.checks5c, ...run.checks5d].filter((x) => x.regressed);
     expect(regressed.map((x) => x.id).sort()).toEqual(Object.keys(quoted).sort());

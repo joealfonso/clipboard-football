@@ -6,7 +6,7 @@
 // Team pools: a team's roster at that moment in depth order (position order as in POSITIONS, then
 // overall descending, ties by id, or the user's own order where he set one, depth.ts), with its
 // jersey numbers. The first players at a position are the ones who play. Every team
-// gets the average coach, passed per team as quick play does, so M3 can replace it.
+// gets quick play's coach (playCoachFor: the average coach with clock sense), passed per team, so M3 can replace it.
 
 import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";
 import type { TeamPool } from "../../../shared/src/engine";
@@ -16,7 +16,8 @@ import type { RuleSet } from "../../../shared/src/rules";
 import { boxScore } from "../loop/box";
 import type { TeamBox } from "../loop/box";
 import type { CoachPolicies } from "../loop/coach";
-import { averageCoachFor, teamLabel } from "../loop/league";
+import { playCoachFor } from "../loop/clock-sense";
+import { teamLabel } from "../loop/league";
 import type { GameRecord, GameSetup } from "../loop/play";
 import type { StoredGameLines, StoredWinProbability, WinProbabilityReply } from "../../../shared/src/franchise";
 import type { Team } from "../game/types";
@@ -48,11 +49,12 @@ export function teamPool(state: FranchiseState, data: FranchiseData, teamId: Tea
   };
 }
 
-const coachCache = new WeakMap<FranchiseData["game"], CoachPolicies>();
-function coachFor(data: FranchiseData["game"]): CoachPolicies {
+/** Keyed by the whole bundle: the same game data with clock sense on and "off" are two coaches. */
+const coachCache = new WeakMap<FranchiseData, CoachPolicies>();
+function coachFor(data: FranchiseData): CoachPolicies {
   let c = coachCache.get(data);
   if (c === undefined) {
-    c = averageCoachFor(data);
+    c = playCoachFor(data.game, data.clockSense);
     coachCache.set(data, c);
   }
   return c;
@@ -60,7 +62,7 @@ function coachFor(data: FranchiseData["game"]): CoachPolicies {
 
 /** The setup of a scheduled game, from the rosters as they stand: a regular-season game unless told otherwise (a playoff game is `postseason`). */
 export function gameSetup(state: FranchiseState, data: FranchiseData, game: Pick<ScheduledGame, "id" | "home" | "away">, gameType: GameType = "regularSeason"): GameSetup {
-  const coach = coachFor(data.game);
+  const coach = coachFor(data);
   const side = (teamId: TeamId): GameSetup["home"] => {
     const pool = teamPool(state, data, teamId);
     return { name: pool.name, pool, coach };

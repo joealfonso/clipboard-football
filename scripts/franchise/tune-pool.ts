@@ -41,7 +41,7 @@ function runJob(job: Job): Tally | GameSums {
   if (job.kind === "games") {
     const sums = newGameSums();
     const kit = franchiseKit(data, { standouts: true });
-    for (let seed = job.first; seed < job.first + job.count; seed++) playLeague(sums, kit, draftedTeams(draftedLeague(data, seed), data), seed, A6A_GAMES_PER_LEAGUE, true);
+    for (let seed = job.first; seed < job.first + job.count; seed++) playLeague(sums, kit, data.clockSense, draftedTeams(draftedLeague(data, seed), data), seed, A6A_GAMES_PER_LEAGUE, true);
     return sums;
   }
   const t = newTally();
@@ -105,7 +105,7 @@ async function main(): Promise<void> {
   const jobs = args.includes("--jobs") ? Number(args[args.indexOf("--jobs") + 1]) : 4;
   const file = readJson(FRANCHISE_FILES.pool) as PoolConfig;
   const base = loadFranchise();
-  const weights = deploymentWeights(base.game);
+  const weights = deploymentWeights(base);
   const weighs = (p: Position, r: string): boolean => Object.hasOwn(base.overallWeights[p] ?? {}, r);
   const centers = leagueMeans(base.game.engine.distributions);
   const adjust = Object.fromEntries(POSITIONS.map((p) => [p, Object.fromEntries(Object.keys(base.overallWeights[p] ?? {}).map((r) => [r, { scale: 1, offset: 0 }]))])) as Adjust;

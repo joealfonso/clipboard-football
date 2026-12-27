@@ -140,6 +140,7 @@ export function measureItems(items: readonly Item[], add: (key: string) => void)
       add(`${pre}q2Range.snaps`);
       if (s.clock <= 60) add(`${pre}q2Range.final60.snaps`);
       if (call === "kneel") add(`${pre}q2Range.kneels`);
+      if (s.clock <= 4) add(`${pre}q2End.${s.yl <= 2 ? "y1to2" : s.yl <= 10 ? "y3to10" : "y11to42"}.${s.d === 0 ? "tied" : s.d > 0 ? "ahead" : "behind"}.${call}`);
     }
     if (p !== null && s.down === 4 && s.d >= 1 && s.d <= 8 && s.clock > 10) {
       add(`${pre}lead4th.${p}.snaps`);

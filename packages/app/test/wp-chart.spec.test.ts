@@ -9,6 +9,7 @@ import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { WinProbabilityReply, WinProbabilitySeries, WpPoint } from "@clipboard-football/shared";
+import { loadClockSense } from "../../../scripts/game/clock-sense-layer";
 import { loadWpModel } from "../src/engine/data";
 import type { FromWorker } from "../src/engine/protocol";
 import { Session, prepare } from "../src/engine/session";
@@ -479,7 +480,7 @@ describe("WP18 a missing or invalid wp.json, in the app", () => {
 
   function playToEnd(wp: typeof model | null): { sent: FromWorker[]; steps: Extract<FromWorker, { t: "step" }>[] } {
     const sent: FromWorker[] = [];
-    const s = new Session(prepare(simData, "h-data", "h-code", {}, wp), (m) => sent.push(structuredClone(m)));
+    const s = new Session(prepare(simData, loadClockSense(), "h-data", "h-code", {}, wp), (m) => sent.push(structuredClone(m)));
     s.handle({ t: "newGame", leagueSeed: 2026, seed: 41, human: "home" });
     for (let guard = 0; guard < 5000; guard++) {
       const last = [...sent].reverse().find((m) => m.t === "step");

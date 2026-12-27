@@ -195,7 +195,8 @@ export class FranchiseSession {
     try {
       session = openSession(g, held.log);
     } catch {
-      // A log this build can't replay: Resume restarts it, and userGame.restarted says so on Start.
+      // A log written under this build that doesn't replay: Resume restarts it, and Start's `restarted`
+      // says so. A log from another build never gets here: loading empties it (`opened.userGame`).
       return null;
     }
     const rules = data.game.engine.rules.game;

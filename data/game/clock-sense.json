@@ -16,8 +16,9 @@
    "state": { "quarter": { "min": 2, "max": 2 }, "previousSnapKneel": true }
   },
   "R4": {
-   "note": "2nd quarter, in field goal range: no kneel.",
-   "state": { "quarter": { "min": 2, "max": 2 }, "yardLine100": { "max": 42 } }
+   "note": "2nd quarter, in field goal range: no kneel. Inside kick as well (the half about to end, not at the goal line) it becomes a field goal, on any down; anywhere else the coach chooses again.",
+   "state": { "quarter": { "min": 2, "max": 2 }, "yardLine100": { "max": 42 } },
+   "kick": { "secondsLeftInHalf": { "max": 4 }, "yardLine100": { "min": 3 } }
   },
   "R5": {
    "note": "Leading by 1-8 on 4th down in the 4th quarter or overtime with more than 10 seconds left: no kneel.",

@@ -7,6 +7,7 @@ import type { FranchiseData } from "../../packages/shared/src/franchise";
 import { parseFranchiseData } from "../../packages/shared/src/franchise-schema";
 import type { FranchiseFiles } from "../../packages/shared/src/franchise-schema";
 import type { GameData } from "../../packages/shared/src/game";
+import { CLOCK_SENSE_FILE } from "../game/clock-sense-layer";
 import { loadGameData, REPO } from "../game/data";
 
 export const FRANCHISE_FILES = {
@@ -32,6 +33,7 @@ export function readJson(path: string): unknown {
 export function franchiseFiles(): FranchiseFiles {
   return {
     ...(Object.fromEntries(Object.entries(FRANCHISE_FILES).map(([k, f]) => [k, readJson(f)])) as Record<keyof typeof FRANCHISE_FILES, unknown>),
+    clockSense: readJson(CLOCK_SENSE_FILE),
     overallWeights: (readJson(OVERALL_WEIGHTS_FILE) as { overallWeights: unknown }).overallWeights,
   };
 }
@@ -39,4 +41,15 @@ export function franchiseFiles(): FranchiseFiles {
 /** `files` replaces a file's parsed JSON (tuning uses this for designed parameters). */
 export function loadFranchise(files: Partial<FranchiseFiles> = {}, game: GameData = loadGameData()): FranchiseData {
   return parseFranchiseData({ ...franchiseFiles(), ...files }, game);
+}
+
+/** The same data with every coach the average coach, as franchises played before clock sense (its spec's C15). For tests and scripts only. */
+export function withoutClockSense(data: FranchiseData): FranchiseData {
+  return { ...data, clockSense: "off" };
+}
+
+/** loadFranchise() for a script's command line: `--no-clock-sense` plays with the layer off. */
+export function loadFranchiseFor(args: readonly string[]): FranchiseData {
+  const data = loadFranchise();
+  return args.includes("--no-clock-sense") ? withoutClockSense(data) : data;
 }

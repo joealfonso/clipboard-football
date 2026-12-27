@@ -373,6 +373,8 @@ const AUTO_FAILED = "Auto defense couldn't make this call. Make it yourself.";
 const AUTO_WAIT_MS = 400;
 const PICK_REFUSED = "That call isn't allowed now.";
 const COPY_BLOCKED = "Couldn't copy: the browser blocked the clipboard.";
+/** A half-played franchise game another build saved: said on the hub, or at Start when only its log doesn't replay. */
+const GAME_RESTARTED = "Your game couldn't be resumed in this version. It starts again from kickoff.";
 const SAVE_FAILED = "Your last game couldn't be saved. Continue resumes the last save that was written.";
 /** Start a new game over a save that can't be resumed, when keeping the old one failed. */
 const SAVE_NOT_KEPT = "Couldn't keep your old save, so no new game was started. It's still here.";
@@ -644,6 +646,8 @@ interface FranchiseFront {
   unread: boolean;
   /** The last `opened` carried warnings: the hub (slice 3) says so once. */
   warnings: boolean;
+  /** The last `opened` dropped a half-played game's log (H4: another build): the hub says so until that game starts. */
+  restarted: boolean;
   /** Requests sent and not yet answered, by id. */
   intents: Map<number, FrIntent>;
   /** The last request id used. */
@@ -1577,7 +1581,7 @@ export class App {
   /** The franchise front door's state, made on first use (the app's tests build an App without its constructor). */
   private get fr(): FranchiseFront {
     const self = this as unknown as { frState?: FranchiseFront };
-    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, unread: false, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
+    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, unread: false, warnings: false, restarted: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
     return self.frState;
   }
 
@@ -1678,6 +1682,8 @@ export class App {
       case "note":
         if (res.op === "opened") {
           fr.warnings = res.warnings.length > 0;
+          // "kept" changes nothing: a load since may have been stored with the log already gone.
+          if (res.userGame !== "kept") fr.restarted = res.userGame === "restarted";
           this.askNoteFacts(res.phase);
         } else if (res.op === "loadError") fr.loadError = { reason: res.reason, message: res.message };
         else if (res.op === "error") this.franchiseDataOff(res.error);
@@ -1714,6 +1720,7 @@ export class App {
       case "continue":
         if (res.op === "opened") {
           fr.warnings = res.warnings.length > 0;
+          if (res.userGame !== "kept") fr.restarted = res.userGame === "restarted";
           // The draft room's own view keeps the draft's note current (F1); other phases ask for theirs.
           if (res.phase === "draft") fr.phase = "draft";
           else this.askNoteFacts(res.phase);
@@ -1729,6 +1736,7 @@ export class App {
       case "create":
         if (f === null) break;
         if (res.op === "opened") {
+          fr.restarted = false;
           // Saved at once, before the draft room opens (F3): the worker hands the state over to store.
           this.frSend({ op: "save" }, "createSave");
           return;
@@ -3509,7 +3517,9 @@ export class App {
     // The game's own seed: a matchup just built has none.
     if (res.seed !== undefined && play.matchup.seed !== res.seed) play.matchup = { ...play.matchup, seed: res.seed };
     if (res.result !== null) play.result = res.result;
-    if (res.restarted) this.status = "Your game couldn't be resumed in this version. It starts again from kickoff.";
+    // Said on the hub already when the load dropped the log; `res.restarted` is a log that only failed to replay.
+    this.fr.restarted = false;
+    if (res.restarted) this.status = GAME_RESTARTED;
     const step: StepIn = { matchup: play.matchup, human: res.human, events: res.events, request: res.request, state: res.state, save: null, resumed: res.resumed, drive: res.drive ?? null, endedDrive: res.endedDrive ?? null, franchise: res.gameId, ...(res.injuries === undefined ? {} : { injuries: res.injuries }) };
     this.queue = this.queue.then(() => this.onStep(step)).catch((e: unknown) => this.showSimError({ name: "Error", message: (e as Error).message, seed: play.matchup?.seed ?? null, playCount: this.game?.state?.playCount ?? null }));
     // The state now holds this answer (or the handed-in game): store it.
@@ -8390,6 +8400,11 @@ export class App {
     return { away: t("away"), home: t("home") };
   }
 
+  /** The hub offers a game that starts again from kickoff (H4), or its view is still out; the words go once that game is played. */
+  private hubRestarted(): boolean {
+    return this.fr.restarted && this.fr.season?.view?.inProgress !== null;
+  }
+
   /** F7: the hub. */
   private hubFrame(): HTMLElement {
     const s = this.fr.season;
@@ -8432,7 +8447,10 @@ export class App {
     const rows = this.rowsGroup(model.title, model.rows);
     // Large text on a phone: a note beside its label leaves neither enough width, so it goes under.
     if (this.phone() && this.settings.textSize > 100) rows.classList.add("notes-under");
-    frame.append(h("div", { class: "hub-cols" }, h("div", { class: "hub-rows" }, rows), side), h("p", { class: "status", role: "status" }));
+    const cols = h("div", { class: "hub-cols" }, h("div", { class: "hub-rows" }, rows), side);
+    const status = h("p", { class: "status", role: "status" });
+    // Under the rows and the table a phone has the status below the fold: a restarted game is said over the rows.
+    frame.append(...(this.hubRestarted() ? [status, cols] : [cols, status]));
     return frame;
   }
 
@@ -9447,9 +9465,10 @@ export class App {
     if (desc !== null) desc.textContent = SETTINGS_DESCRIPTION[this.screenModel()?.rows[this.highlight]?.action ?? ""] ?? "";
   }
 
-  /** The season screens' standing status words: the load warnings on the hub (F2, F7), "No games played yet." on Standings before week 1 (F8). */
+  /** The season screens' standing status words: a restarted game (H4), else the load warnings, on the hub (F2, F7), "No games played yet." on Standings before week 1 (F8). */
   private seasonNote(): string {
     const top = this.top();
+    if (top?.id === "hub" && this.hubRestarted()) return GAME_RESTARTED;
     if (top?.id === "hub" && this.fr.warnings) return "This franchise was saved by another version. Some checks were skipped.";
     if (top?.id === "league" && top.tab === 0 && this.fr.season?.standings?.gamesCounted === 0) return "No games played yet.";
     return this.orderStatus(top);

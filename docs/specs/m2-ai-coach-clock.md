@@ -1,6 +1,6 @@
 # M2: AI coach clock sense
 
-Status: approved by Joseph, 2026-12-25, with the recommended answers to the open questions.
+Status: approved by Joseph, 2026-12-25, with the recommended answers to the open questions. R4's end-of-half kick added at Joseph's request, 2026-12-26 (last section).
 
 ## Goal
 
@@ -114,7 +114,7 @@ Rows to reproduce:
 - Untimed down after a defensive foul (0:00): R1 applies.
 - Offensive pre-snap foul on the kick: R1 re-reads the new spot. If a ten-second run-off would end the game, the existing run-off timeout rule applies.
 - R2's timeout runs some clock first, never past 1 s left.
-- Halftime: a Q2 team no longer kneeling may run a play or kick as the half expires, or let it end without a timeout.
+- Halftime: with more than 4 s left, a Q2 team no longer kneeling may run a play or kick, or let the half end without a timeout. At 4 s or less it kicks (last section).
 - Tries and kickoffs: no rule applies.
 
 ## Dependencies and sequencing
@@ -148,3 +148,22 @@ These set the conditional answers and override older text above where they diffe
 3. Do R1 and R2 cover overtime? Recommend only if milestone 0 finds at least 10 real cases and none contrary. Weak side: samples are small and overtime rules changed within 2016-2023, so it will likely stay uncovered.
 4. Extend R1 from 40 to 42, matching R2? Recommend only if 41-42 has no contrary case; until then a tied team there can take R2's timeout and not kick. Weak side: very few real cases.
 5. OK the new data file and schema? Recommend yes. Weak side: clock rules then live in two files.
+
+## R4's end-of-half kick (added to milestone 2 by Joseph, 2026-12-26)
+
+The milestone 2 playtest found that R4 swaps a kneel for a pass or run even when the half is about to expire: 45 of 47 such snaps at 4 s or less in 3,995 games.
+
+Rule: in R4's state (Q2, range 42 or closer, the coach chose a kneel), with 4 s or less left in the half, range 3 to 42 and a make chance above 0, the coach kicks a field goal on any down. Above 4 s, and at the 1 and 2, R4 is unchanged: no kneel, the coach chooses again. It is reported as R4. The seconds and the nearest range are data, in R4's entry in `data/game/clock-sense.json`, so the schema gains required fields for them.
+
+Why the 3 (Joseph, 2026-12-26): E1 stopped the build. Real field goals were 408 of 444 calls overall (91.9%) but 61 of 81 (75.3%) at range 1-10, under the bar. The miss is at the goal line: 7 of 24 at the 1, 6 of 8 at the 2, 22 of 22 at 3-5, 26 of 27 at 6-10. From 3 to 42 it is 395 of 412 (95.9%). The cutoff was picked after seeing these counts, so it is designed, not a test the rule passed, and the 2 rests on 8 plays.
+
+Not included: a Q2 snap at 4 s or less where the coach itself chose a pass or run. That is older behavior, counted here (E1, E4) and left for Joseph.
+
+| # | Criterion | How it fails |
+|---|---|---|
+| E1 (missed as first written, settled above) | Before any rule code, the real side counts calls by type at Q2, 4 s or less, range 42 or closer, 2016-2023, split by range (1-10, 11-42) and score, with one positive and one negative hand-made case. If field goals are under 90% of non-kneel, non-spike calls overall or in either range group, work stops and the lead gets the numbers. | Rule built without the count, or against it. |
+| E2 | In the state, with the coach choosing a kneel, it kicks on 1,000 RNG draws, on 1st to 4th down, at 0 to 4 s, at range 3 and 42, tied, ahead and behind. | Any other call. |
+| E3 | Neighbours keep today's behavior: 5 s left, range 43, range 2 and 1 (no kneel, another call), Q4, and a pass or run the coach chose itself. The seconds and the nearest range come from the data file, and a file without either is rejected. | A changed decision, a literal in code, or a bad file accepted. |
+| E4 | C1 to C3 and C7 still hold. C8's rows, C9, C10 and C11 are rerun with the same seeds and shown beside milestone 1's accepted values, with the count of Q2 snaps at 4 s or less in range by call, layer off and on. | A gate lost, or an accepted miss worse than milestone 1's accepted value. Goes to Joseph. |
+| E5 | C13 to C15 are rerun: the layer-off digests still match, then the layer-on ones are re-recorded. The roster balance and training checks run again with the layer on. | A gate that passes off and fails on. Goes to Joseph. |
+| E6 | The playtest seeds that hit the gap (2026/700481, 760001/702691, 760001/702620) kick, and the soak's count of kneels swapped for a pass or run at 4 s or less, range 3 to 42, is 0. | Any left. |

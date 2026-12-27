@@ -175,12 +175,14 @@ The clock rules are **cited NFL rules**, neither fitted nor designed: when the c
 | R2 in overtime | 10 dead balls, same definition | 0 (8, 1 and 1) |
 | R3: Q2, own previous snap a kneel: no own timeout | 677 kneels; 12 had another snap by that team in the quarter, the rest ended the half | 0 |
 | R4: Q2, range 42 or closer: no kneel | 29,513 snaps, 5,623 of them in the final 60 s | 0 |
+| R4's kick: Q2, 4 s or less, range 3-42: a field goal | 412 calls that weren't spikes (460 with the 48 spikes) | 17 runs or passes; 395 field goals (95.9%) |
+| R4's kick at range 1-2, not built | 32 calls that weren't spikes | 19 runs or passes; 13 field goals |
 | R5: Q4 or overtime, leading by 1-8, 4th down, more than 10 s left: no kneel | 1,738 snaps, all in Q4; the state never came up in overtime | 0 |
 | R6: Q4, down 1-3, range 42 or closer, no own timeout: no kneel | 275 snaps | 7 kneels, each followed by a kneel or a field goal, so R6's condition for being built is not met |
 
 ## Clock sense layer
 
-**Designed**, every rule. A layer over the average coach (packages/sim/src/loop/clock-sense.ts) that replaces a few late-clock decisions real teams don't make. Conditions and thresholds are in data/game/clock-sense.json; the code holds only what each rule does. The layer is off unless a caller wraps a team's coach with it. The calibrated baseline, `sim:game`, the app and franchise mode all run without it. Counts are real regular-season decisions, 2016-2023 (table above); docs/CLOCK_REPORT.md has the sim before and after.
+**Designed**, every rule. A layer over the average coach (packages/sim/src/loop/clock-sense.ts) that replaces a few late-clock decisions real teams don't make. Conditions and thresholds are in data/game/clock-sense.json; the code holds only what each rule does. It is on for both teams of every quick-play game and every franchise game, regular season and playoffs, played or simmed (`playCoachFor`, milestone 2), and in the franchise scripts (`pnpm sim:season`, the soak, the balance and training checks). The calibrated baseline runs without it: `sim:game`, calibrate.ts and the checks, metrics, win probability data and recommendation scripts all use the plain average coach. The app needs data/game/clock-sense.json to start and has no way to turn the layer off; only a test or script that asks for `"off"` (`--no-clock-sense` on season.ts, soak.ts, balance.ts, training-report.ts and win-rate.ts in scripts/franchise; the other franchise scripts have no such flag) plays without it. Counts are real regular-season decisions, 2016-2023 (table above); docs/CLOCK_REPORT.md has the sim before and after.
 
 | Rule (designed) | State | What changes | Real contrary cases |
 |---|---|---|---|
@@ -188,21 +190,26 @@ The clock rules are **cited NFL rules**, neither fitted nor designed: when the c
 | R2 | Q4 or overtime, tied, own timeout, range 42 or closer, and the drawn run-off would end the quarter | Calls a timeout with at least 1 s left | 0 of 100 dead balls in Q4, 0 of 10 in overtime |
 | R3 | Q2, own previous snap a kneel | Calls no timeout | 0 of 677 kneels |
 | R4 | Q2, range 42 or closer | No kneel: chooses again | 0 of 29,513 snaps |
+| R4's kick | Same, with 4 s or less in the half and range 3 or farther, any down and score | The kneel becomes a field goal | 17 of 412 calls that weren't spikes |
 | R5 | Q4 or overtime, leading by 1-8, 4th down, more than 10 s left | No kneel: chooses again | 0 of 1,738 snaps |
+
+The franchise standout centering and the training and roster balance checks were set with the layer off. Measured again with it on (2026-12-26, same seeds, nothing tuned), every check still passes and every mean standout factor is within 0.0003 of 1 on the tuning seeds. docs/FRANCHISE_REPORT.md and the other franchise figures recorded before that date are from games without the layer.
+
+R4's kick replaces only a kneel the coach chose. A pass or run it chose itself at the same spot stands, though real teams nearly always kick there (docs/CLOCK_REPORT.md has the counts). Both numbers, the 4 seconds and the nearest range, are required fields of R4's entry in the data file. The cutoff at the 3 is designed, and Joseph chose it after seeing the counts: at range 1-10 real teams kicked 61 of 81, but 48 of 49 from the 3 to the 10, 13 of 32 at the 1 and 2.
 
 How it keeps the random stream clean:
 
 - The average coach always decides first, with its own draws. If no rule changes the answer, the layer returns it and draws nothing, so a game with no reported change is byte-identical to the same game without the layer.
-- Choosing again (R4, R5) happens only when the coach has already called a kneel. It is then a new draw from the game's own stream, taken from the average coach with its own early-kneel mask (step 5c milestone F) also covering this quarter. That mask gives the kneel a share of 0 and keeps the other calls' relative weights. The draw that landed on the kneel isn't reused, because it only ever lands in the kneel's slice and would favor whichever call sits next to it.
+- Choosing again (R5, and R4 where it doesn't kick) happens only when the coach has already called a kneel. It is then a new draw from the game's own stream, taken from the average coach with its own early-kneel mask (step 5c milestone F) also covering this quarter. That mask gives the kneel a share of 0 and keeps the other calls' relative weights. The draw that landed on the kneel isn't reused, because it only ever lands in the kneel's slice and would favor whichever call sits next to it.
 - On downs 1-3, if the cell holds nothing but a kneel, the mask backs off to a coarser cell, as every mask of the average coach does. On 4th down the coach's own fallback is a punt. The layer turns that fallback into a field goal where the make chance is above 0. It keeps a punt that has a real share.
-- R1 and R2 draw nothing of their own. R3 lets the coach make its timeout draw, then ignores a yes.
+- R1, R2 and R4's kick draw nothing of their own. R3 lets the coach make its timeout draw, then ignores a yes.
 - Every change is reported with its rule. The game does change from that point on, as it should.
 
 Limits:
 
 - R3 reads the loop's "previous snap was a kneel", which a pre-snap foul clears. docs/CLOCK_REPORT.md says how often a timeout still follows.
 - R3 covers timeouts the coach calls. It doesn't cover spending one to avoid a ten-second run-off after a foul on the next snap.
-- A human team is never affected. The loop doesn't ask a human team's coach for calls or timeouts, and the layer passes tempo, which Normal uses, straight through.
+- A human team carries the layer too, but its choices are never affected. The loop doesn't ask a human team's coach for calls or timeouts, and the layer passes tempo, which Normal uses, straight through.
 
 ## Game rules defaults
 

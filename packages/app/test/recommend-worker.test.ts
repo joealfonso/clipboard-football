@@ -262,7 +262,7 @@ describe("the data's own bundle", () => {
 
   it("without it the game plays on: no staffs, null advice", () => {
     const sent: FromWorker[] = [];
-    const s = new Session(prepare(prepared().data, "d", "c"), (m) => sent.push(m));
+    const s = new Session(prepare(prepared().data, prepared().clockSense, "d", "c"), (m) => sent.push(m));
     s.handle({ t: "newGame", leagueSeed: LEAGUE, seed: 3, human: "home" });
     const step = sent[0] as Step;
     expect(step.matchup.home).not.toHaveProperty("staff");

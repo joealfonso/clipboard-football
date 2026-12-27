@@ -102,7 +102,7 @@ describe("G6: 10,000 seeded trades never throw and never break a roster", () => 
 
 describe("G8 (report, not gated): acceptance by rating gap, and the league's deployed means after a season's trades", () => {
   it("prints the report", { timeout: LONG }, () => {
-    const weights = deploymentWeights(data.game);
+    const weights = deploymentWeights(data);
     const before = newTally();
     const after = newTally();
     // Rating gap: the mean overall the AI team gets minus the mean it gives, per player.

@@ -208,6 +208,18 @@ def test_row_4_second_quarter_kneels_in_range():
     assert c["q2Range.snaps"] == 1 and "q2Range.kneels" not in c and "q2Range.final60.snaps" not in c
 
 
+def test_the_last_4_seconds_of_the_half_are_counted_by_range_score_and_call():
+    assert one(qtr=2, clock=4, yardline_100=42, play_type="field_goal")["q2End.y11to42.tied.fieldGoal"] == 1
+    assert one(qtr=2, clock=0, yardline_100=11, score_differential=-20)["q2End.y11to42.behind.runPass"] == 1
+    assert one(qtr=2, clock=1, yardline_100=10, score_differential=7, play_type="qb_kneel")["q2End.y3to10.ahead.kneel"] == 1
+    assert one(qtr=2, clock=4, yardline_100=3)["q2End.y3to10.tied.runPass"] == one(qtr=2, clock=4, yardline_100=2)["q2End.y1to2.tied.runPass"] == 1
+
+
+@pytest.mark.parametrize("kw", [{"clock": 5}, {"yardline_100": 43}, {"qtr": 4}, {"qtr": 1}])
+def test_the_last_4_seconds_of_the_half_leave_out_other_states(kw: dict[str, Any]):
+    assert total(one(**{"qtr": 2, "clock": 4, "yardline_100": 42, "play_type": "field_goal", **kw}), "q2End.") == 0
+
+
 def test_row_4_leaves_out_kneels_outside_range_and_in_other_quarters():
     g = Game()
     kneel(g, "A", 2, 50, yardline_100=43)

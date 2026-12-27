@@ -40,6 +40,8 @@ side builds the same items from its events and mirrors `measure_items` line by l
   (`again`), and own timeouts before that next snap (row 3).
 - q2Range.*: 2nd-quarter snaps at 42 or closer and the kneels among them (row 4).
   q2Far.kneelsOver20: kneels farther out with more than 20 s left.
+- q2End.<y1to2|y3to10|y11to42>.<tied|ahead|behind>.<call>: 2nd-quarter snaps at 42 or closer with
+  4 s or less left (R4's end-of-half kick, which starts at the 3).
 - lead4th.<period>.<snaps|kneels>: 4th-down snaps leading by 1-8 with more than 10 s left (row 5).
 - trailRange.<period>.<d1|d2|d3>.<TO0|TO1>.<snaps|kneel.<then>>: snaps at 42 or closer when down 1-3,
   and kneels by what the same offense snaps next in the period (row 6; R6's state is q4, TO0).
@@ -211,6 +213,9 @@ def measure_items(items: list[Item], c: dict[str, int], cases: Cases | None = No
                 add(f"{pre}q2Range.final60.snaps", s)
             if call == "kneel":
                 add(f"{pre}q2Range.kneels", s)
+            if s.clock <= 4:
+                score = "tied" if s.d == 0 else "ahead" if s.d > 0 else "behind"
+                add(f"{pre}q2End.{'y1to2' if s.yl <= 2 else 'y3to10' if s.yl <= 10 else 'y11to42'}.{score}.{call}", s)
         if p is not None and s.down == 4 and 1 <= s.d <= 8 and s.clock > 10:
             add(f"{pre}lead4th.{p}.snaps", s)
             if call == "kneel":
@@ -270,7 +275,7 @@ def build(source: Source, cases: Cases | None = None) -> dict[str, Any]:
 # or the 40, and the short lists behind rows 2, 6 and 7.
 CASES = re.compile(
     r"^(wiped\.)?kick\.(q4\.le4\.y40|q4\.le4\.y41to42|ot\.le4\.y40)\..*\.(runPass|kneel|punt|spike)$"
-    r"|^noKick\.|^tiedDeadBall\.|^q2Kneel\.ownTimeout|^(wiped\.)?q2Range\.kneels|^(wiped\.)?lead4th\..*kneels"
+    r"|^(wiped\.)?q2End\..*\.(runPass|kneel|punt|spike)$|^noKick\.|^tiedDeadBall\.|^q2Kneel\.ownTimeout|^(wiped\.)?q2Range\.kneels|^(wiped\.)?lead4th\..*kneels"
     r"|^(wiped\.)?trailRange\..*\.kneel\.|^leadKneel\.ownTimeout|^wiped\.kick\.|^tiedRange\..*thenOther"
 )
 

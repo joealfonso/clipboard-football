@@ -9,12 +9,12 @@
 import { BASE_RATINGS, PLAYER_SCHEMA_VERSION, POSITION_SKILLS, POSITIONS } from "../../packages/shared/src/engine";
 import type { Position, StandoutKindId, TeamPool } from "../../packages/shared/src/engine";
 import type { FranchiseData, FranchiseState, PlayerView, PoolPlayer, TeamId } from "../../packages/shared/src/franchise";
-import type { GameData } from "../../packages/shared/src/game";
 import type { OnField, OnFieldSide } from "../../packages/shared/src/play";
 import { createEngine } from "../../packages/sim/src/engine/resolve";
 import { createFranchise, depthChart, overall, overalls, playerIndex, rosterLimits, runDraft, setAutoDraft } from "../../packages/sim/src/franchise/index";
 import { boxScore } from "../../packages/sim/src/loop/box";
-import { averageCoachFor, generateLeague, leagueFromSeed, setupGame, teamLabel } from "../../packages/sim/src/loop/league";
+import { playCoachFor } from "../../packages/sim/src/loop/clock-sense";
+import { generateLeague, leagueFromSeed, setupGame, teamLabel } from "../../packages/sim/src/loop/league";
 import type { LeagueTeam } from "../../packages/sim/src/loop/league";
 import { playGame, prepareGame } from "../../packages/sim/src/loop/play";
 import type { GameKit } from "../../packages/sim/src/loop/play";
@@ -28,11 +28,11 @@ const SNAP_KINDS: ReadonlySet<string> = new Set(["run", "pass", "sack", "scrambl
 
 export type DeploymentWeights = Readonly<Record<Position, readonly number[]>>;
 
-export function deploymentWeights(game: GameData, games = DEPLOYMENT_GAMES): DeploymentWeights {
+export function deploymentWeights({ game, clockSense }: Pick<FranchiseData, "game" | "clockSense">, games = DEPLOYMENT_GAMES): DeploymentWeights {
   const sum = Object.fromEntries(POSITIONS.map((p) => [p, [] as number[]])) as Record<Position, number[]>;
   const snaps = Object.fromEntries(POSITIONS.map((p) => [p, 0])) as Record<Position, number>;
   const { teams } = leagueFromSeed(game, DEPLOYMENT_LEAGUE);
-  const coach = averageCoachFor(game);
+  const coach = playCoachFor(game, clockSense);
   const kit = prepareGame(game);
   for (let seed = 1; seed <= games; seed++) {
     const record = playGame(setupGame(teams, DEPLOYMENT_LEAGUE, seed, () => coach), kit, Rng.fromSeed(seed));
@@ -431,10 +431,10 @@ export function observedKit(kit: GameKit, sums: GameSums, standouts: boolean): G
   };
 }
 
-/** Plays `games` games between randomly paired teams (setupGame's pairing), game seeds leagueSeed x 1000 + 1 and up. */
-export function playLeague(sums: GameSums, kit: GameKit, teams: readonly LeagueTeam[], leagueSeed: number, games: number, standouts: boolean): void {
+/** Plays `games` games between randomly paired teams (setupGame's pairing), game seeds leagueSeed x 1000 + 1 and up, with the coaches the app plays with. */
+export function playLeague(sums: GameSums, kit: GameKit, clockSense: FranchiseData["clockSense"], teams: readonly LeagueTeam[], leagueSeed: number, games: number, standouts: boolean): void {
   const observed = observedKit(kit, sums, standouts);
-  const coach = averageCoachFor(kit.data);
+  const coach = playCoachFor(kit.data, clockSense);
   for (let g = 1; g <= games; g++) {
     const seed = leagueSeed * 1000 + g;
     const record = playGame(setupGame(teams, leagueSeed, seed, () => coach), observed, Rng.fromSeed(seed));

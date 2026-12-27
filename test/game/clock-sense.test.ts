@@ -79,6 +79,14 @@ describe("clock sense measures", () => {
     expect(sum(count(snap({ q: 1, call: "kneel" })), "q2Range.*")).toBe(0);
   });
 
+  it("row 4 counts the half's last 4 seconds by range, score and call", () => {
+    expect(count(snap({ q: 2, clock: 4, yl: 42, call: "fieldGoal" }))["q2End.y11to42.tied.fieldGoal"]).toBe(1);
+    expect(count(snap({ q: 2, clock: 0, yl: 10, d: 7, call: "kneel" }))["q2End.y3to10.ahead.kneel"]).toBe(1);
+    expect(count(snap({ q: 2, clock: 4, yl: 3 }))["q2End.y3to10.tied.runPass"]).toBe(1);
+    expect(count(snap({ q: 2, clock: 4, yl: 2, d: -20 }))["q2End.y1to2.behind.runPass"]).toBe(1);
+    for (const o of [{ clock: 5 }, { yl: 43 }, { q: 4 }, { q: 1 }]) expect(sum(count(snap({ q: 2, clock: 4, yl: 42, ...o })), "q2End.*")).toBe(0);
+  });
+
   it("row 5 counts a leader's 4th-down kneel with more than 10 s left", () => {
     expect(count(snap({ down: 4, d: 8, clock: 11, call: "kneel" }))["lead4th.q4.kneels"]).toBe(1);
     expect(count(snap({ down: 4, d: 1, clock: 11, q: 5, call: "kneel" }))["lead4th.ot.kneels"]).toBe(1);
