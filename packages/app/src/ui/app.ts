@@ -301,7 +301,7 @@ const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|franchiseExit|start|fPick|fMo
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
-import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, type Named, type OrderKeys } from "./lineup";
+import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, qbHurtLine, qbHurtWords, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, withoutOwnQb, type Named, type OrderKeys } from "./lineup";
 import { candidateText, creditText, defaultDrill, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, guyHead, hubGuy, keepTradedAway, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
@@ -4843,7 +4843,7 @@ export class App {
         const asked = pendingPlay(m.request);
         const snaps = asked === null || m.state === null ? m.events : [...m.events, pendingEvent(m.state, asked)];
         g.hurt = unseenNotices(m.injuries, snaps, { human: g.human, autoAdvance: this.settings.autoAdvance !== "off", autoDefense: this.settings.defense === "auto" });
-        g.hurtWords = this.hurtLines(g, g.hurt, true).join(" ");
+        g.hurtWords = this.saidHurt(g, g.hurt);
       }
       if (last !== undefined) {
         this.setPlayText(g, last);
@@ -4901,7 +4901,9 @@ export class App {
             (g.injuries ??= []).push(...hurt);
             (g.hurt ??= []).push(...hurt);
           }
-          g.hurtWords = this.hurtLines(g, hurt, true).join(" ");
+          // On a game's last play nobody comes in because there is no next snap, not because nobody is healthy.
+          const over = m.state?.phase === "final" && !m.events.slice(m.events.indexOf(ev) + 1).some((e) => e.t === "play");
+          g.hurtWords = this.saidHurt(g, hurt, over);
           const words = this.setPlayText(g, ev, run !== null);
           if (run !== null && !cut) run.said.push(words);
           else if (run !== null && g.hurtWords !== "") run.said.push(g.hurtWords);
@@ -5307,11 +5309,49 @@ export class App {
     g.hurtShown = false;
   }
 
-  /** The injury line's words, one line per team; none in quick play and with injuries off. */
-  private hurtLines(g: GameView, notices: readonly InjuryNotice[] = g.hurt ?? [], spoken = false): string[] {
+  /** Who goes by his name in the injury lines. */
+  private hurtNamed(g: GameView): Named {
     const p = this.gameGuy(g);
-    const guy: Named = p === null ? null : { playerId: p.playerId, surname: surname(p.name) };
-    return injuryLines(notices, g.human, guy, spoken);
+    return p === null ? null : { playerId: p.playerId, surname: surname(p.name) };
+  }
+
+  /** The injury line's words, one line per team, your quarterback's left out while he has the big line; none in quick play and with injuries off. */
+  private hurtLines(g: GameView): string[] {
+    const notices = g.hurt ?? [];
+    return injuryLines(this.qbLine(g) === null ? notices : withoutOwnQb(notices, g.human), g.human, this.hurtNamed(g));
+  }
+
+  /** The big line while your quarterback is out (docs/specs/m5-qb-injury.md), from the whole game's notices: up on every calling screen until he is back. */
+  private qbLine(g: GameView): string | null {
+    if (g.request === null && g.state?.phase === "final") return null;
+    return qbHurtLine(g.injuries ?? [], g.events, { human: g.human, guy: this.hurtNamed(g), unseen: g.hurt ?? [] });
+  }
+
+  /** What the live message says of these notices. `over`: they are of the game's last play. */
+  private saidHurt(g: GameView, notices: readonly InjuryNotice[], over = false): string {
+    if (over || this.qbLine(g) === null) return injuryLines(notices, g.human, this.hurtNamed(g), true).join(" ");
+    return qbHurtWords(notices, g.injuries ?? [], g.human, this.hurtNamed(g));
+  }
+
+  /** The injury lines as drawn under the last result: your quarterback's in the result's own type, then the rest. */
+  private hurtBlock(g: GameView): HTMLElement[] {
+    const qb = this.qbLine(g);
+    return [...(qb === null ? [] : [h("p", { class: "result-short qb-line" }, qb)]), ...this.hurtLines(g).map((l) => h("p", { class: "note injury-line" }, l))];
+  }
+
+  /** The injury lines as one text, your quarterback's first. */
+  private hurtText(g: GameView): string {
+    return [this.qbLine(g) ?? "", ...this.hurtLines(g)].filter((l) => l !== "").join(" ");
+  }
+
+  /**
+   * A note line text with your quarterback's line in its weight. Hidden from screen readers: the note
+   * line is a live element written again at every key, and would say it all game. The call sheet has
+   * the copy they read (.qb-copy).
+   */
+  private noteNodes(g: GameView | null, text: string): (string | HTMLElement)[] {
+    const qb = g === null ? null : this.qbLine(g);
+    return qb === null || !text.startsWith(qb) ? [text] : [h("span", { class: "qb-line", "aria-hidden": "true" }, qb), text.slice(qb.length)];
   }
 
   /** Notices with names, for Details and the game log. */
@@ -7396,7 +7436,7 @@ export class App {
       // shows, in one cell, so the tiles under it don't move (renderNoteLine).
       // Every status the cell can show on this menu sits in it too, unseen, so it is as tall as the
       // tallest from the fit on and no tile moves when one shows (PH10).
-      const cands = short ? this.crumbStatusTexts(g, m).map((t) => h("p", { class: "crumb-cand", "aria-hidden": "true" }, t)) : [];
+      const cands = short ? this.crumbStatusTexts(g, m).map((t) => h("p", { class: "crumb-cand", "aria-hidden": "true" }, ...this.noteNodes(g, t))) : [];
       out.push(short ? h("div", { class: "crumb-cell" }, crumbLine, h("p", { class: "crumb-status", "aria-hidden": "true" }), ...cands) : crumbLine);
       if (req.kind === "continue") out.push(h("p", { class: "lineup" }, continueText(req.about, this.textCtx(g))));
       if (req.kind === "challenge") out.push(h("p", { class: "lineup" }, `Close call: ${req.closeCall.question} ${req.challengesLeft} challenge${req.challengesLeft === 1 ? "" : "s"} left; ${req.failedCostsTimeout ? `a failed challenge costs a timeout (${req.timeoutsLeft} left)` : "a failed challenge costs nothing"}.`));
@@ -7413,6 +7453,9 @@ export class App {
       out.push(tiles);
       if (current(m) === "offense.clock" && req.kind === "offenseCall") out.push(h("p", { class: "soft" }, `Clock ${req.clockRunning ? "running" : "stopped"}. Tempo: ${tempoText(req.tempo)} (resets each drive).`));
     }
+    // Read where the Last play line, whose name says it, is hidden (styles.css); the drawn one is the note line's.
+    const qb = this.qbLine(g);
+    if (qb !== null) out.push(h("p", { class: "visually-hidden qb-copy" }, qb));
     out.push(this.noteLine(g));
     const last = this.phoneLastPlay(g);
     // The return's rise (the Last play line and the sheet, 40 ms apart) is set in placePhoneField,
@@ -7480,8 +7523,8 @@ export class App {
   private phoneLastPlay(g: GameView): HTMLElement {
     // After a run, the drive summary takes the line; the sheet it opens starts with it.
     const d = g.driveSummary ?? null;
-    const hurt = this.hurtLines(g);
-    const said = hurt.map((l) => `${l} `).join("");
+    const hurt = this.hurtBlock(g);
+    const said = hurt.map((l) => `${l.textContent} `).join("");
     if (d !== null) return this.phoneLastLine(`${this.driveLabel(g, d)}: ${driveSummaryText(d)} ${said}Open details.`, this.driveLabel(g, d), h("p", { class: "result-short" }, driveSummaryText(d)), hurt, `${g.matchup[d.team].nickname}: ${driveSummaryText(d)}`);
     const ev = g.lastPlay;
     const short = ev === null || g.cardResult === "" ? null : this.shortOf(g, ev);
@@ -7490,9 +7533,9 @@ export class App {
     return this.phoneLastLine(name, "Last play", text, hurt);
   }
 
-  /** The line's block: a label and one text, the whole of it the button that opens the Last play sheet. `hurt`: the injury line under the text. `line`: its one-line form, for a block the fit steps may not hide. */
-  private phoneLastLine(name: string, label: string, text: HTMLElement, hurt: readonly string[], line?: string): HTMLElement {
-    const sec = h("section", { class: "ov-report phone-last", "aria-label": name, role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, label), text, ...hurt.map((l) => h("p", { class: "note injury-line" }, l)), line === undefined ? null : h("p", { class: "result-line" }, line));
+  /** The line's block: a label and one text, the whole of it the button that opens the Last play sheet. `hurt`: the injury lines under the text. `line`: its one-line form, for a block the fit steps may not hide. */
+  private phoneLastLine(name: string, label: string, text: HTMLElement, hurt: readonly HTMLElement[], line?: string): HTMLElement {
+    const sec = h("section", { class: "ov-report phone-last", "aria-label": name, role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, label), text, ...hurt, line === undefined ? null : h("p", { class: "result-line" }, line));
     opensOnPress(sec, () => this.openLastPlaySheet());
     // A role=button: Enter or Space opens it too (a held key's repeat goes on to onKey's repeat guard).
     sec.addEventListener("keydown", (e: KeyboardEvent) => {
@@ -7530,7 +7573,7 @@ export class App {
     if (!this.touchHintSeen) line.append(h("p", { class: "note-cand", "data-note": "help", "aria-hidden": "true" }, TOUCH_HELP));
     // R14: each status part it can show, one at a time, never seen here: they hold the line at the
     // tallest single text (the storage warning always among them).
-    for (const t of this.crumbStatusTexts(g, m)) line.append(h("p", { class: "note-sizer", "aria-hidden": "true" }, t));
+    for (const t of this.crumbStatusTexts(g, m)) line.append(h("p", { class: "note-sizer", "aria-hidden": "true" }, ...this.noteNodes(g, t)));
     return line;
   }
 
@@ -7546,7 +7589,7 @@ export class App {
     const reasons = this.inputMode === "touch" || m === null ? [] : menuRows(m, this.menuData(), this.menuExtra(g)).filter((r) => !r.on).map((r) => `${r.label}: ${r.reasonText ?? reasonText(r.reason)}.`);
     const speeds = (["1x", "2x", "skip"] as const).map((v) => `Animation speed: ${v}`);
     const presses = [this.status, PICK_REFUSED, "Copied.", COPY_BLOCKED, ...speeds, ...(this.reducedMotion() ? [REPLAY_OFF] : [])];
-    return [...new Set(["Working...", ...presses, ...reasons, this.storageWarning ?? "", STORAGE_BLOCKED, this.hurtLines(g).join(" ")].filter((t) => t !== ""))];
+    return [...new Set(["Working...", ...presses, ...reasons, this.storageWarning ?? "", STORAGE_BLOCKED, this.hurtText(g)].filter((t) => t !== ""))];
   }
 
   /**
@@ -7588,7 +7631,7 @@ export class App {
       // One part at a time (R13); the note line's role=status above keeps the whole joined text.
       const part = statusOn && box.querySelector(".phone-call.note-off") !== null ? this.crumbStatusPart() : "";
       const over = part !== "";
-      crumbStatus.textContent = part;
+      crumbStatus.replaceChildren(...this.noteNodes(this.game, part));
       crumbStatus.classList.toggle("hurt", over && this.statusParts()[0]?.kind === "hurt");
       // A status that doesn't fit the cell's held height (one no candidate covered) never paints over
       // the tiles or moves them: the breadcrumb stays, and the note line's role=status still reads it.
@@ -10162,7 +10205,7 @@ export class App {
   private hurtInNoteLine(): string {
     const g = this.game;
     if (g === null || this.top()?.id !== "game" || !this.phone() || (this.phoneFit?.lastPlay ?? "full") === "full") return "";
-    return this.hurtLines(g).join(" ");
+    return this.hurtText(g);
   }
 
   /**
@@ -10177,7 +10220,7 @@ export class App {
     const nodes: Node[] = [];
     for (const p of this.statusParts()) {
       if (nodes.length > 0) nodes.push(document.createTextNode(" "));
-      nodes.push(h("span", { class: "part", "data-part": p.kind }, p.text));
+      nodes.push(h("span", { class: "part", "data-part": p.kind }, ...(p.kind === "hurt" ? this.noteNodes(this.game, p.text) : [p.text])));
     }
     el.replaceChildren(...nodes);
   }
@@ -11076,7 +11119,7 @@ export class App {
     const head = h("div", { class: "result-head" }, h("p", { class: "section-label" }, "Last play"), h("p", { class: "key-hints" }, keyHint("D", "Details")));
     if (ev === null || g.cardResult === "") return h("div", { class: "report" }, head, h("p", { class: "result-none" }, "No plays yet."));
     const short = this.shortOf(g, ev);
-    return h("div", { class: "report" }, head, short === null ? h("p", { class: "result-none" }, "Press D for this play's result.") : h("p", { class: "result-short" }, short), ...this.hurtLines(g).map((l) => h("p", { class: "note injury-line" }, l)));
+    return h("div", { class: "report" }, head, short === null ? h("p", { class: "result-none" }, "Press D for this play's result.") : h("p", { class: "result-short" }, short), ...this.hurtBlock(g));
   }
 
   /**
