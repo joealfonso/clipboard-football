@@ -10895,16 +10895,16 @@ export class App {
   }
 
   /** An off row under the highlight says why it is off in the status line too (usability pass U2). */
-  private offReason(): string {
+  private offReason(at = this.highlight): string {
     const top = this.top();
     if (top === undefined) return "";
     if (top.id === "game") {
       const g = this.game;
       if (g === null || g.menu === null || this.ui === null || this.animating) return "";
-      const r = menuRows(g.menu, this.menuData(), this.menuExtra(g))[this.highlight];
+      const r = menuRows(g.menu, this.menuData(), this.menuExtra(g))[at];
       return r === undefined || r.on ? "" : `${r.label}: ${r.reasonText ?? reasonText(r.reason)}.`;
     }
-    const r = this.screenModel()?.rows[this.highlight];
+    const r = this.screenModel()?.rows[at];
     return r === undefined || r.on ? "" : `${r.label}: ${r.reason ?? "not available"}.`;
   }
 
@@ -11951,13 +11951,30 @@ export class App {
     const g = this.game;
     if (menu === null || foot === null || g === null || g.menu === null || panel.hidden || this.top()?.id !== "game") return false;
     if (menu.classList.contains("home")) return this.fitHome(menu, foot, g.menu);
+    const status = this.reserveStatus(menu);
     if (this.wide === true) return this.fitCommandPanel(menu, g.menu);
     const limit = (): number => this.rectOf(panel).bottom - this.rectOf(foot).height - BOARD.rowGap;
     const over = (): number => this.rectOf(menu).bottom - limit();
     const cards = [...menu.querySelectorAll<HTMLElement>(".play-card")];
     // Text rows that still run past: the tight spacing (smaller padding, gaps and row height).
     if (cards.length === 0) {
-      if (over() > 0.5) menu.classList.add("tight");
+      if (over() > 0.5) {
+        menu.classList.add("tight");
+        // No room to keep: where a reason would push the rows up, it shows over the card's foot and takes none. The storage warning stands, so it keeps its place.
+        if (status !== null && status.longest !== "" && this.storageWarning == null) {
+          const { el, longest } = status;
+          const now = el.textContent;
+          const top = (words: string): number => {
+            el.textContent = words;
+            return this.rectOf(menu).top;
+          };
+          if (Math.abs(top("") - top(longest)) > 0.5) {
+            el.classList.add("no-room");
+            el.style.minHeight = "";
+          }
+          el.textContent = now;
+        }
+      }
       // The place for the advice under the rows never makes the page taller, which would squeeze the header: past the window's foot the card scrolls to it.
       const under = menu.querySelector<HTMLElement>(".advice-under");
       if (under !== null && over() > 0.5) {
@@ -11987,6 +12004,24 @@ export class App {
     this.textRowsFor = g.menu;
     this.render();
     return true;
+  }
+
+  /** The status line under a call screen's rows is as tall from the start as the longest reason an off row there can write, so no row moves under a still pointer when one is. */
+  private reserveStatus(menu: HTMLElement): { readonly el: HTMLElement; readonly longest: string } | null {
+    const el = menu.querySelector<HTMLElement>(".status");
+    if (el === null) return null;
+    const now = el.textContent;
+    let [most, longest] = [0, ""];
+    for (const i of this.currentRows().keys()) {
+      const reason = this.offReason(i);
+      if (reason === "") continue;
+      el.textContent = [reason, this.storageWarning ?? ""].filter((t) => t !== "").join(" ");
+      const { height } = this.rectOf(el);
+      if (height > most) [most, longest] = [height, el.textContent];
+    }
+    el.textContent = now;
+    if (most > 0) el.style.minHeight = `${Math.ceil(most)}px`;
+    return { el, longest };
   }
 
   /** GD15, GD22: the wide command panel's fit. Cards whose art falls under its least height, or that run past the panel, give way to the text rows; rows that still run past scroll inside the panel. */

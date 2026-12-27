@@ -482,6 +482,26 @@ describe("Home on desktop: the rest", () => {
     expect(hides).not.toMatch(/display|visibility/);
   });
 
+  it.each([false, true])("off rows' reasons have their room under today's rows from the start, so writing one moves nothing (Home %s)", async (on) => {
+    const s = find((x) => x.request.kind === "offenseCall" && x.request.screens[0]?.options.some((o) => !o.legal) === true);
+    const r = await new Rig(s, on).open();
+    if (on) r.key("4");
+    r.paint();
+    const menu = r.one("ov-menu");
+    const status = menu.querySelector(".status") as FakeEl;
+    // 20 px a line of 20 letters.
+    Object.assign(r.h.app, { rectOf: (e: FakeEl) => ({ top: 0, bottom: 0, height: 20 * Math.ceil(e.textContent.length / 20) }) });
+    const reasons = r.h.call<{ on: boolean }[]>("currentRows").flatMap((x, i) => (x.on ? [] : [r.h.call<string>("offReason", i)]));
+    expect(reasons.length).toBeGreaterThan(0);
+    const was = status.textContent;
+    r.h.call("reserveStatus", menu);
+    expect(status.textContent).toBe(was);
+    expect((status.style as unknown as Record<string, string>)["minHeight"]).toBe(`${20 * Math.ceil(Math.max(...reasons.map((x) => x.length)) / 20)}px`);
+    // Where a short card has no room to keep, the words lie over its foot, out of the flow.
+    const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8");
+    expect(css.split("}").find((x) => x.includes(".status.no-room:not(:empty)"))).toContain("position: absolute");
+  });
+
   it("a tall wide panel stacks the cards, by its own height alone; a desk card never does", () => {
     const stacked = (height: number, text = 1, stage: "wide" | "desk" = "wide"): boolean => homeForm({ height, lines: 2, text, leastArt: 64, stage }).stacked;
     // Under the heading at 1280x720, 1440x900 and 1920x1080, then 1440x900 at 125%.
