@@ -1372,11 +1372,7 @@ export class App {
       if (e.defaultPrevented) return;
       this.onKey(e);
     });
-    // Space does nothing on Home (FS2): some browsers click a focused button as the key comes up.
-    window.addEventListener("keyup", (e) => {
-      const m = this.game?.menu;
-      if (e.key === " " && m != null && this.top()?.id === "game" && onHome(m)) e.preventDefault();
-    });
+    window.addEventListener("keyup", (e) => this.onKeyUp(e));
     // Input mode (phone layout spec, Decision 6), in the capture phase so a row's own pointer
     // handlers already see the mode this press or move sets.
     window.addEventListener("pointerdown", (e) => this.noteInput({ type: "pointerdown", pointerType: e.pointerType }), { capture: true });
@@ -5210,6 +5206,7 @@ export class App {
     const g = this.game;
     if (this.homeDesk(g) && !this.animating && !this.autoAdvancing && this.replay == null && this.home?.picks(g, g.request) === this.why.picks) return this.why;
     this.why = null;
+    this.clicks.cancel();
     this.cardTrail.close("why");
     return null;
   }
@@ -5220,6 +5217,8 @@ export class App {
     if (!this.homeDesk(g) || this.animating || this.markCard !== null || this.whyOpen() !== null) return;
     const picks = this.home?.picks(g, g.request) ?? [];
     if (picks.length === 0) return;
+    // A press held as the sheet opens or closes is let go over something else than it was meant for.
+    this.clicks.cancel();
     this.cardTrail.open("why", document.activeElement);
     const key = this.currentRows()[this.highlight]?.key;
     const el = this.showWhy(g, picks, Math.max(0, picks.findIndex((p) => p.key === key)));
@@ -5246,6 +5245,7 @@ export class App {
   private closeWhy(): void {
     if (this.whyOpen() === null) return;
     this.why = null;
+    this.clicks.cancel();
     this.whyClosedAt = performance.now();
     // The build gives the highlighted row the focus; what else had it takes it back, the Why control as built now.
     this.render();
@@ -5255,15 +5255,21 @@ export class App {
     else if (back.isConnected && this.root.panel.contains(back)) back.focus({ preventScroll: true });
   }
 
-  /** Every key while the Why sheet is open: W and Esc close it, 1 to 3, Left and Right turn it, and none reaches the rows under it. */
+  /** Every key while the Why sheet is open: W and Esc close it, 1 to 3, Left and Right turn it, Tab goes round its buttons, and none reaches the rows under it. */
   private whyKey(e: KeyboardEvent): boolean {
     const why = this.whyOpen();
     if (why === null) return false;
-    // Its scroll, and its own buttons, are the browser's.
-    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) return true;
+    // Its scroll, its own buttons, and the keys that are the browser's (F5, F11).
+    if (e.key.length > 1 && !["Escape", "Enter", "Backspace", "Tab", "ArrowLeft", "ArrowRight"].includes(e.key)) return true;
     const on = document.activeElement;
     if ((e.key === "Enter" || e.key === " ") && on !== why.el && why.el.contains(on)) return true;
     e.preventDefault();
+    if (e.key === "Tab") {
+      const buttons = [...why.el.querySelectorAll<HTMLElement>("button")];
+      const i = buttons.findIndex((b) => b === on);
+      buttons[e.shiftKey ? (i <= 0 ? buttons.length : i) - 1 : (i + 1) % buttons.length]?.focus();
+      return true;
+    }
     if (e.repeat && !e.key.startsWith("Arrow")) return true;
     const n = why.picks.length;
     if (["w", "W", "Escape"].includes(e.key)) this.closeWhy();
@@ -6112,6 +6118,12 @@ export class App {
     this.onKey({ key: "Escape", repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined } as unknown as KeyboardEvent);
   }
 
+  /** Space does nothing on Home (FS2): some browsers click a focused button as the key comes up. The Why sheet's own buttons keep it. */
+  private onKeyUp(e: KeyboardEvent): void {
+    const m = this.game?.menu;
+    if (e.key === " " && m != null && this.top()?.id === "game" && onHome(m) && this.whyOpen() === null) e.preventDefault();
+  }
+
   private onKey(e: KeyboardEvent): void {
     this.keyedSinceMove = true;
     if (this.fr.room !== null) this.draftActivity();
@@ -6920,8 +6932,12 @@ export class App {
     panel.classList.toggle("compact", p.compact);
     const card = this.root.markCard;
     card.classList.toggle("phone-card", geo !== null);
-    card.style.height = "";
-    if (shown["mark-card"] && geo !== null && this.short()) {
+    // The Why sheet keeps its box until placeCallingCard: another height on the way would lose its scroll.
+    const why = this.whyOpen() !== null;
+    if (!why) card.style.height = "";
+    if (why) {
+      // Placed with the calling card.
+    } else if (shown["mark-card"] && geo !== null && this.short()) {
       // Short: over the side column, under the bug (Every screen, Player card), so never over the field.
       this.position(card, geo.left, geo.width, geo.bandBottom, geo.height - geo.bandBottom, "top");
       card.style.height = `${geo.height - geo.bandBottom}px`;

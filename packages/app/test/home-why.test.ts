@@ -125,6 +125,27 @@ describe("FS-17: what the sheet says about each pick", () => {
     expect(said).toHaveLength(1);
     expect(said[0]).toContain("matchup.good");
   });
+
+  it("a factor that can't be read costs its own row and no other: a null, no id, no strength, no contribution, no list", () => {
+    const s = plain("offenseCall");
+    const f = s.advice.plays[0]?.factors as readonly FactorEntry[];
+    const good = f.filter((x) => x.id === "personnel");
+    const bad = [null, { ...good[0], id: undefined }, { ...good[0], id: "weather" }, { ...f[0], id: "matchup", strength: 9 }, { ...f[0], id: "matchup", contribution: undefined }] as unknown as FactorEntry[];
+    const said: string[] = [];
+    for (const x of bad) {
+      const picks = read(s, withFactors(s, [x, ...good]), (t) => said.push(t));
+      expect(picks).toHaveLength(3);
+      expect(picks[0]?.why.rows.filter((r) => r.title !== "Situation").map((r) => r.title)).toEqual(["Likely matchups"]);
+      expect(JSON.stringify(picks[0]?.why)).not.toMatch(/undefined|null|NaN/);
+    }
+    expect(said).toHaveLength(bad.length);
+    for (const none of [undefined, null, "x"]) {
+      const picks = read(s, withFactors(s, none as unknown as FactorEntry[]), (t) => said.push(t));
+      // With no list there is no telling whether this is the most common call.
+      expect([picks.length, picks[0]?.why.rows]).toEqual([3, []]);
+    }
+    expect(said).toHaveLength(bad.length + 3);
+  });
 });
 
 // ---------------------------------------------------------------- how it opens and closes
@@ -168,9 +189,9 @@ class Rig {
     await this.take({ t: "recommendation", seq: this.s.request.seq, recommendation });
   }
   /** True when the app kept the browser from acting on the key. */
-  key(k: string, repeat = false): boolean {
+  key(k: string, repeat = false, shiftKey = false): boolean {
     let kept = false;
-    this.h.call("onKey", { key: k, repeat, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => (kept = true) });
+    this.h.call("onKey", { key: k, repeat, shiftKey, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => (kept = true) });
     return kept;
   }
   sheet(): FakeEl | null {
@@ -296,6 +317,80 @@ describe.each(["offenseCall", "defenseCall"] as const)("opening and closing it: 
     expect(r.key("Enter")).toBe(true);
     r.sheet()?.querySelector(".why-close")?.focus();
     expect([r.key("Enter"), r.key(" ")]).toEqual([false, false]);
+  });
+
+  it("a mouse press held while it opens or closes, however it closes, picks nothing when it is let go", async () => {
+    const r = await new Rig(plain(kind)).open();
+    Object.assign(r.h.app, { rowKeyAt: () => "1", tileAt: () => null, releaseTile: () => undefined });
+    const e = { button: 0, target: r.menuEl(), pointerType: "mouse", preventDefault: () => undefined };
+    const down = (): void => r.h.call("onRowPointerDown", e);
+    const up = (): void => {
+      r.h.call("onRowPointerUp", e);
+      expect(r.sent.filter((m) => m.t === "answer")).toEqual([]);
+      vi.advanceTimersByTime(400);
+    };
+    // Let go over the sheet, which the panel never hears; a later press on the sheet is let go over card 1.
+    down();
+    r.key("w");
+    r.key("Escape");
+    up();
+    for (const close of ["w", "Escape"]) {
+      r.key("w");
+      down();
+      r.key(close);
+      up();
+    }
+    r.key("w");
+    down();
+    r.h.call("askAdvice", r.h.app["game"], true);
+    r.h.call("render");
+    up();
+  });
+
+  it("Space presses Close and the tabs as it comes up, and never a row on Home", async () => {
+    const r = await new Rig(plain(kind)).open();
+    const kept = (key = " "): boolean => {
+      let stopped = false;
+      r.h.call("onKeyUp", { key, preventDefault: () => (stopped = true) });
+      return stopped;
+    };
+    expect([kept(), kept("Enter")]).toEqual([true, false]);
+    r.key("w");
+    expect(kept()).toBe(false);
+    r.key("Escape");
+    expect(kept()).toBe(true);
+  });
+
+  it("Tab and Shift+Tab go round its own buttons and never reach Home; the browser's own keys pass", async () => {
+    const r = await new Rig(plain(kind)).open();
+    r.key("w");
+    const buttons = (): FakeEl[] => r.sheet()?.querySelectorAll("button") ?? [];
+    const at = (): number => buttons().indexOf(active() as FakeEl);
+    expect(buttons()).toHaveLength(4);
+    for (const b of buttons()) expect(b.getAttribute("tabindex")).not.toBe("-1");
+    for (const want of [0, 1, 2, 3, 0]) {
+      expect(r.key("Tab")).toBe(true);
+      expect(at()).toBe(want);
+    }
+    for (const want of [3, 2, 1, 0, 3]) {
+      r.key("Tab", false, true);
+      expect(at()).toBe(want);
+    }
+    r.sheet()?.focus();
+    r.key("Tab", false, true);
+    expect(at()).toBe(3);
+    for (const k of ["F5", "F11", "F12"]) expect([k, r.key(k)]).toEqual([k, false]);
+    expect(r.sheet()).not.toBeNull();
+  });
+
+  it("a redraw keeps where it is scrolled: nothing gives its box another height on the way", async () => {
+    const r = await new Rig(plain(kind)).open();
+    delete (r.h.app as Record<string, unknown>)["placeOverlays"];
+    const boxes: unknown[] = [];
+    Object.assign(r.h.app, { position: (el: unknown, ...box: unknown[]) => void (el === r.h.markCard && boxes.push(box)), placeCallingCard: () => undefined });
+    r.key("w");
+    r.h.call("render");
+    expect(boxes).toEqual([]);
   });
 
   it("a second click just after Close picks nothing under it", async () => {

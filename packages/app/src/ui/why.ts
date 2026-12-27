@@ -41,6 +41,9 @@ export interface Why {
   readonly rows: readonly WhyRow[];
 }
 
+/** Whether a factor has what a row needs. The types say so; a reply from the worker can still lack it. */
+const readable = (f: Partial<FactorEntry> | null): boolean => f?.id !== undefined && Object.hasOwn(TITLES, f.id) && Number.isFinite(f.contribution) && f.strength !== undefined && Object.hasOwn(SIZE, f.strength);
+
 /** `play`: a call among calls, not a fourth-down or try choice. */
 export function whyOf(option: { readonly reason: ReasonText; readonly factors: readonly FactorEntry[] }, play: boolean, clock: Recommendation["clock"], facts: ReasonFacts, warn: (text: string) => void): Why {
   const say = (reason: ReasonText): string => {
@@ -49,10 +52,14 @@ export function whyOf(option: { readonly reason: ReasonText; readonly factors: r
     warn(`A sentence on the Why sheet isn't shown: ${problem}.`);
     return "";
   };
+  const list: readonly FactorEntry[] | null = Array.isArray(option.factors) ? option.factors : null;
+  const factors = (list ?? []).filter(readable);
+  const lost = (list?.length ?? 1) - factors.length;
+  if (lost > 0) warn(`The Why sheet leaves out ${list === null ? "every factor: there is no list" : `${lost} it can't read`}.`);
   const rows = new Map<string, WhyNote[]>();
-  // The most common call gains nothing by being common, so it comes with no situation factor.
-  if (play && !option.factors.some((f) => f.id === "situation")) rows.set(SITUATION, [{ size: "", text: facts.reasons.templates["situation.top"] }]);
-  for (const f of option.factors) {
+  // The most common call gains nothing by being common, so it comes with no situation factor. One that can't be read might be it.
+  if (play && lost === 0 && !factors.some((f) => f.id === "situation")) rows.set(SITUATION, [{ size: "", text: facts.reasons.templates["situation.top"] }]);
+  for (const f of factors) {
     const title = TITLES[f.id] === STYLE ? `${facts.coach.name}'s ${STYLE}` : TITLES[f.id];
     rows.set(title, [...(rows.get(title) ?? []), { size: `${f.contribution > 0 ? "For" : "Against"}, ${SIZE[f.strength]}`, text: say(f) }]);
   }

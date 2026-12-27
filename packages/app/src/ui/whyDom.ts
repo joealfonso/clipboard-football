@@ -27,7 +27,7 @@ const button = (props: Readonly<Record<string, string>>, run: () => void, ...con
 export function whySheet({ picks, at, coach, onTab, onClose }: WhySheet): HTMLElement {
   const pick = picks[at] as HomePick;
   const { why } = pick;
-  const tabs = picks.length < 2 ? null : h("div", { class: "tabs", role: "tablist", "aria-label": "Picks" }, ...picks.map((p, i) => button({ class: i === at ? "tab sel" : "tab", role: "tab", "aria-selected": String(i === at), tabindex: i === at ? "0" : "-1" }, () => onTab(i), `${p.key} ${p.title}`)));
+  const tabs = picks.length < 2 ? null : h("div", { class: "tabs", role: "tablist", "aria-label": "Picks" }, ...picks.map((p, i) => button({ class: i === at ? "tab sel" : "tab", role: "tab", "aria-selected": String(i === at) }, () => onTab(i), `${p.key} ${p.title}`)));
   const rows = why.rows.map(({ title, notes }) =>
     h("div", { class: "why-row" }, h("h3", {}, title), ...notes.map(({ size, text }) => h("p", {}, ...(size === "" ? [text] : [h("span", { class: "why-size" }, size), text === "" ? "." : `. ${text}`])))),
   );
