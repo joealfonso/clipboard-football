@@ -1762,6 +1762,15 @@ td.mono {
 .keys th {
   white-space: nowrap;
 }
+.credits-link {
+  color: inherit;
+}
+/* A 44 px tap target (DESIGN.md, Phones). */
+html.input-touch .credits-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .progress {
   height: 8px;
   border-radius: 4px;

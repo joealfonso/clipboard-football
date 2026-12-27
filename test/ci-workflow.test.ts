@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const workflow = readFileSync(join(root, ".github", "workflows", "ci.yml"), "utf8");
+const workflow = ["ci.yml", "pages.yml"].map((f) => readFileSync(join(root, ".github", "workflows", f), "utf8")).join("\n");
 const refs = [...workflow.matchAll(/uses:\s*([^\s@]+)@(\S+)/g)].map((m) => ({
   action: m[1] ?? "",
   ref: m[2] ?? "",
@@ -21,6 +21,10 @@ const VERIFIED_FLOATING: Record<string, string> = {
   "gitleaks/gitleaks-action": "v3",
   "actions/upload-artifact": "v7",
   "actions/download-artifact": "v8",
+  // The Pages actions: tags checked with git ls-remote on 2026-12-27.
+  "actions/configure-pages": "v6",
+  "actions/upload-pages-artifact": "v5",
+  "actions/deploy-pages": "v5",
 };
 const FULL_TAG_ONLY = new Set(["astral-sh/setup-uv"]);
 
