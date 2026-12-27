@@ -209,14 +209,14 @@ describe("FS-10: fourth down is a choice", () => {
 
 describe("FS-11: the clock", () => {
   const LINE: Record<ClockAction, string> = {
-    kneel: "Clock: kneel. Up 4 with 0:52 left. Kneeling runs out the clock. All calls, Clock.",
-    spike: "Clock: spike. The clock is running. Coaches nearly always spike it here. All calls, Clock.",
-    timeout: "Clock: timeout. Coaches nearly always take a timeout here. T.",
-    hurryUp: "Clock: hurry-up. Down 14 with 12:12 left. Pick up the pace. All calls, Clock.",
-    runClock: "Clock: run the clock. Up 10 with 4:12 left. Let the clock run. All calls, Clock.",
+    kneel: "Clock: kneel. Up 4 with 0:52 left. Kneeling runs out the clock.",
+    spike: "Clock: spike. The clock is running. Coaches nearly always spike it here.",
+    timeout: "Clock: timeout. Coaches nearly always take a timeout here.",
+    hurryUp: "Clock: hurry-up. Down 14 with 12:12 left. Pick up the pace.",
+    runClock: "Clock: run the clock. Up 10 with 4:12 left. Let the clock run.",
   };
 
-  it.each(Object.keys(LINE) as ClockAction[])("%s: its line over the picks with the place, the note on the right row of each screen, and it is no pick", async (action) => {
+  it.each(Object.keys(LINE) as ClockAction[])("%s: its line over the picks, the note on the right row of each screen, and it is no pick", async (action) => {
     const s = open(plain());
     const before = (await home(s, timed(s, null))).rows().map((r) => [r.key, r.label]);
     const r = await home(s, timed(s, clockOf(action)));
@@ -224,7 +224,8 @@ describe("FS-11: the clock", () => {
     const parts = (r.one("home-advice") as FakeEl).elements.map((e) => e.getAttribute("class") ?? "");
     expect(parts.findIndex((c) => c.includes("home-clock"))).toBeLessThan(parts.findIndex((c) => c.includes("home-picks")));
     expect(r.rows().map((x) => [x.key, x.label])).toEqual(before);
-    expect(r.noted()).toEqual(action === "timeout" ? ["T"] : []);
+    expect(r.noted()).toEqual([action === "timeout" ? "T" : "4"]);
+    expect(r.notes()["4"]).toBe(action === "timeout" ? "" : `Clock, ${NOTE}`);
     expect(r.words()).not.toMatch(PERCENT);
     r.key("4");
     const rows = r.rows();
@@ -273,7 +274,7 @@ describe("FS-11: the clock", () => {
   it("a sentence that can't be read leaves the line without it", async () => {
     const s = open(plain());
     const r = await home(s, timed(s, { ...clockOf("kneel"), parts: {} } as Clock));
-    expect(r.one("home-clock")?.textContent).toBe("Clock: kneel. All calls, Clock.");
+    expect(r.one("home-clock")?.textContent).toBe("Clock: kneel.");
     expect(warn).toHaveBeenCalled();
   });
 
@@ -299,6 +300,26 @@ describe("FS-11: the clock", () => {
     await r.advise(timed(s, clockOf("timeout")));
     expect(room()).toBe(at);
     expect(r.noted()).toEqual(["T"]);
+  });
+});
+
+describe("All calls on Home leads to the clock's row", () => {
+  it("it keeps the note's room from the start where the clock can be called, and has none where it can't", async () => {
+    const s = open(plain());
+    const r = await start(s);
+    const four = (): FakeEl | undefined => r.all().find((e) => e.dataset["key"] === "4");
+    const room = four()?.querySelector(".pick-room");
+    expect([room?.textContent, room?.getAttribute("aria-hidden"), r.notes()["4"]]).toEqual([`(Clock, ${NOTE})`, "true", ""]);
+    const before = r.rows().map((x) => [x.key, x.label, x.on]);
+    for (const action of ["kneel", "spike", "hurryUp", "runClock"] as const) {
+      const got = await home(s, timed(s, clockOf(action)));
+      expect(got.notes()["4"]).toBe(`Clock, ${NOTE}`);
+      expect(got.rows().map((x) => [x.key, x.label, x.on])).toEqual(expect.arrayContaining(before));
+    }
+    expect((await start(defense())).all().find((e) => e.dataset["key"] === "4")?.querySelector(".pick-note")).toBeNull();
+    const closed = { ...s.request, screens: s.request.screens.map((x) => ({ ...x, options: x.options.map((o) => (o.id === "clock" ? { ...o, legal: false } : o)) })) } as DecisionRequest;
+    const none = await start({ ...s, request: closed, step: { ...s.step, request: closed } });
+    expect(none.all().find((e) => e.dataset["key"] === "4")?.querySelector(".pick-note")).toBeNull();
   });
 });
 

@@ -175,12 +175,12 @@ export function readTry(r: Recommendation, req: DecisionRequest, words: PickWord
 
 const CLOCK_WORDS: Readonly<Record<ClockAction, string>> = { kneel: "kneel", spike: "spike", timeout: "timeout", hurryUp: "hurry-up", runClock: "run the clock" };
 
-/** The clock's line (FS5), ending with where to do it; null with no advice, or advice for a row that is off. The try has none (FS3). */
+/** The clock's line (FS5). Where to do it is the note on the row that leads there. Null with no advice, or advice for a row that is off. The try has none (FS3). */
 export function readClock(r: Recommendation, req: DecisionRequest, words: PickWords, warn: (text: string) => void): HomeClock | null {
   const { clock } = r;
   if (clock === null || req.kind === "try") return null;
   const { action, path } = clock;
-  const [place, want] = action === "timeout" ? ["T", ["timeout"]] : ["All calls, Clock", ["clock", action]];
+  const want = action === "timeout" ? ["timeout"] : ["clock", action];
   if (!Object.hasOwn(CLOCK_WORDS, action) || path.join() !== want.join() || !pathLegal(path, req)) {
     warn(`The clock advice ${action} (${path.join(" ")}) isn't legal on request ${req.seq}.`);
     return null;
@@ -188,7 +188,7 @@ export function readClock(r: Recommendation, req: DecisionRequest, words: PickWo
   const call = `Clock: ${CLOCK_WORDS[action]}`;
   const problem = reasonProblem(clock, factsOf(r, words));
   if (problem !== null) warn(`The clock advice's sentence isn't shown: ${problem}.`);
-  return { call, path: [...path], line: `${call}. ${problem === null ? `${homeReason(clock, words.reasons)} ` : ""}${place}.` };
+  return { call, path: [...path], line: `${call}.${problem === null ? ` ${homeReason(clock, words.reasons)}` : ""}` };
 }
 
 // ---------------------------------------------------------------- what was asked, and what came back

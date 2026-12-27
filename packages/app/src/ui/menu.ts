@@ -9,7 +9,7 @@
 
 import type { Catalog } from "@clipboard-football/shared";
 import type { DecisionAnswer, DecisionRequest, OffenseCallChoice, ReasonCode, RequestOption, RequestScreen } from "../engine/types";
-import { PICKED, pickOption, type HomePick } from "./home";
+import { pickOption, type HomePick } from "./home";
 import { NO_EARLIER, type EarlierCall } from "./recent";
 
 export const MAX_ROWS = 7;
@@ -28,6 +28,8 @@ export interface Row {
   readonly option?: string;
   /** True: the coordinator would take this row, after its note (pickedNote). False: it may still come to that while the screen shows, so the row keeps the room. */
   readonly pick?: boolean;
+  /** Where past this row the coordinator's pick is ("Clock"): it leads the note, once there is one. */
+  readonly place?: string;
 }
 
 export interface MenuState {
@@ -167,6 +169,8 @@ function letterKey(o: RequestOption, req: DecisionRequest): MenuKey | null {
 const offReason = (o: RequestOption): Pick<Row, "reason"> => (o.reason === undefined ? {} : { reason: o.reason });
 const timeoutNote = (o: RequestOption, extra: MenuExtra): string | undefined => (o.id === "timeout" && o.legal && extra.timeoutsLeft !== undefined ? `${extra.timeoutsLeft} left` : undefined);
 
+const CLOCK = "clock";
+
 /** The rows advice can come to while its screen shows: the try's two, and Timeout where the clock's advice is waited for. */
 const ADVISED_LATE: Readonly<Record<string, boolean>> = { extraPoint: true, goForTwo: true, timeout: true };
 
@@ -176,9 +180,12 @@ function pickIn(o: RequestOption, req: DecisionRequest, { advice }: MenuExtra): 
   return advice.wait && ADVISED_LATE[o.id] === true && (o.id === "timeout") !== (req.kind === "try") ? { pick: false } : {};
 }
 
-/** A picked row's note: "3 left, coordinator's pick". `own` is the row's, with what goes before the coordinator's. */
-export function pickedNote(note: string | undefined): { readonly own: string; readonly pick: string } {
-  return { own: note === undefined ? "" : `${note}, `, pick: PICKED };
+/** All calls on Home, where the Clock screen is behind it: a kneel, a spike or a tempo is there (FS5). */
+function clockBehind(m: MenuState, { advice }: MenuExtra): Pick<Row, "pick" | "place"> {
+  const clock = screenOf(m)?.options.find((o) => o.id === CLOCK);
+  if (advice === undefined || clock?.legal !== true) return {};
+  const pick = advice.path.includes(CLOCK);
+  return pick || advice.wait ? { pick, place: "Clock" } : {};
 }
 
 /**
@@ -187,7 +194,7 @@ export function pickedNote(note: string | undefined): { readonly own: string; re
  * other row. The screen draws the picks first (home.ts readingOrder).
  */
 function homeRows(m: MenuState, data: MenuData, extra: MenuExtra): Row[] {
-  const out: Row[] = [{ key: "4", label: "All calls", on: true, option: ALL_CALLS }];
+  const out: Row[] = [{ key: "4", label: "All calls", on: true, option: ALL_CALLS, ...clockBehind(m, extra) }];
   for (const [id, key] of [["sameCall", "5"], ["timeout", "T"]] as const) {
     const o = screenOf(m)?.options.find((x) => x.id === id);
     if (o === undefined) continue;

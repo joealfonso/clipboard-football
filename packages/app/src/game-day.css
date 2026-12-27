@@ -737,6 +737,7 @@ html[data-stage] .ov-menu.home > .home-advice {
   overflow: hidden auto;
 }
 html[data-stage] .home-picks {
+  --row-cap: 76px;
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -747,6 +748,10 @@ html[data-stage] .home-picks:not(.cards-row) {
 }
 html[data-stage] .home-picks.none {
   justify-content: center;
+}
+/* Fourth down's options: no taller than their rows, so the reason stands right under the last and spare height goes below it. */
+html[data-stage] .home-picks.choice {
+  max-height: calc(var(--picks) * var(--row-cap) * var(--text-scale) * var(--display-k) + 2 * var(--seam));
 }
 html[data-stage] .home-none {
   margin: 0;
@@ -864,7 +869,7 @@ html[data-stage] .ov-menu.home .home-row {
   align-content: center;
   gap: 0 12px;
   border-bottom: var(--seam) solid var(--bg);
-  max-height: calc(76px * var(--text-scale) * var(--display-k));
+  max-height: calc(var(--row-cap) * var(--text-scale) * var(--display-k));
 }
 html[data-stage] .home-row > .key,
 html[data-stage] .home-row > .home-conf,
@@ -941,7 +946,10 @@ html[data-stage] .home-fixed.one > .row > .label {
 }
 html[data-stage] .home-head.short .home-judged,
 html[data-stage] .home-head.bare > .home-coach,
-html[data-stage] .pick-note.short .own,
+html[data-stage] .pick-note.short:not(.place) > * > :is(.own, .sep),
+html[data-stage] .pick-note.short.place > * > :is(.sep, .pick),
+html[data-stage] .brief > .home-why > .home-say > .home-close,
+html[data-stage] .brief > .home-why .home-rest,
 html[data-stage] .home-fixed .paren {
   position: absolute;
   width: 1px;
@@ -1031,6 +1039,7 @@ html[data-stage] .home-clock {
   color: var(--chalk);
   font-size: calc(15px * var(--text-scale));
   line-height: 1.4;
+  text-wrap: pretty;
 }
 /* A row the coordinator can take: the longest note holds its place under the one that shows. */
 html[data-stage] .rows:not(.clip-sheet *) > .row .pick-note:not(.bug-note),
@@ -1056,9 +1065,26 @@ html[data-stage] .pick-note > * {
 html[data-stage] .pick-room {
   visibility: hidden;
 }
+html[data-stage] .pick-note .pick {
+  color: var(--chalk);
+  font-weight: 500;
+}
 /* Advice on the try and Continue: a fixed place under the rows, blank until there is some. */
 html[data-stage] .advice-under {
   min-height: 0;
+}
+html[data-stage] .advice-under:not(.asks) > p {
+  text-wrap: pretty;
+}
+/* It stands right under the last row; spare height goes below it. The rows are as tall as where they grow. */
+html[data-stage="wide"] .ov-menu:not(.over) > .rows:has(+ .advice-under) {
+  flex: 0 1 auto;
+}
+html[data-stage="wide"] .ov-menu:not(.over) > .rows:has(+ .advice-under) > .row {
+  flex-basis: calc(76px * var(--display-k));
+}
+html[data-stage="wide"] .ov-menu:not(.over) > .rows.few:has(+ .advice-under) > .row {
+  flex-basis: calc(96px * var(--display-k));
 }
 html[data-stage] .ov-menu.held {
   overflow: hidden auto;
@@ -1082,6 +1108,18 @@ html[data-stage] .home-why > .status {
   padding: inherit;
   overflow: hidden auto;
   color: var(--chalk-soft);
+}
+/* One line where a clock's line leaves the last row too little: the call's name, and "W Why" for the rest. */
+html[data-stage] .brief > .home-why {
+  min-height: 32px;
+  align-content: center;
+  padding-block: 0;
+}
+html[data-stage] .brief > .home-why > .home-cand {
+  display: none;
+}
+html[data-stage] .brief > .home-why > .home-ask {
+  bottom: 0;
 }
 html[data-stage] .home-strip {
   min-height: 28px;
@@ -1181,6 +1219,20 @@ html[data-stage="wide"] .stacked .home-picks > .play-card > .home-conf {
   grid-row: 4;
 }
 html[data-stage="wide"] .stacked .home-why > :is(.home-say, .home-cand) {
+  font-size: calc(17px * var(--text-scale) * var(--display-k));
+  line-height: 1.45;
+}
+
+html[data-stage="wide"] .stacked .home-picks.choice {
+  --row-cap: 96px;
+}
+html[data-stage="wide"] .ov-menu.home.stacked .choice > .row .label {
+  font-size: calc(28px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .stacked .choice > .home-row > :is(.home-sub, .home-conf) {
+  font-size: calc(15px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .advice-under.tall > p {
   font-size: calc(17px * var(--text-scale) * var(--display-k));
   line-height: 1.45;
 }
@@ -1291,6 +1343,9 @@ html[data-stage] .pinned > .why-top {
   position: sticky;
   z-index: 1;
   top: 0;
+}
+html[data-stage] .pinned.scrolled > .why-top {
+  box-shadow: 0 1px var(--hairline);
 }
 html[data-stage] .why-sheet .card-head {
   display: flex;

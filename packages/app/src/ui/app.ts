@@ -5497,6 +5497,7 @@ export class App {
       clock: this.home?.clock(g, g.request) ?? null,
       picks: picks.map((p, i) => fillPick(buttons.get(pickOption(p.key)) as HTMLElement, p, art?.[i] ?? null)),
       cards: art !== null,
+      choice,
       words: this.homeWords(g),
       lines: [...picks.map((p) => ({ line: p.reason, call: p.title, close: this.home?.close(g, g.request, p.key) ?? "" })), ...words.filter((r) => !r.on).map((r) => ({ line: `${r.label}: ${r.reason ?? ""}.`, call: fixedRow(r).label, close: "" }))],
       ask: picks.length === 0 ? null : this.askButton(),
@@ -5543,8 +5544,8 @@ export class App {
     for (const c of ["short", "bare"]) if (who !== null && this.rectOf(who).top >= this.rectOf(head.firstElementChild as HTMLElement).bottom) head.classList.add(c);
     if ([...fixed.querySelectorAll<HTMLElement>(".label")].some(cut)) fixed.classList.add("one");
     // Where Timeout's cell is too narrow for both, "3 left" gives way to the coordinator's note: the scoreboard has the count.
-    const room = fixed.querySelector<HTMLElement>(".pick-room");
-    if (room !== null && wraps(room)) room.parentElement?.classList.add("short");
+    // All calls keeps "Clock", which nothing else says.
+    for (const room of fixed.querySelectorAll<HTMLElement>(".pick-room")) if (wraps(room)) room.parentElement?.classList.add("short");
     const form = homeForm({
       height: menu.clientHeight - this.rectOf(head).height - (this.homeStrip?.on === true ? this.rectOf(menu.querySelector<HTMLElement>(".home-strip") as HTMLElement).height : 0),
       lines: fixed.classList.contains("one") ? 4 : 2,
@@ -5575,6 +5576,8 @@ export class App {
     if (over()) area.classList.add("line");
     if (titles.some(cut)) area.classList.remove("line");
     if (under && !area.classList.contains("line")) area.classList.add("under");
+    // Under a clock's line on a short desk the last row comes whole before the reason, which leaves its call's name: the Why sheet has the rest.
+    if (this.wide !== true && text === 1 && menu.querySelector(".home-clock") !== null && titles.length > 0 && over()) advice.classList.add("brief");
     // The reason stays in sight under rows that scroll, where a row and the reason both fit, with the clock's line over them.
     const row = area.querySelector<HTMLElement>(".row");
     const clock = menu.querySelector<HTMLElement>(".home-clock");
@@ -11232,7 +11235,7 @@ export class App {
       h("span", { class: "label" }, r.label),
       ...(sub !== null
         ? [sub]
-        : [r.pick !== undefined && this.desk === true ? pickNote(r.note, r.pick) : r.note === undefined ? null : r.swatches !== undefined ? bugNote(r.note, r.swatches) : r.swatch !== undefined ? h("span", { class: "note team-note" }, swatch(r.swatch), r.note) : bracketed("note", r.note, this.desk === true), r.on ? null : bracketed("reason", r.reason ?? "not now", this.desk === true)]),
+        : [r.pick !== undefined && this.desk === true ? pickNote(r) : r.note === undefined ? null : r.swatches !== undefined ? bugNote(r.note, r.swatches) : r.swatch !== undefined ? h("span", { class: "note team-note" }, swatch(r.swatch), r.note) : bracketed("note", r.note, this.desk === true), r.on ? null : bracketed("reason", r.reason ?? "not now", this.desk === true)]),
     );
     if (sub !== null) b.classList.add("two-part");
     const pr = this.pressed;
@@ -11747,7 +11750,10 @@ export class App {
   private adviceUnderRows(g: GameView, here: "try" | "clock"): HTMLElement {
     if (here === "clock") return adviceUnder(here, this.home?.clock(g, g.request) ?? null, null);
     const { best, picks } = this.home?.tries(g, g.request) ?? { best: null, picks: [] };
-    return adviceUnder(here, best === null ? null : { line: best.reason, call: best.title }, picks.length === 0 ? null : this.askButton());
+    const el = adviceUnder(here, best === null ? null : { line: best.reason, call: best.title }, picks.length === 0 ? null : this.askButton());
+    // Read at a distance on a tall window, as Home's reason is.
+    if (this.wide === true && this.pageNow().height >= STAGE.trackerFrom) el.classList.add("tall");
+    return el;
   }
 
   /** The drive summary (docs/specs/m2-auto-defense.md): the label and the text in the Last play block's own type, above it. */
@@ -12393,6 +12399,9 @@ export class App {
     const over = (): boolean => card.scrollHeight > card.clientHeight + 1;
     el.classList.add("roomy");
     if (over()) el.classList.remove("roomy");
+    const scrolled = (): void => void el.classList.toggle("scrolled", card.scrollTop > 0);
+    card.onscroll = scrolled;
+    scrolled();
     el.classList.toggle("pinned", (el.querySelector<HTMLElement>(".why-top")?.offsetHeight ?? 0) <= height / 2);
     if (!over()) this.root.panel.querySelector(".why-scrolls")?.remove();
   }

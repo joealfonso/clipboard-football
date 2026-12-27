@@ -459,6 +459,29 @@ describe("Home on desktop: the rest", () => {
     expect((await fitted(s.advice, 10)).r.all("play-card")).toHaveLength(3);
   });
 
+  it("on a short desk under a clock line, a last row that doesn't fit whole leaves the reason its call's name; the rest stays for a screen reader", async () => {
+    const s = full("offenseCall");
+    const timed = { ...s.advice, clock: { action: "timeout", path: ["timeout"], rule: "savesTime", label: "designed", template: "clock.timeout", parts: { share: { type: "share", value: 0.93 } } } } as unknown as Recommendation;
+    Object.assign(globalThis, { getComputedStyle: () => ({ lineHeight: "20px" }) });
+    const brief = async (advice: Recommendation, over: boolean): Promise<boolean> => {
+      const r = await at(s, advice);
+      r.h.app["textRowsFor"] = r.menu();
+      r.paint();
+      for (const e of r.root) Object.assign(e, { scrollHeight: 0, clientHeight: 0, scrollWidth: 0, clientWidth: 0, offsetHeight: 0 });
+      const [menu, box] = [r.one("home"), r.one("home-advice")];
+      Object.assign(box, { scrollHeight: over ? 260 : 200, clientHeight: 200 });
+      Object.assign(r.h.app, { rectOf: () => ({ top: 0, bottom: 0, height: 0 }) });
+      r.h.call("fitHome", menu, menu, r.menu());
+      expect(r.one("home-line").textContent).toBe(r.one("home-line").querySelector(".home-call")?.textContent + (r.one("home-line").querySelector(".home-rest")?.textContent ?? ""));
+      return box.has("brief");
+    };
+    expect([await brief(timed, true), await brief(timed, false), await brief(s.advice, true)]).toEqual([true, false, false]);
+    const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8");
+    const hides = css.split("}").find((x) => x.includes(".brief > .home-why .home-rest")) ?? "";
+    expect(hides).toContain("clip-path: inset(50%)");
+    expect(hides).not.toMatch(/display|visibility/);
+  });
+
   it("a tall wide panel stacks the cards, by its own height alone; a desk card never does", () => {
     const stacked = (height: number, text = 1, stage: "wide" | "desk" = "wide"): boolean => homeForm({ height, lines: 2, text, leastArt: 64, stage }).stacked;
     // Under the heading at 1280x720, 1440x900 and 1920x1080, then 1440x900 at 125%.
