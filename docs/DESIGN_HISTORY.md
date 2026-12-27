@@ -6,6 +6,10 @@ Revisions so far: paper (2026-11-12), Stadium grass (2026-11-14), Broadcast (202
 
 Newest entry first. The older entries were moved here from DESIGN.md on 2026-11-20, word for word.
 
+## 2026-12-27, Joseph: "way too much all caps text"
+
+Then: "it's fine for short stuff and headline, but there were sentences". The desktop look of 2026-12-26 had put every command and title in caps, whole sentences too. Now text that ends in . ? or !, or has seven words or more, is sentence case, and so are the short last-play result, the hub's place line and the countdown on Your guy. Short labels, headlines, play names and player names keep caps.
+
 ## 2026-12-25, Joseph: "take another run at the ui and make it seem more liek a AAA studio made it"
 
 ## 2026-12-26, Joseph: road whites

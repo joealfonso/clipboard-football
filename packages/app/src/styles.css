@@ -1181,7 +1181,6 @@ kbd,
   font-size: calc(22px * var(--text-scale));
   font-weight: 600;
   line-height: 1.1;
-  text-transform: uppercase;
   letter-spacing: 0.02em;
   color: var(--chalk);
 }
@@ -2290,6 +2289,11 @@ td.mono {
   text-transform: uppercase;
   color: var(--chalk);
   overflow-wrap: break-word;
+}
+/* Full sentences are never in caps (ui/text.ts isSentence). */
+.menu-title.sentence,
+.panel h1.sentence {
+  text-transform: none;
 }
 /* The main menu's band (docs/specs/m2-main-menu-booth.md, Decision 2; on the clipboard's sheet,
    docs/specs/m2-clipboard-menu.md): the brand left, the rows column right, top aligned, --menu-gap
@@ -6080,7 +6084,6 @@ html.layout-short .short-split > .split-rows.rows-over > .rows {
   font-weight: 700;
   font-size: calc(56px * var(--text-scale));
   line-height: 1;
-  text-transform: uppercase;
   /* A wrapped countdown breaks into even lines, never one word alone. */
   text-wrap: balance;
 }
