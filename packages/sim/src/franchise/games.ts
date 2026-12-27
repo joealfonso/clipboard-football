@@ -24,6 +24,7 @@ import { packSeries, storedPoints } from "../wp/pack";
 import { gameFrame, winProbabilitySeries } from "../wp/series";
 import type { WinProbabilityKit } from "../wp/types";
 import { fmix, idKey, STREAMS, streamSeed } from "./streams";
+import type { SeasonTotals } from "./season-stats";
 import { depthChart } from "./summary";
 import { trainWeek } from "./training";
 
@@ -208,11 +209,12 @@ export function resultOf(game: Pick<ScheduledGame, "id" | "week" | "home" | "awa
   };
 }
 
-/** A final game as the franchise takes it: its stored result, the injuries that cost a later game (M5; none with injuries off), and the user's team's player lines when training is on. */
+/** A final game as the franchise takes it: its stored result, the injuries that cost a later game (M5; none with injuries off), the user's team's player lines when training is on, and in the regular season what it adds to the season stats. */
 export interface FinalGame {
   readonly result: SeasonResult;
   readonly injuries: readonly PlayerInjury[];
   readonly lines: StoredGameLines | null;
+  readonly seasonTotals?: SeasonTotals;
 }
 
 /**

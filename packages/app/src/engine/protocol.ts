@@ -14,6 +14,7 @@ import type {
   FranchisePhase,
   FranchiseState,
   FranchiseTeam,
+  LeagueLeaders,
   GameData,
   HurtPlayer,
   InjuryNotice,
@@ -27,6 +28,7 @@ import type {
   Standings,
   TeamId,
   TeamPool,
+  TeamSeasonStats,
   TeamSummary as FranchiseTeamSummary,
   TradeAnswer,
   TradeOffer,
@@ -206,6 +208,9 @@ export type FranchiseRequest =
    * Answered with `winProbability`. Never re-sims and never computes a series from a seed; changes nothing.
    */
   | { readonly op: "gameWinProbability"; readonly gameId: string }
+  /** Season stats (docs/specs/m4-season-stats.md, S2): the twelve leader lists, and a team's season lines. Both read only. */
+  | { readonly op: "leaders" }
+  | { readonly op: "teamStats"; readonly teamId: TeamId }
   /** M5 training (docs/specs/m5-your-guy-systems.md): everything the training screens read. Changes nothing. All three are answered with `training`. */
   | { readonly op: "trainingView" }
   /** Names the user's project (null: none). The first one in an old save turns training on for every team. */
@@ -401,6 +406,8 @@ export type FranchiseReply =
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */
   | { readonly op: "sim"; readonly played: readonly SeasonResult[]; readonly stopped: boolean; readonly failed: { readonly gameId: string; readonly message: string } | null; readonly view: SeasonView }
   | { readonly op: "trade"; readonly preview: TradePreview }
+  | ({ readonly op: "leaders" } & LeagueLeaders)
+  | ({ readonly op: "teamStats" } & TeamSeasonStats)
   /** M5: the training state after a training request. */
   | { readonly op: "training"; readonly view: TrainingView }
   | { readonly op: "tradeProposed"; readonly answer: TradeAnswer; readonly trade: TradeRecord | null }

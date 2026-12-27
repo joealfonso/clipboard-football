@@ -234,6 +234,16 @@ Not part of the rule set file: the deadline lives in data/franchise/trade-ai.jso
 | Closed while a week is under way | No trade while a week has a final game and not all, or while the user's game is in progress. | none | 2026-11-29 | designed |
 | Equal swaps of 1 to 3 players, rosters inside min and max | `maxPerSide` 3 | none (open question 4's default) | 2026-11-29 | designed |
 
+## Passer rating (M4 season stats)
+
+Not part of the rule set file: applied by packages/sim/src/franchise/leaders.ts to the season totals, and by nothing that plays a game. Checked on 2026-12-26 (the lead's check) against the 2024 NFL Record & Fact Book, https://static.www.nfl.com/image/upload/league/apps/league-site/media-guides/2024/2024_Record_and_Fact_Book_incl_Supplemental.pdf .
+
+| Rule | In the game | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| Formula | For completions C, attempts A, yards Y, touchdowns T and interceptions I: a = (C/A - 0.3) x 5, b = (Y/A - 3) x 0.25, c = (T/A) x 20, d = 2.375 - (I/A) x 25, each held between 0 and 2.375. Rating = (a + b + c + d) / 6 x 100, to one decimal (a half rounds up, designed). The source's example, 343 of 502 for 4,643 yards, 45 touchdowns and 6 interceptions, is 122.5. | Fact Book, page 314 | 2026-12-26 | confirmed |
+| Attempts to qualify, full season | 224 | Fact Book, page 276 | 2026-12-26 | confirmed for the 2023 season only |
+| Attempts to qualify, part of a season | 224 x the team's counted games / 17, rounded up: 14 after one game | none | 2026-12-26 | designed |
+
 ## Franchise roster and sources (M4)
 
 Not part of the rule set file: the roster size lives in data/franchise/roster.json (`rosterSize`) and is applied by the draft (packages/sim/src/franchise/draft.ts) and the trade checks. Copied from docs/specs/m4-franchise-core.md, Source 5, read by the spec author on 2026-11-23 through a summarizing fetch tool. The engineer's re-read on 2026-12-01 failed: www.nfl.com and operations.nfl.com did not answer from the build machine (no HTTP response through the network proxy), so this `confirmed` rests on the 2026-11-23 reading.
