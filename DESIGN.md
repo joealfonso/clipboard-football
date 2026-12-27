@@ -828,7 +828,7 @@ The loop pauses while the tab is hidden.
 
 ### Halftime and end of game (`menu.scoreHero`)
 
-- The same face-off band, with each half's score in `type.faceoffScore` in the outline color beside the nickname, and "HALFTIME" or "FINAL" (or "FINAL, OT") in `type.screenTitle` `chalk` above the band. The score sits 8 px (`--fo-name-gap`) from the nickname and at least 8 px from the VS disc, measured for the final score at any number of digits. When a half is too narrow its nickname shrinks first, to 22 px times the text size; then the cities step down together (17, 15, 13, then a wrap at a space) and both scores shrink to one size. Week results on desktop fits the same way.
+- The same face-off band, with each half's score in `type.faceoffScore` in the outline color beside the nickname, and "HALFTIME" or "FINAL" (or "FINAL, OT") in `type.screenTitle` `chalk` above the band. The score sits 8 px (`--fo-name-gap`) from the nickname and at least 8 px from the VS disc, measured for the final score at any number of digits. When a half is too narrow its nickname shrinks first, to 22 px times the text size; then the cities step down together (17, 15, 13, then a wrap at a space) and both scores shrink to one size. Week results on desktop fits the same way, its cities stepping down from their own size in the same proportions.
 - Line score (`hud.lineScore`) under the band: a two-row table, team swatch and nickname, then one column per quarter (and OT when played), then the total. Display 700 22 px tabular; quarters `chalkSoft`, totals `chalk`. Job: how the game got here, the broadcast way.
 - Then the screen's existing content (team stats, top players, rows), each group in a sheet.
 

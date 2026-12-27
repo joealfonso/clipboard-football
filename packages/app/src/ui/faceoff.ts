@@ -54,10 +54,19 @@ interface HalfFit {
 
 /**
  * Measured face-off name sizes, by band: the key is the caller's layout key (window size, text
- * size, screen) and the band's sentence (its teams and scores); the value is each half's font size
+ * size, screen) and the band's words (faceoffKey); the value is each half's font size
  * ("" when the name fits). A band rebuilt with the same key takes its sizes without a layout read.
  */
 export type FaceoffFit = Map<string, readonly [away: HalfFit, home: HalfFit]>;
+
+/**
+ * The key a band's measured fit is stored under: the caller's layout key and every word that takes
+ * room, so the sentence (nicknames and scores), the disc ("VS", "FINAL" or "FINAL OT") and the cities.
+ */
+export function faceoffKey(band: HTMLElement, layoutKey: string): string {
+  const words = [".fo-vs", ".fo-city"].flatMap((sel) => Array.from(band.querySelectorAll<HTMLElement>(sel), (el) => el.textContent));
+  return [layoutKey, band.getAttribute("aria-label") ?? "", ...words].join("|");
+}
 
 /**
  * type.faceoffName "shrinks to fit its half, never wraps" (DESIGN.md Typography): after layout, each
@@ -71,7 +80,7 @@ export type FaceoffFit = Map<string, readonly [away: HalfFit, home: HalfFit]>;
 export function fitFaceoffNames(root: ParentNode, fit: FaceoffFit, layoutKey: string): void {
   for (const band of Array.from(root.querySelectorAll<HTMLElement>(".faceoff"))) {
     const names = (["away", "home"] as const).map((side) => band.querySelector<HTMLElement>(`.fo-half.${side} .fo-name`));
-    const key = `${layoutKey}|${band.getAttribute("aria-label") ?? ""}`;
+    const key = faceoffKey(band, layoutKey);
     const known = fit.get(key);
     if (known !== undefined) {
       known.forEach((k, i) => applyHalfFit(band, i, k));

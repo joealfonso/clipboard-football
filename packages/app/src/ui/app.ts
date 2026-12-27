@@ -291,7 +291,7 @@ import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, tableOver } from "./denseTable";
-import { faceoffBand, fitBlockName, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
+import { faceoffBand, faceoffKey, fitBlockName, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
 import { LOGO_TEXT_UNDER, markLogo, placeBlockLogos, placeFaceoffLogos, preloadLogos } from "./logos";
 import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, slotOf, teamInk, type TeamInk } from "./tokens";
@@ -4241,17 +4241,21 @@ export class App {
 
   /** A desktop screen's face-off bands, in menu mode and in the game panel: the words and scores fitted, then the logos. */
   private fitDesktopFaceoffs(root: HTMLElement): void {
-    if (this.phone() || root.querySelector(".faceoff") === null) return;
-    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}`);
-    this.placeDesktopLogos(root);
+    if (this.phone()) return;
+    const band = root.querySelector<HTMLElement>(".faceoff");
+    if (band === null) return;
+    // The band's own width too: a render between a window's new size and its resize handler still has the old one.
+    const key = `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${band.offsetWidth}`;
+    fitFaceoffNames(root, (this.faceoffFit ??= new Map()), key);
+    this.placeDesktopLogos(root, key);
   }
 
   /** The logos on a desktop screen's face-off bands, once their names are fitted; each band is measured once per window, text size and matchup. */
-  private placeDesktopLogos(root: HTMLElement): void {
+  private placeDesktopLogos(root: HTMLElement, layoutKey: string): void {
     if (!this.logosOn()) return;
     const fits = (this.logoFit ??= new Map());
     for (const band of root.querySelectorAll<HTMLElement>(".faceoff")) {
-      const key = `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${band.getAttribute("aria-label") ?? ""}`;
+      const key = faceoffKey(band, layoutKey);
       const known = fits.get(key);
       const on = placeFaceoffLogos(band, { on: true, known });
       if (known !== undefined || !(band.offsetWidth > 0)) continue;

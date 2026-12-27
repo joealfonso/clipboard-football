@@ -181,6 +181,24 @@ describe("a band with scores: nickname, gap, score, gap, disc", () => {
     expectClear(again, "from the map");
   });
 
+  it("the same matchup and score with another disc word or city is measured again", () => {
+    model.width = 736;
+    model.scale = 1;
+    const make = (disc: string, away = LONG): FakeEl => {
+      const b = scored(away, LONG2, { away: 24, home: 27 });
+      (b.querySelector(".fo-vs") as FakeEl).textContent = disc;
+      return b;
+    };
+    const fit = fitted(make("FINAL"));
+    expect(fit.size).toBe(1);
+    fitted(make("FINAL"), fit);
+    expect(fit.size).toBe(1);
+    fitted(make("FINAL OT"), fit);
+    expect(fit.size).toBe(2);
+    fitted(make("FINAL OT", team("Maple Crossing", "Badgerhounds")), fit);
+    expect(fit.size).toBe(3);
+  });
+
   it("the CSS: the score sits --fo-name-gap from the words and is never squeezed", () => {
     expect(rule(".scored > .fo-half")).toMatch(/gap: var\(--fo-name-gap\)/);
     expect(rule(".fo-score")).toMatch(/flex: none/);
