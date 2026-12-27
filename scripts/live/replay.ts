@@ -172,6 +172,10 @@ const FIT = `- Knobs tuned: 43, against 17 gated targets (milestone 3's rows, wi
 
 - The trade that is left: shotgun and pistol are stuffed on 30 and 29% of runs at 2 yards or less, from 33 and 35%, against 25 and 20% for the shipping engine. A fillToGainShare of 3.2 with fewer arm tackles brought them to 28 and 25%, but two of the four sets then missed the mean and the short yardage floor. Teams that run well now sit at the top of the mean's band, not the bottom.
 
+### Milestone 4, after the playtest at beb5fb8: two fixes, no re-tune
+
+No defender lines up ahead of his own line any more, and the Goal Line front's linebackers and corners stand closer in (docs/DECISIONS.md, "Milestone 4: nobody offside, and the Goal Line front"). Both are designed. Every gate, F and K check passed on the first full reading of the final values, binnedTv the accepted miss, so no knob moved and nothing was searched on the gates. The tables of team sets above were read before these fixes and were not read again.
+
 ### Every tuned knob, before and after
 
 Milestone 3 is the committed fit, commit 2f0f27d; the trial is commit 88dc8a3. "First re-tune and review fixes" is the state before the short re-tune's search; the review fixes set defense.lbStepEffort (0.06 after the first re-tune) and defense.dbBackpedalEffort (0.072). The short re-tune is commit 6f0c342, the third ed825bd and the fourth 1c4248f. Since the fourth, the four score tables start at a score of -4 instead of -2, so they list four results, and fallByCarry's points sit at edges of -0.4, 0 and 0.4 instead of -1, 0 and 1.

@@ -10,35 +10,35 @@ Gated misses: `binnedTv`. 50,482 real inside runs (shotgun, underCenter, pistol 
 
 | metric | predicted | actual | real n | sim n | 95% interval of actual | tolerance | gap | status |
 |---|---|---|---|---|---|---|---|---|
-| `meanYards` | 4.01 yd | 4.02 yd | 50,482 | 201,928 | 3.97 to 4.06 | 0.15 yd | 0.00 | pass |
+| `meanYards` | 4.00 yd | 4.02 yd | 50,482 | 201,928 | 3.97 to 4.06 | 0.15 yd | 0.02 | pass |
 | `medianYards` | 3.00 yd | 3.00 yd | 50,482 | 201,928 | 3.00 to 3.00 | 0.5 yd | 0.00 | pass |
-| `stuffedShare` | 17.35 % | 16.85 % | 50,482 | 201,928 | 16.52 to 17.18 | 1 pp | 0.50 | pass |
-| `share10Plus` | 7.90 % | 8.43 % | 50,482 | 201,928 | 8.19 to 8.67 | 0.75 pp | 0.52 | pass |
-| `share20Plus` | 2.02 % | 1.69 % | 50,482 | 201,928 | 1.58 to 1.81 | 0.5 pp | 0.32 | pass |
+| `stuffedShare` | 17.48 % | 16.85 % | 50,482 | 201,928 | 16.52 to 17.18 | 1 pp | 0.63 | pass |
+| `share10Plus` | 7.85 % | 8.43 % | 50,482 | 201,928 | 8.19 to 8.67 | 0.75 pp | 0.57 | pass |
+| `share20Plus` | 1.99 % | 1.69 % | 50,482 | 201,928 | 1.58 to 1.81 | 0.5 pp | 0.30 | pass |
 | `fumbleRate` | 0.92 % | 0.76 % | 50,832 | 201,928 | 0.69 to 0.84 | 0.4 pp | 0.16 | pass |
-| `yardsSd` | 5.54 yd (SD) | 5.61 yd (SD) | 50,482 | 201,928 | 5.45 to 5.78 | 0.1 relative | 1.3% | pass |
-| `binnedTv` | 0.0306 | 0.0000 | 50,482 | 201,928 | - | 0.03 tv | 0.0306 | miss |
-| `tail40Share` | 0.35 % | 0.39 % | 197 | 201,928 | 0.29 to 0.51 | inside the interval widened 2x | - | pass |
+| `yardsSd` | 5.50 yd (SD) | 5.61 yd (SD) | 50,482 | 201,928 | 5.45 to 5.78 | 0.1 relative | 1.9% | pass |
+| `binnedTv` | 0.0314 | 0.0000 | 50,482 | 201,928 | - | 0.03 tv | 0.0314 | miss |
+| `tail40Share` | 0.34 % | 0.39 % | 197 | 201,928 | 0.29 to 0.51 | inside the interval widened 2x | - | pass |
 | `longestPlay` | 96.00 yd | 99.00 yd | 50,482 | 201,928 | - | - | - | report |
-| `slice.shortYardage.meanYards` | 2.64 yd | 2.85 yd | 8,002 | 32,008 | 2.74 to 2.96 | 0.6 yd | 0.21 | pass |
-| `slice.shortYardage.stuffedShare` | 25.46 % | 26.04 % | 8,002 | 32,008 | 25.09 to 27.02 | 3 pp | 0.58 | pass |
-| `slice.redZone.meanYards` | 1.98 yd | 1.86 yd | 5,199 | 20,796 | 1.80 to 1.92 | 0.6 yd | 0.12 | pass |
-| `slice.redZone.stuffedShare` | 25.87 % | 25.74 % | 5,199 | 20,796 | 24.57 to 26.94 | 3 pp | 0.13 | pass |
-| `slice.ownTerritory.meanYards` | 4.43 yd | 4.52 yd | 14,419 | 57,676 | 4.41 to 4.62 | 0.6 yd | 0.09 | pass |
-| `slice.ownTerritory.stuffedShare` | 15.77 % | 14.25 % | 14,419 | 57,676 | 13.69 to 14.83 | 3 pp | 1.52 | pass |
-| `slice.firstDown.meanYards` | 4.12 yd | 4.06 yd | 27,864 | 111,456 | 4.00 to 4.13 | 0.6 yd | 0.05 | pass |
-| `slice.firstDown.stuffedShare` | 16.62 % | 15.76 % | 27,864 | 111,456 | 15.34 to 16.19 | 3 pp | 0.85 | pass |
+| `slice.shortYardage.meanYards` | 2.61 yd | 2.85 yd | 8,002 | 32,008 | 2.74 to 2.96 | 0.6 yd | 0.24 | pass |
+| `slice.shortYardage.stuffedShare` | 26.02 % | 26.04 % | 8,002 | 32,008 | 25.09 to 27.02 | 3 pp | 0.02 | pass |
+| `slice.redZone.meanYards` | 1.96 yd | 1.86 yd | 5,199 | 20,796 | 1.80 to 1.92 | 0.6 yd | 0.10 | pass |
+| `slice.redZone.stuffedShare` | 26.84 % | 25.74 % | 5,199 | 20,796 | 24.57 to 26.94 | 3 pp | 1.10 | pass |
+| `slice.ownTerritory.meanYards` | 4.41 yd | 4.52 yd | 14,419 | 57,676 | 4.41 to 4.62 | 0.6 yd | 0.11 | pass |
+| `slice.ownTerritory.stuffedShare` | 15.81 % | 14.25 % | 14,419 | 57,676 | 13.69 to 14.83 | 3 pp | 1.56 | pass |
+| `slice.firstDown.meanYards` | 4.10 yd | 4.06 yd | 27,864 | 111,456 | 4.00 to 4.13 | 0.6 yd | 0.03 | pass |
+| `slice.firstDown.stuffedShare` | 16.77 % | 15.76 % | 27,864 | 111,456 | 15.34 to 16.19 | 3 pp | 1.01 | pass |
 
 Yards distribution over the tolerance bins, sim against real (percent of plays):
 
 | bin | le-1 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11-19 | 20-39 | 40+ |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| sim | 7.83 | 9.52 | 11.88 | 14.78 | 13.86 | 11.02 | 8.96 | 5.99 | 4.10 | 2.61 | 1.55 | 1.16 | 4.73 | 1.67 | 0.35 |
+| sim | 7.84 | 9.64 | 11.85 | 14.80 | 13.86 | 10.99 | 8.93 | 5.98 | 4.10 | 2.60 | 1.55 | 1.15 | 4.71 | 1.65 | 0.34 |
 | real | 7.85 | 9.00 | 12.54 | 14.13 | 13.68 | 11.25 | 8.27 | 5.64 | 3.80 | 2.79 | 2.64 | 1.28 | 5.46 | 1.30 | 0.39 |
 
 ## 2. Beside the engine (step 4, in-sample)
 
-The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md section 2, copied as they are. They are season-weighted (weighted n 20,475 of 50,832 plays) and use the engine's classes (loss is yards below zero, fumbles in their own class), so they are not the same measures as section 1: the mean is the closest comparison (spike 4.01 yd against the engine's predicted mean below).
+The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md section 2, copied as they are. They are season-weighted (weighted n 20,475 of 50,832 plays) and use the engine's classes (loss is yards below zero, fumbles in their own class), so they are not the same measures as section 1: the mean is the closest comparison (spike 4.00 yd against the engine's predicted mean below).
 
 | metric | what | predicted | actual | plays | n (weighted) | effective n | 95% interval of actual | tolerance | status |
 |---|---|---|---|---|---|---|---|---|---|
@@ -188,6 +188,10 @@ The current engine's own in-sample inside-run rows from docs/ENGINE_REPORT.md se
 | 20310104 | check only | 4.06 | 16.8 | 8.00 | 2.01 | 0.33 | 5.49 | 0.036 | 25.1 | 25.4 | none |
 
 - The trade that is left: shotgun and pistol are stuffed on 30 and 29% of runs at 2 yards or less, from 33 and 35%, against 25 and 20% for the shipping engine. A fillToGainShare of 3.2 with fewer arm tackles brought them to 28 and 25%, but two of the four sets then missed the mean and the short yardage floor. Teams that run well now sit at the top of the mean's band, not the bottom.
+
+### Milestone 4, after the playtest at beb5fb8: two fixes, no re-tune
+
+No defender lines up ahead of his own line any more, and the Goal Line front's linebackers and corners stand closer in (docs/DECISIONS.md, "Milestone 4: nobody offside, and the Goal Line front"). Both are designed. Every gate, F and K check passed on the first full reading of the final values, binnedTv the accepted miss, so no knob moved and nothing was searched on the gates. The tables of team sets above were read before these fixes and were not read again.
 
 ### Every tuned knob, before and after
 

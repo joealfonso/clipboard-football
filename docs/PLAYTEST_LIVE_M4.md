@@ -248,3 +248,20 @@ Ten plays a side is a small sample. A sim that is really readable 60% of the tim
 - Importing my soak script from another script emptied one of its three result files. I fixed the script and re-ran that third. The seeds are fixed, so it gave the same plays, and every count here is from the full 110,000.
 - The current engine's `sampledYards` don't show its goal-line touchdown rate, so I used no engine figure for scoring from the 1, 2 or 4.
 - The watch page takes no teams outside its list. To see my plays I replaced the list in a scratch copy: `playtest4/watch-mine.html`.
+
+# Playtest at beb5fb8, 2026-12-27 (headless)
+
+After the fifth re-tune: the safeties up near the goal line and the runner who does not turn back. The scripts and logs are in `/tmp/claude-0/s/108217926546/scratchpad/playtest5/`. In-sample data only. Nothing here says whether it is fun.
+
+| | Finding | Status |
+|---|---|---|
+| A | Goal Line is a poor call against Heavy. Heavy scores on 54, 57, 57 and 33% from the 1, 2, 3 and 5, against 54, 40, 33 and 14% into Base Cover 3 and 69, 49, 45 and 19% into Nickel Cover 3 (2,000 plays a cell). The old depth gave 58% at the 3, so moving up is not the cause. | Fixed: now 39, 41, 37 and 16% |
+| B | Heavy converts 84.9% on 3rd and 1, under center 83.1%, shotgun 73.3%, pistol 71.0%. | For Joseph |
+| C | Runs into Prevent are nearly all alike: 59% of them from shotgun gain 6 to 9 yards. | For Joseph |
+| D | Defenders stand on the ball. With it at the 1, a man who is not a lineman is exactly on its line on 25% of snaps and inside its length on 33% (9.6 and 12.9% at the 2, about 1 to 1.7% from the 5 out). | Fixed: 0 everywhere |
+| E | Nickel Cover 2 and Nickel 2 Man are the same front at the 1 to 3. | For Joseph |
+| F | The runner is still for a quarter of a second or more on 1.38% of plays, 0.94% without the rule that he does not turn back. | For Joseph |
+| G | The why line is accurate. But a lost fumble never says the defense recovered it, and two players with the same name make 1.2% of plays confusing. | For Joseph |
+| H | No loss is deeper than 3 yards. | For Joseph |
+
+The fixes, their causes and the numbers after them are in docs/DECISIONS.md, "Milestone 4: nobody offside, and the Goal Line front". B, C and E to H were measured before the fixes and not again. B's figures are averages over the fronts, so A's fix will have moved them a little.

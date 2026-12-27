@@ -2855,7 +2855,7 @@ The fourth re-tune: in-sample 2016 to 2023 only; no tolerance, gate or F or K li
 | 20 | 13 | 22 | 13 | 6 |
 | midfield | 13 | 22 | 13 | 6 |
 
-- The random depth still moves him up or back from those spots, never over the line. Since everyone starts closer, at the 1 some line up level with the defensive line or just in front of it: a linebacker does on 8.3% of plays (0.1% before) and a corner or safety on 12.8% (2.1%), under center, 150 seeds of each of the 13 fronts. At the 10 and midfield it is 0.2% and 0.9%. Joseph confirmed it on 2026-12-27, shown these numbers: the whole defense moves up, not only the safeties.
+- The random depth still moves him up or back from those spots, never over the line. Since everyone starts closer, at the 1 some line up level with the defensive line or just in front of it: a linebacker does on 8.3% of plays (0.1% before) and a corner or safety on 12.8% (2.1%), under center, 150 seeds of each of the 13 fronts. At the 10 and midfield it is 0.2% and 0.9%. Joseph confirmed it on 2026-12-27, shown these numbers: the whole defense moves up, not only the safeties. Since the next fix (below) they may stand level with the line, never in front of it.
 - The random depth can no longer put a man deeper than the inset: at the 10 the deepest was 16.8 yards and is 12, and at the 20 it was 26.8 and is 22.
 - Four tests that fixed the deeper spot now hold the new rule just as strictly, over every yard line they covered and the 1, 3, 5, 10 and 20.
 
@@ -2897,6 +2897,50 @@ One short search for the two changes above: the safeties near the goal line and 
 - Fresh teams: of four sets never searched, two miss nothing but binnedTv and two miss the mean by 0.01 and 0.04 yards, one of them 20+ by 0.07 of a point too. The mean on other teams now sits at the top of its band (4.06 to 4.21), where after the fourth re-tune it sat at the bottom (3.86 to 4.02). One of the four sets the search used, 20270101, also misses the mean (4.17, by under 0.01) and 20+ (2.21%, by 0.02 of a point).
 - One play in 100,000 ran into the 14 second cap: a run from the own 1 was stopped by the clock at a gain of 93 yards with the runner at full speed. The cap is a safeguard, not a designed ending, and was left alone.
 - The golden digest was re-recorded once, at the end. Joseph's Mac has to confirm it.
+
+### Milestone 4: nobody offside, and the Goal Line front (engineer, 2026-12-27; designed)
+
+Two findings of the playtest at beb5fb8 (docs/PLAYTEST_LIVE_M4.md). No new data field, no tolerance, gate or F or K limit changed, and no re-tune.
+
+Offside. The floor of the random depth was the ball. It is now the front's own defensive line, 1 yard deep in all 13 fronts: a linebacker, corner or safety may stand level with his line, never ahead of it. The box and the spacing rules are as they were. Of 13,000 snaps under center at each yard line:
+
+| ball at the | on the ball's own line, before | inside the ball's length, before | either, now |
+|---|---|---|---|
+| 1 | 25% | 33% | 0 |
+| 2 | 9.6% | 12.9% | 0 |
+| 5 and farther | about 1% | about 1.7% | 0 |
+
+Goal Line against Heavy. The cause, from traces of 1,500 plays a front at the 3: its outside linebackers stood 5 yards from the middle, right where Heavy's spare end blockers climb. They were blocked on 83 and 86% of plays by the time the runner reached the line, and stood 5 and 7 yards from an inside run. Its corners stood 12 yards out, covering nobody. So all three linebackers were taken and only a safety 8 yards deep was left: a stop at the line or a touchdown.
+
+- Fix, in data/live/fronts.json only: the outside linebackers go from 5 to 3 yards from the middle, over the inside gaps, where Run Stuff's stand, and the corners from 12 to 9, just outside the tight ends, to set the edge. Depths and the count in the box (8) stay.
+- Heavy's touchdown share, 2,000 plays a cell, about 2 points either way:
+
+| ball at the | Goal Line, before | Goal Line, now | Nickel Cover 3 | Base Cover 3 | Run Stuff |
+|---|---|---|---|---|---|
+| 1 | 54% | 39% | 69% | 54% | 53% |
+| 2 | 57% | 41% | 49% | 40% | 46% |
+| 3 | 57% | 37% | 45% | 33% | 39% |
+| 5 | 33% | 16% | 19% | 14% | 20% |
+
+- Goal Line is also better against the other three formations: at the 3, 30% under center (42% before), 19% in shotgun (27%) and 25% in pistol (33%).
+- It is still a gamble: 12 to 15% of Heavy's runs into it lose yards, as before, against 4 to 7% into Nickel Cover 3 and Base Cover 3.
+- A stronger version, the linebackers at 2.5, gave up 34 to 36% at the 1 to 3 but failed K7: with eight in the box the drop in gains of 4 to 9 yards was 2.01 times the real one, over the limit of 2. At 3 it is 1.94 (1.62 before the fix), which leaves little room for a stronger Goal Line or Run Stuff.
+
+| check | fifth re-tune | now | limit |
+|---|---|---|---|
+| mean yards (real 4.02) | 4.01 | 4.00 | 0.15 yd |
+| stuffed (16.85%) | 17.35% | 17.48% | 1 pp |
+| 10+ (8.43%) | 7.90% | 7.85% | 0.75 pp |
+| 20+ (1.69%) | 2.02% | 1.99% | 0.5 pp |
+| 40+ (0.39%) | 0.35% | 0.34% | 0.29 to 0.51% |
+| yards SD (5.61) | 5.54 | 5.50 | 10% |
+| binnedTv | 0.0306 | 0.0314 | 0.03 (accepted miss) |
+| short yardage stuffed (26.04%) | 25.46% | 26.02% | 3 pp |
+| red zone stuffed (25.74%) | 25.87% | 26.84% | 3 pp |
+| K7, stuffed and 4 to 9 yards against the real gap | 1.33x, 1.62x | 1.70x, 1.94x | 0.5x to 2x |
+
+- Every other K check and F1 to F5 pass, close to where they were: F2 4.4% of plays with over 4 moments, F4 all 0, F5 median 2.20 s.
+- Not read again: the other sets of teams and the star back's full split. The golden digest was re-recorded once; Joseph's Mac has to confirm it.
 
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
