@@ -9,7 +9,8 @@ wp.validation.json and docs/WP_REPORT.md. `--in-sample-only` reads 2016-2023 onl
 2024-2025 row is loaded), for the in-sample run that comes before the holdout. Exits 1 when a
 gated component metric (C7) or a win probability gate (WP7) fails on 2024-2025, after writing everything; 2 when the cache is
 not usable; 4 when a team name matches a real NFL nickname or city, or a team code in
-data/teams/codes.json is missing, malformed, shared or a real NFL abbreviation; 5 when a designed
+data/teams/codes.json is missing, malformed, shared or a real NFL abbreviation, or a team color in
+data/teams/colors.json is missing, not a slot or for no team; 5 when a designed
 late-kneel mask state has a real kneel in 2016-2023 (the counts are rewritten into
 data/game/config.json first).
 """
@@ -30,6 +31,7 @@ from pipeline.caller.config import REPO, season_weight
 from pipeline.game import actuals as actuals_mod
 from pipeline.game import decisions as dec
 from pipeline.game import team_codes
+from pipeline.game import team_colors
 from pipeline.game import wp as wp_mod
 from pipeline.game import wp_report
 from pipeline.game.ep import fit_ep
@@ -206,6 +208,10 @@ def build(source: Source, root: Path = REPO, *, in_sample_only: bool = False, lo
     code_problems = team_codes.check_file(codes_path, names_path, abbreviations)
     if code_problems:
         print("data/teams/codes.json fails its check: " + ", ".join(code_problems), file=sys.stderr)
+        return 4
+    color_problems = team_colors.check_file(root / "data/teams/colors.json", names_path)
+    if color_problems:
+        print("data/teams/colors.json fails its check: " + ", ".join(color_problems), file=sys.stderr)
         return 4
     cfg = read_json(root, GAME_DIR / "config.json")
     engine_cfg = read_json(root, "data/engine/config.json")

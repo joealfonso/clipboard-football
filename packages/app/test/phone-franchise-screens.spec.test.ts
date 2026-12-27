@@ -536,7 +536,7 @@ describe("chunk 6: team list and setup by touch", () => {
 });
 
 describe("chunk 6 leaves the desktop franchise screens alone", () => {
-  it("at 1280x720 the draft room has no phone form and the hub's rows come first", () => {
+  it("at 1280x720 the draft room has no phone form and the hub's rows keep their own dock", () => {
     const a = phoneApp(1280, 720);
     a.app["inputMode"] = "keys";
     toDraft(a);
@@ -545,9 +545,13 @@ describe("chunk 6 leaves the desktop franchise screens alone", () => {
     toRecap(a);
     a.tap("1");
     a.tap("Esc");
-    const cols = (a.frame().querySelector(".hub-cols") as FakeEl).elements;
-    expect(cols[0]?.querySelector(".hub-table")).toBeNull();
+    // The desktop hub is the stage's hero frame (docs/specs/m2-game-day-ui.md GD45): the season in its
+    // body, the commands in its own dock, none of the phone hub's columns.
     const f = a.frame();
+    expect([f.has("stage-frame"), f.querySelector(".hub-cols")]).toEqual([true, null]);
+    expect(f.querySelector(".sf-body .hub-table")).not.toBeNull();
+    const dock = f.querySelector(".sf-dock") as FakeEl;
+    expect([dock.querySelector(".hub-table"), dock.querySelectorAll(".row").length > 0]).toEqual([null, true]);
     a.hh.call("fitPhoneTables", f);
     expect(f.querySelectorAll("table").some((t) => t.has("lines") || t.querySelector(".drop") !== null)).toBe(false);
   });

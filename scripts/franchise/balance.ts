@@ -20,7 +20,8 @@
 // series stored and close calls on. Whole 16-game weeks are timed, off and on taking turns at going
 // first, week 1 of the first seed left out. The save is UTF-8 bytes of the state's JSON.
 //
-// Every mode plays with clock sense on, as the app does; --no-clock-sense plays with it off.
+// Every mode plays with clock sense on, as the app does; --no-clock-sense plays with it off. Coach styles
+// are off, as the numbers were tuned; --coach-styles plays with them on, as the app does.
 //
 // Every worker first replays the opening weeks of its first seed, all on, through simFranchiseTo and
 // stops unless the results, injuries and training are the same.
@@ -33,6 +34,8 @@ import { isMainThread, parentPort, workerData } from "node:worker_threads";
 import type { StandoutKindId } from "../../packages/shared/src/engine";
 import type { FranchiseData, FranchiseState } from "../../packages/shared/src/franchise";
 import { parseFranchiseSave } from "../../packages/shared/src/franchise-schema";
+import type { StaffConfig } from "../../packages/shared/src/recommend";
+import { withStyles } from "../../packages/sim/src/coach/styled";
 import { simFranchiseWeek, stateKit, stampBuild } from "../../packages/sim/src/franchise/index";
 import { leagueFromSeed } from "../../packages/sim/src/loop/league";
 import { prepareGame } from "../../packages/sim/src/loop/play";
@@ -40,7 +43,7 @@ import * as tol from "../../packages/sim/test/franchise/tolerances";
 import { REPO, sha256 } from "../game/data";
 import { loadWpModel } from "../game/wp-data";
 import { describerFor } from "../../packages/app/src/engine/wpText";
-import { FRANCHISE_FILES, loadFranchise, loadFranchiseFor, readJson } from "./data";
+import { coachedFor, coachNote, FRANCHISE_FILES, loadFranchise, loadFranchiseFor, readJson } from "./data";
 import { add, figures, overWorkers, total } from "./figures";
 import type { Sums } from "./figures";
 import { newGameSums, observedKit, playLeague } from "./measure";
@@ -96,23 +99,23 @@ function standardError(rows: readonly Sums[], row: Row): number {
   return Math.sqrt(((n - 1) / n) * left.reduce((a, b) => a + (b - mean) ** 2, 0));
 }
 
-function checkSeed(data: FranchiseData, seed: number): Sums {
+function checkSeed(data: FranchiseData, seed: number, args: readonly string[]): Sums {
   const s: Sums = {};
   for (const mode of ["off", "on"] as const) {
-    const start = league(data, seed, mode);
+    const start = coachedFor(league(data, seed, mode), args);
     playRecords(start, data, stateKit(start, data), (record) => figures(s, record, data, mode));
   }
   const quick = newGameSums();
-  playLeague(quick, prepareGame(data.game, { standouts: true, closeCalls: false }), data.clockSense, leagueFromSeed(data.game, seed).teams, seed, tol.A6A_GAMES_PER_LEAGUE, true);
+  playLeague(quick, prepareGame(data.game, { standouts: true, closeCalls: false }), data.clockSense, leagueFromSeed(data.game, seed).teams, seed, tol.A6A_GAMES_PER_LEAGUE, true, args.includes("--coach-styles") ? withStyles(data.staff as StaffConfig, true) : null);
   add(s, "quick.games", quick.games);
   add(s, "quick.points", quick.points / 2);
   add(s, "quick.turnovers", quick.turnovers / 2);
   return s;
 }
 
-function centerSeed(data: FranchiseData, seed: number): Sums {
+function centerSeed(data: FranchiseData, seed: number, args: readonly string[]): Sums {
   const sums = newGameSums();
-  const start = league(data, seed, "on");
+  const start = coachedFor(league(data, seed, "on"), args);
   playRecords(start, data, observedKit(stateKit(start, data), sums, true), () => undefined);
   return Object.fromEntries(Object.entries(sums.factors).flatMap(([k, f]) => [[`n.${k}`, f.n], [`x.${k}`, f.x]]));
 }
@@ -164,12 +167,12 @@ function cost(first: number, count: number, args: readonly string[]): void {
   const hash = "0".repeat(64);
   const build = { dataHash: hash, franchiseDataHash: hash, codeHash: hash };
   const modes = ["off", "on"] as const;
-  console.log(`Seeds ${first} to ${first + count - 1}, clock sense ${data.clockSense === "off" ? "off" : "on"}.`);
+  console.log(`Seeds ${first} to ${first + count - 1}, clock sense ${data.clockSense === "off" ? "off" : "on"}${args.includes("--coach-styles") ? ", coach styles on" : ""}.`);
   const ms: Record<(typeof modes)[number], number[]> = { off: [], on: [] };
   const bytes = (x: unknown): number => (x === undefined ? 0 : Buffer.byteLength(JSON.stringify(x)));
   for (let seed = first; seed < first + count; seed++) {
     const states = Object.fromEntries(modes.map((mode) => {
-      const s = league(data, seed, mode);
+      const s = coachedFor(league(data, seed, mode), args);
       return [mode, { ...s, settings: { ...s.settings, closeCalls: true }, createdWith: build }];
     })) as Record<(typeof modes)[number], FranchiseState>;
     for (let week = 1; week <= data.schedule.weeks; week++) {
@@ -217,7 +220,7 @@ async function main(): Promise<void> {
   const rows = await overWorkers(fileURLToPath(import.meta.url), Array.from({ length: count }, (_, i) => first + i), arg("jobs", 4), { mode, args });
   if (rows.filter((r) => r !== undefined).length !== count) throw new Error("a worker stopped early");
   const check = first === checkSeeds.first && count === checkSeeds.count;
-  console.log(`Seeds ${first} to ${first + count - 1}${args.includes("--no-clock-sense") ? ", clock sense off" : ""}${mode === "center" || check ? "" : " (NOT the check seeds)"}. ${[TOLERANCES, FRANCHISE_FILES.rosterPlay, FRANCHISE_FILES.training, FRANCHISE_FILES.pool].map(hash).join("; ")}.`);
+  console.log(`Seeds ${first} to ${first + count - 1}${coachNote(args)}${mode === "center" || check ? "" : " (NOT the check seeds)"}. ${[TOLERANCES, FRANCHISE_FILES.rosterPlay, FRANCHISE_FILES.training, FRANCHISE_FILES.pool].map(hash).join("; ")}.`);
   if (mode === "center") printCentering(rows, loadFranchise());
   else if (!report(rows, tolerances)) process.exitCode = 1;
 }
@@ -228,9 +231,9 @@ else {
   const data = loadFranchiseFor(job.args);
   job.seeds.forEach((seed, i) => {
     if (i === 0) {
-      const start = league(data, seed, "on");
+      const start = coachedFor(league(data, seed, "on"), job.args);
       prove(start, data, stateKit(start, data));
     }
-    parentPort?.postMessage({ seed, sums: job.mode === "check" ? checkSeed(data, seed) : centerSeed(data, seed) });
+    parentPort?.postMessage({ seed, sums: job.mode === "check" ? checkSeed(data, seed, job.args) : centerSeed(data, seed, job.args) });
   });
 }

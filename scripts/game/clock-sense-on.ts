@@ -9,7 +9,7 @@
 // In every set a game with no reported change must be byte-identical to the same game with the
 // layer off (C2), and the first games of each unit are played twice with it on (C3).
 //
-//   node --import ./scripts/engine/register.mjs scripts/game/clock-sense-on.ts --part 1/4 --out <dir>
+//   node --import ./scripts/engine/register.mjs scripts/game/clock-sense-on.ts --part 1/4 --out <dir> [--coach-styles]
 //   node --import ./scripts/engine/register.mjs scripts/game/clock-sense-on.ts --merge <dir> [--write]
 //   node --import ./scripts/engine/register.mjs scripts/game/clock-sense-on.ts --show
 //
@@ -17,15 +17,21 @@
 // tables of docs/CLOCK_REPORT.md; --write also writes data/game/clock-sense.layer.json, which
 // --show prints. Never touches the calibration, checks or clock-sense summaries, and never reads
 // the holdout.
+//
+// --coach-styles plays both sides with every team's own coordinators calling, as the app does: off is
+// then the styled coach alone, on the same coach with clock sense over him. --merge says so and writes no file.
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GameData } from "../../packages/shared/src/types";
 import type { GameType } from "../../packages/sim/src/game/types";
 import { boxScore } from "../../packages/sim/src/loop/box";
-import { averageCoachFor, leagueFromSeed, setupGame } from "../../packages/sim/src/loop/league";
+import { styledCoaches, withStyles } from "../../packages/sim/src/coach/styled";
+import type { CoachPolicies } from "../../packages/sim/src/loop/coach";
+import { leagueFromSeed, setupGame } from "../../packages/sim/src/loop/league";
 import { playGame, prepareGame, type GameKit, type GameRecord } from "../../packages/sim/src/loop/play";
 import { Rng } from "../../packages/sim/src/rng";
+import { loadStaffConfig } from "../recommend/data";
 import { rows as calibrationRows, type ActualMetric, type Tolerances } from "./calibrate";
 import { REAL_FILE as REAL_5C, measureChecks, measureMargins } from "./checks5c";
 import { evaluate } from "./checks5c-rules";
@@ -62,6 +68,8 @@ interface Side {
   ms: number;
 }
 interface UnitResult extends Unit {
+  /** Absent in parts from before the option: off. */
+  readonly coachStyles?: boolean;
   readonly leagueSeed: number;
   readonly games: number;
   /** Changes the layer reported, by rule. */
@@ -88,7 +96,7 @@ const asMap = (t: Tally): Map<string, number> => {
   return m;
 };
 
-function runUnit(unit: Unit, data: GameData, kit: GameKit): UnitResult {
+function runUnit(unit: Unit, data: GameData, kit: GameKit, coachStyles: boolean): UnitResult {
   const { set, index } = unit;
   const lg = data.config.league;
   let leagueSeed: number;
@@ -108,14 +116,16 @@ function runUnit(unit: Unit, data: GameData, kit: GameKit): UnitResult {
   const gameType: GameType = set === "counts" || set === "insample" ? "regularSeason" : "postseason";
   const { teams } = leagueFromSeed(data, leagueSeed);
   const sense = loadClockSense();
-  const average = averageCoachFor(data);
+  const staff = withStyles(loadStaffConfig(), coachStyles);
+  const own = (t: { readonly name: string }) => (game: GameData): CoachPolicies => styledCoaches({ game, staff }, leagueSeed)(t);
+  const plain = new Map(teams.map((t) => [t.name, own(t)(data)]));
   let reported = 0;
   const changes: Tally = {};
   const layered = clockSenseCoaches(data, sense, (c) => {
     reported++;
     bump(changes, c.rule);
-  });
-  const quiet = clockSenseCoaches(data, sense);
+  }, own);
+  const quiet = clockSenseCoaches(data, sense, undefined, own);
   const side = (): Side => ({ metrics: new Map(), clock: {}, checks5c: {}, checks5d: {}, run: {}, ms: 0 });
   const sides = { off: side(), on: side() };
   const c5 = { off: asMap(sides.off.checks5c), on: asMap(sides.on.checks5c) };
@@ -133,7 +143,7 @@ function runUnit(unit: Unit, data: GameData, kit: GameKit): UnitResult {
       const t0 = performance.now();
       let g: GameRecord;
       try {
-        g = playGame(setupGame(teams, leagueSeed, seed, mode === "on" ? layered : () => average, gameType), kit, Rng.fromSeed(seed));
+        g = playGame(setupGame(teams, leagueSeed, seed, mode === "on" ? layered : (t) => plain.get(t.name) as CoachPolicies, gameType), kit, Rng.fromSeed(seed));
       } catch (e) {
         bump(out.run, "noRecord");
         problems.push(`${mode} ${leagueSeed}/${seed}: ${(e as Error).message}`);
@@ -160,7 +170,7 @@ function runUnit(unit: Unit, data: GameData, kit: GameKit): UnitResult {
     else if (digests.on !== digests.off) unreported.push(`${leagueSeed}/${seed}`);
     if (i < REPEATS && digests.on !== digest(playGame(setupGame(teams, leagueSeed, seed, quiet, gameType), kit, Rng.fromSeed(seed)))) repeatDiffs.push(`${leagueSeed}/${seed}`);
   });
-  return { set, index, leagueSeed, games: seeds.length, changes, changedGames, unreported, repeatDiffs, sides, problems };
+  return { set, index, coachStyles, leagueSeed, games: seeds.length, changes, changedGames, unreported, repeatDiffs, sides, problems };
 }
 
 function units(data: GameData): Unit[] {
@@ -344,11 +354,14 @@ function main(): void {
     const all = files.map((f) => JSON.parse(readFileSync(join(mergeDir, f), "utf8")) as StoredUnit);
     const missing = units(loadGameData()).filter((u) => !all.some((a) => a.set === u.set && a.index === u.index));
     if (missing.length > 0) throw new Error(`missing units: ${missing.map((u) => `${u.set}-${u.index}`).join(", ")}`);
+    const styles = [...new Set(all.map((u) => u.coachStyles === true))];
+    if (styles.length !== 1) throw new Error("the parts mix coach styles on and off");
+    if (styles[0] === true && args.includes("--write")) throw new Error(`${LAYER_FILE} is the average coach's: nothing written for coach styles`);
     const out = merge(all);
     if (args.includes("--write")) writeFileSync(join(REPO, LAYER_FILE), JSON.stringify(out, null, 1) + "\n");
     const speed = MODES.map((m) => `${m} ${(all.reduce((n, u) => n + u.sides[m].ms, 0) / all.reduce((n, u) => n + u.games, 0)).toFixed(1)}`).join(", ");
     const notes = all.flatMap((u) => [...u.unreported.map((x) => `unreported change ${x}`), ...u.repeatDiffs.map((x) => `repeat differs ${x}`), ...u.problems]);
-    process.stdout.write(tables(out) + [`ms per game: ${speed}`, ...notes].join("\n") + "\n");
+    process.stdout.write((styles[0] === true ? "Coach styles on.\n\n" : "") + tables(out) + [`ms per game: ${speed}`, ...notes].join("\n") + "\n");
     return;
   }
   const [k, n] = (at("--part") ?? "").split("/").map(Number);
@@ -360,7 +373,7 @@ function main(): void {
   units(data).forEach((u, i) => {
     if (i % n !== k - 1) return;
     const t0 = performance.now();
-    const r = runUnit(u, data, kit);
+    const r = runUnit(u, data, kit, args.includes("--coach-styles"));
     writeFileSync(join(dir, `${u.set}-${u.index}.json`), JSON.stringify(store(r)));
     process.stderr.write(`[clock-sense-on] ${u.set}-${u.index}: ${r.games} games in ${((performance.now() - t0) / 1000).toFixed(0)} s, ${r.changedGames} changed\n`);
   });

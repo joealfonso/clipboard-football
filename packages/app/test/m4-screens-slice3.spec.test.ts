@@ -163,12 +163,12 @@ describe("F7 hub and F7m Franchise menu", () => {
     expect(b.hh.call<string>("seasonNote")).toBe("This franchise was saved by another version. Some checks were skipped.");
   });
 
-  it("F7m from the recap, the hub and week results: Settings, Controls, Save and exit ('saved after every change'), Back; the seed line; Esc returns where it came from", () => {
+  it("F7m from the recap, the hub and week results: Settings, Controls, Save and exit ('saved after every change'), Back up, Back; the seed line; Esc returns where it came from", () => {
     const a = seasonApp();
     toRecap(a);
     a.key("Escape");
     expect(a.top().id).toBe("franchiseMenu");
-    expect(a.model().rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Settings", "2 Controls", "3 Save and exit to main menu", "Esc Back"]);
+    expect(a.model().rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Settings", "2 Controls", "3 Save and exit to main menu", "4 Back up to a file", "Esc Back"]);
     expect(a.model().rows[2]?.note).toBe("saved after every change");
     expect(a.frame().textContent).toContain("Seed 2026");
     expect(a.frame().textContent).not.toMatch(/league seed/i);
@@ -396,9 +396,9 @@ describe("a season by the hub: bye week, playoffs, champion, season complete and
 // ---------------------------------------------------------------- caps, A1, legends, pointer
 
 describe("FR1, A1, sticky legends and the pointer alone on the season screens", () => {
-  it("FR1: the Franchise menu has 4 choices and no decision; week results' rows include Continue, Standings and Esc; the champion has Continue and Bracket", () => {
+  it("FR1: the Franchise menu has 5 choices and no decision; week results' rows include Continue, Standings and Esc; the champion has Continue and Bracket", () => {
     const fm = S.franchiseMenuScreen({ seed: 2026 });
-    expect(fm.rows).toHaveLength(4);
+    expect(fm.rows).toHaveLength(5);
     expect(fm.rows.filter((r) => r.action === "hubPlay" || r.action === "hubSim")).toHaveLength(0);
     const wr = S.weekResultsScreen({ running: false, canOpen: true });
     expect(wr.rows.length).toBeLessThanOrEqual(7);

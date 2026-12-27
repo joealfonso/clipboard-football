@@ -50,13 +50,13 @@ export function valueMeter(m: { readonly user: number; readonly partner: number 
 }
 
 /** "With: [swatch] Red Mesa Comets, 2-2" as a pointer button for P (Partner), first in the focus order (F10 Accessibility). */
-export function partnerLine(o: { readonly id: TeamId | null; readonly name: string; readonly record: string }): HTMLElement {
+export function partnerLine(o: { readonly id: TeamId | null; readonly nickname: string; readonly name: string; readonly record: string }): HTMLElement {
   const words = o.id === null ? "No team chosen" : `${o.name}${o.record === "" ? "" : `, ${o.record}`}`;
   return h(
     "button",
     { class: "legend-key trade-partner", type: "button", "data-key": "P", "aria-label": `Partner: ${words}. Change partner`, "aria-keyshortcuts": "P" },
     h("span", { class: "trade-with" }, "With:"),
-    o.id === null ? null : swatch(fillOf(o.id)),
+    o.id === null ? null : swatch(fillOf(o.id, o.nickname)),
     h("span", { class: "trade-partner-name" }, words),
     h("kbd", {}, "P"),
     h("span", { class: "chip-label" }, "Partner"),

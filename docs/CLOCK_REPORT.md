@@ -1,6 +1,6 @@
 # CLOCK_REPORT.md
 
-AI coach clock sense (docs/specs/m2-ai-coach-clock.md), how often the average coach makes each late-clock mistake, next to real teams (milestone 0), and what the clock sense layer changes (milestone 1, "Before and after the layer"). Milestone 2 turned the layer on for both teams of every quick-play and franchise game; `sim:game` and the calibrated baseline still run without it (docs/MODEL.md, "Clock sense layer"). docs/MODEL.md ("Clock sense") lists each rule's real denominator and contrary cases.
+AI coach clock sense (docs/specs/m2-ai-coach-clock.md): how often the average coach makes each late-clock mistake, next to real teams (milestone 0), and what the clock sense layer changes (milestone 1, "Before and after the layer"). Those tables are the average coach's. "With coach styles on" has the same games with each team's own coordinators calling, as the app plays. Milestone 2 turned the layer on for both teams of every quick-play and franchise game; `sim:game` and the calibrated baseline still run without it (docs/MODEL.md, "Clock sense layer"). docs/MODEL.md ("Clock sense") lists each rule's real denominator and contrary cases.
 
 - Sim: average coach v average coach, regular season, game seeds 1-1000 in each league. 10,000 games are league seeds 2026 and 1-9; 4,000 are 2026, 1, 2 and 3. `node --import ./scripts/engine/register.mjs scripts/game/clock-sense.ts` writes data/game/clock-sense.sim.json in about 4 minutes, with the first games that show each mistake.
 - Real: nflverse play-by-play, regular season 2016-2023, 2,095 games. `uv run --project pipeline python -m pipeline.game.clock_sense` writes data/game/clock-sense.real.json; `--cases` prints the plays behind the counts. No 2024 or 2025 row is read.
@@ -149,6 +149,76 @@ Against milestone 1, timeouts and six of the seven are slightly further from rea
 Postseason, 1,000 games with the layer on: no ties and no invariant violations. The 10,000-game overtime soak of the step 5 checks also has none. Alone in one process on the 4-core cloud machine, those 1,000 games took 23.9 ms each with the layer on and 24.1 off (limit 25). With four processes at once it goes over 25 either way, so the layer isn't what costs the time.
 
 The app's save hash covers every source file in packages/sim and packages/shared, and its data hash covers data/game/clock-sense.json (milestone 2), so games in progress don't carry over. A half-played quick game is reported as from an older version and can't be resumed. A franchise still opens; if its own game was half played, that game starts again from kickoff, and the season hub says so. Milestones 1 and 2 ship together, so this happens once.
+
+## With coach styles on
+
+As the app plays: each team's own coordinators call, and clock sense goes over them (docs/MODEL.md, "Clock sense layer"). Measured 2026-12-27 on the merge of M3's milestone H. "Before" is the styled coach alone. These numbers are in no data file; the commands are clock-sense-on.ts, balance.ts, training-report.ts and soak.ts with `--coach-styles`.
+
+### The rules
+
+| Row | Measure | Before, 4,000 games | After, 4,000 games | Before, 10,000 games | After, 10,000 games | Real, 2,095 games |
+|---|---|---|---|---|---|---|
+| 1 | R1 state: field goals of non-spike calls | 15 of 89 | 104 of 104 | 43 of 211 | 248 of 248 | 118 of 118 |
+| 1b | Same, 5-8 s | 8 of 50 | 10 of 55 | 23 of 139 | 31 of 147 | 38 of 48 |
+| 2 | Regulation ends, tied or down 1-3 in range, no kick | 170 | 96 | 440 | 256 | 11 |
+| 2b | Of those, tied with a timeout, run-off hit 0:00 | 14 | 0 | 31 | 0 | 0 |
+| 3 | Q2 own timeout after own kneel, of Q2 kneels | 626 of 1224 | 2 of 903 | 1613 of 3111 | 3 of 2266 | 0 of 677 |
+| 4 | Q2 kneels in range, of Q2 snaps in range | 303 of 56747 | 0 of 56711 | 797 of 142206 | 0 of 142190 | 0 of 29513 |
+| 5 | R5 state: kneels of 4th-down snaps | 4 of 3679 | 0 of 3645 | 19 of 8979 | 0 of 8963 | 0 of 1738 |
+| 6 | Down 1-3 in range: kneels with no kick after, of kneels | 6 of 8 | 6 of 8 | 19 of 26 | 17 of 24 | 0 of 36 |
+| 7 | Q4 leading: own timeout after own kneel, of kneels | 78 of 5031 | 78 of 5049 | 195 of 12524 | 194 of 12521 | 20 of 2398 |
+
+| Games | Changed | R1 | R2 | R3 | R4 | R5 |
+|---|---|---|---|---|---|---|
+| 10,000 count games | 2,139 | 221 | 37 | 1,217 | 836 | 19 |
+| 10,000 in-sample seeds | 2,161 | 214 | 36 | 1,255 | 804 | 22 |
+| 10,000 overtime soak | 2,053 | 193 | 28 | 1,197 | 768 | 19 |
+| 1,000 postseason | 213 | 16 | 5 | 118 | 87 | 2 |
+
+- Every rule fires about as often as over the average coach. In all 31,000 games there are no invariant violations, no change the layer didn't report and, in the 1,550 games played twice, no difference.
+- Row 3 has three timeouts left, and the target of 0 is missed. Two are the known pre-snap foul case (league 5 seed 578, league 2026 seed 644). In the third (league 2 seed 719) the kneel was on 4th down, so the team called time on defense, which R3 doesn't cover.
+- Through the app's own code, 2,000 quick games and 1,995 games of seven full franchises gave the same picture: no crash and no broken invariant. All 25 kneels R4 replaced at 4 seconds or less, range 3 to 42, became field goals.
+- The three playtest seeds of R4's kick are different games with styles on. In 2026/700481 the late 2nd-quarter kneel comes at 0:33 and becomes a spike, and R1 later kicks the tying field goal with 3 seconds left. In 760001/702691 and 760001/702620 no rule fires.
+
+### In-sample metrics
+
+Same seeds and real seasons as the calibration (2016-2023), which itself stays on the average coach without the layer. No metric passes with clock sense off and fails with it on.
+
+| Metric | Real | Tolerance | Off | On | Change |
+|---|---|---|---|---|---|
+| Timeouts per team-game | 3.665 | 0.3 | 3.448 (off by 0.216), pass | 3.372 (off by 0.293), pass | -0.077, se 0.005 |
+| Games decided by 22 or more | 13.78% | 3 pp | 10.36%, fail | 10.42%, fail | +0.06 pp, se 0.22 |
+
+- Timeouts pass here by 0.007, and fail by 0.014 over the average coach. The difference between the two is styles, not the layer.
+- The blowout miss is milestone H's own, accepted on 2026-12-26 (docs/DECISIONS.md, H3). The layer doesn't change it.
+- Seven accepted misses are further from real with the layer on: three timeout rates by quarter (each by 0.001 or less), c.fg.50to59 (0.758 to 0.768, real 0.642), d.spike.trail0TO (0.0489 to 0.0471, real 0.0749), and d.kneel.thenPlay.lead1to8 and .notLeading (each by 0.0008). All are within about 2 standard errors.
+
+### Franchise
+
+| Check | Off | On |
+|---|---|---|
+| Balance, 13 rows, seeds 1 to 20 (balance.ts) | all pass | all pass |
+| Training T3.1 and T3.2, seeds 1 to 20 | pass, pass | pass, pass |
+| Star plays with training over without (allowed 0 to +70%) | +36.7% | +36.9% |
+| Standout centering, 96 leagues, furthest mean factor from 1 | 1.0006 | 1.0010 |
+| Same with training | 1.0002 | 1.0003 |
+| 100-franchise soak, default settings | 100 champions, 0 violations | 100 champions, 0 violations |
+| 100-franchise soak, `--all-on` | 100 champions, 0 violations | 100 champions, 0 violations |
+
+### Milestone H's checks
+
+These are scored without clock sense in docs/RECOMMEND_REPORT.md. Played again with it, on the same seeds, from a scratch copy:
+
+| Check | Off | On |
+|---|---|---|
+| H2: styles on less styles off (allowed 0.5 pp): passes, 4th downs, blitzes | -0.12, 0.00, -0.01 pp | -0.14, +0.10, -0.01 pp |
+| H4: +2 over -2 opponents (at least 5 pp): passes, 4th downs, blitzes | 6.6, 9.3, 7.7 pp | 6.4, 9.6, 7.7 pp |
+| H6: error below the prior's at Scouting 65, all four opponents | yes | yes |
+| H7, G2: following the advice is worth (allowed -1.00 to +3.00 points a game) | +3.40, se 0.43, fail | +3.49, se 0.43, fail |
+| H7, G3: rejected answers and sim errors, 16,000 games | 0 | 0 |
+| H7, G4: coordinator rated 95 over 30 | +0.70, se 0.27, pass | +0.64, se 0.27, pass |
+
+G2 already failed without the layer (docs/DECISIONS.md, H7), and the change is well inside the error. In H7's games only the opponent has clock sense; the advised team's own bots don't use it. H6's gain against a run-first opponent is close to nothing with the layer on: 0.1 standard errors, from 0.8.
 
 ## Differences from the spec's table
 

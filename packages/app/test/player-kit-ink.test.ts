@@ -4,7 +4,7 @@
 // A failing pair or slot goes to art-director: the trim moves, a threshold is never lowered.
 
 import { describe, expect, it } from "vitest";
-import { COLOR, fieldInk, matchupInk, matchupSlots, PANTS_FOLLOW_MARK, SWATCHES, TEAM_OUTLINE, TEAM_TRIM, teamInk, type TeamInk } from "../src/ui/tokens";
+import { clashes, COLOR, fieldInk, matchupInk, matchupSlots, PANTS_FOLLOW_MARK, ROAD_WHITE, SWATCHES, TEAM_END_ZONE, TEAM_OUTLINE, TEAM_ROAD_INK, TEAM_TRIM, teamInk, type TeamInk } from "../src/ui/tokens";
 
 function rgb(hex: string): [number, number, number] {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -74,6 +74,16 @@ describe("P8B21: fieldInk is matchupInk except the light-light pairs, which get 
     const s = matchupSlots(a, h);
     const m = matchupInk(a, h);
     const f = fieldInk(a, h);
+    // A clash: the road kit (docs/specs/m2-team-colors.md, section 4), white with the slot's road ink, and the home team untouched.
+    if (m.away.fill === ROAD_WHITE) {
+      expect(clashes(a, h)).toBe(true);
+      const ink = TEAM_ROAD_INK[s.away];
+      expect(m.away).toEqual({ fill: "#F4F4F0", ring: ink, trim: ink, mark: "#F4F4F0", pants: "#F4F4F0", endZone: TEAM_END_ZONE[s.away] });
+      expect(m.home).toEqual(teamInk(s.home));
+      expect(f).toEqual(m);
+      return;
+    }
+    expect(clashes(a, h)).toBe(false);
     // Every team's own trim is its TEAM_TRIM; its mark and pants follow the rules above, on both inks.
     expect(m.away.trim).toBe(TEAM_TRIM[s.away]);
     expect(m.home.trim).toBe(TEAM_TRIM[s.home]);

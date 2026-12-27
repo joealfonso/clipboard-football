@@ -1,7 +1,8 @@
 // AI coach clock sense (docs/specs/m2-ai-coach-clock.md, milestone 1): a designed layer over the
-// average coach that replaces a few late-clock decisions. The rules' conditions are data
-// (data/game/clock-sense.json); this file holds only what each rule does. On for every team in quick
-// play and franchise mode (playCoachFor); off in the calibrated baseline, which uses averageCoachFor.
+// average coach, or over a team's styled one (coach/play.ts), that replaces a few late-clock
+// decisions. The rules' conditions are data (data/game/clock-sense.json); this file holds only what
+// each rule does. On for every team in quick play and franchise mode (playCoachFor); off in the
+// calibrated baseline, which uses averageCoachFor.
 //
 // Every decision is first made by the wrapped coach, with its own draws. The layer draws nothing
 // unless it changes that decision, so a game with no reported change is byte-identical to the same
@@ -40,18 +41,23 @@ export function inClockState(view: Situation | CoachView, state: ClockState): bo
   });
 }
 
-/** The average coach with its own early-kneel mask (step 5c milestone F) covering `quarter` too. */
-function withoutKneel(data: GameData, quarter: number): CoachPolicies {
+/** A coach built on any game data: the average coach, or a team's own (coach/play.ts). */
+export type CoachMaker = (data: GameData) => CoachPolicies;
+
+/** `coach` with its own early-kneel mask (step 5c milestone F) covering `quarter` too. */
+function withoutKneel(coach: CoachMaker, data: GameData, quarter: number): CoachPolicies {
   const rules = data.config.clockRules;
   const earlyKneel = { quarters: [quarter], halfEndQuarter: quarter, secondsAbove: 0 };
-  return averageCoachFor({ ...data, config: { ...data.config, clockRules: { ...rules, callerMasks: { ...rules?.callerMasks, earlyKneel } } } });
+  return coach({ ...data, config: { ...data.config, clockRules: { ...rules, callerMasks: { ...rules?.callerMasks, earlyKneel } } } });
 }
 
 /**
- * `base` (the average coach) with clock sense. `report` hears every change as it is made; a paused
- * human session replays its dead ball, so there it can hear the same change more than once.
+ * `base` with clock sense. `coach` is what built `base` from the data: a rule that has the coach
+ * choose again asks it for the same coach without the kneel, so a styled coach needs his own here.
+ * `report` hears every change as it is made; a paused human session replays its dead ball, so there
+ * it can hear the same change more than once.
  */
-export function withClockSense(base: CoachPolicies, data: GameData, sense: ClockSense, report?: (change: ClockSenseChange) => void): CoachPolicies {
+export function withClockSense(base: CoachPolicies, data: GameData, sense: ClockSense, report?: (change: ClockSenseChange) => void, coach: CoachMaker = averageCoachFor): CoachPolicies {
   const { R1, R2, R3, R4, R5 } = sense.rules;
   const { rules, special, caller } = data.engine;
   const range = { ...special.fieldGoals, endZoneYards: rules.field.endZoneYards };
@@ -60,10 +66,11 @@ export function withClockSense(base: CoachPolicies, data: GameData, sense: Clock
   /**
    * The coach's own choice with the kneel removed: a fresh draw from its shares, each other call
    * keeping its relative weight. On 4th down a cell with nothing else left falls back to a punt the
-   * coach never gave a share to; that becomes a field goal where one can be made.
+   * coach never gave a share to; that becomes a field goal where one can be made. (A style never
+   * takes a share to or from 0, so the fitted shares answer that for every coach.)
    */
   const chooseAgain = (view: Situation, rng: Rng, clock: OffenseClock | undefined): OffenseCall => {
-    const again = withoutKneel(data, view.quarter).offenseCall(view, rng, clock);
+    const again = withoutKneel(coach, data, view.quarter).offenseCall(view, rng, clock);
     if (again.call !== "punt" || !canMake(view)) return again;
     const own = offenseShares(view, caller).leaves.find((l) => l.call === "punt");
     return own !== undefined && own.p > 0 ? again : { call: "fieldGoal" };
@@ -103,11 +110,12 @@ export function withClockSense(base: CoachPolicies, data: GameData, sense: Clock
 }
 
 /**
- * The coach of every team in quick play and franchise mode, the human's included: the average coach
- * with clock sense. "off" is for tests and scripts that need the games as they were without the
- * layer. It has to be written out: the loaders only ever return the rules, and no default is off.
+ * The coach of a team in quick play and franchise mode, the human's included: `coach` (the average
+ * one, or the team's styled one from coach/play.ts) with clock sense. "off" is for tests and scripts
+ * that need the games as they were without the layer. It has to be written out: the loaders only
+ * ever return the rules, and no default is off.
  */
-export function playCoachFor(data: GameData, sense: ClockSense | "off"): CoachPolicies {
-  const base = averageCoachFor(data);
-  return sense === "off" ? base : withClockSense(base, data, sense);
+export function playCoachFor(data: GameData, sense: ClockSense | "off", coach: CoachMaker = averageCoachFor): CoachPolicies {
+  const base = coach(data);
+  return sense === "off" ? base : withClockSense(base, data, sense, undefined, coach);
 }

@@ -14,7 +14,7 @@ import { Rng } from "../../sim/src/rng";
 import { loadFranchise, withoutClockSense } from "../../../scripts/franchise/data";
 import { DataError, loadData } from "../src/engine/data";
 import { FranchiseSession } from "../src/engine/franchise";
-import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../src/engine/playSettings";
+import { PLAY_CLOSE_CALLS, PLAY_COACH_STYLES, PLAY_STANDOUTS } from "../src/engine/playSettings";
 import type { FromWorker } from "../src/engine/protocol";
 import { checkSave, matchupOf, SAVE_SCHEMA_VERSION } from "../src/engine/session";
 import { prepared } from "./support";
@@ -88,7 +88,7 @@ describe("C14: a game saved under other clock rules", () => {
     const now = await load();
     const other = await load(`${readFileSync(join(REPO, FILE), "utf8")}\n`);
     expect(other.dataHash).not.toBe(now.dataHash);
-    const save = { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: other.dataHash, codeHash: "c", standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS, leagueSeed: 2026, seed: 1, human: "home", gameType: "regularSeason", log: [] };
+    const save = { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: other.dataHash, codeHash: "c", standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS, coachStyles: PLAY_COACH_STYLES, leagueSeed: 2026, seed: 1, human: "home", gameType: "regularSeason", log: [] };
     expect(checkSave(save, now.dataHash, "c")).toEqual({ ok: false, reason: "older" });
     expect(checkSave({ ...save, dataHash: now.dataHash }, now.dataHash, "c")).toMatchObject({ ok: true });
   });

@@ -13,6 +13,8 @@ import type { OnField, OnFieldSide } from "../../packages/shared/src/play";
 import { createEngine } from "../../packages/sim/src/engine/resolve";
 import { createFranchise, depthChart, overall, overalls, playerIndex, rosterLimits, runDraft, setAutoDraft } from "../../packages/sim/src/franchise/index";
 import { boxScore } from "../../packages/sim/src/loop/box";
+import type { StaffConfig } from "../../packages/shared/src/recommend";
+import { playCoaches } from "../../packages/sim/src/coach/play";
 import { playCoachFor } from "../../packages/sim/src/loop/clock-sense";
 import { generateLeague, leagueFromSeed, setupGame, teamLabel } from "../../packages/sim/src/loop/league";
 import type { LeagueTeam } from "../../packages/sim/src/loop/league";
@@ -431,13 +433,13 @@ export function observedKit(kit: GameKit, sums: GameSums, standouts: boolean): G
   };
 }
 
-/** Plays `games` games between randomly paired teams (setupGame's pairing), game seeds leagueSeed x 1000 + 1 and up, with the coaches the app plays with. */
-export function playLeague(sums: GameSums, kit: GameKit, clockSense: FranchiseData["clockSense"], teams: readonly LeagueTeam[], leagueSeed: number, games: number, standouts: boolean): void {
+/** Plays `games` games between randomly paired teams (setupGame's pairing), game seeds leagueSeed x 1000 + 1 and up, with the coaches the app plays with; `staff` null plays without styles. */
+export function playLeague(sums: GameSums, kit: GameKit, clockSense: FranchiseData["clockSense"], teams: readonly LeagueTeam[], leagueSeed: number, games: number, standouts: boolean, staff: StaffConfig | null = null): void {
   const observed = observedKit(kit, sums, standouts);
-  const coach = playCoachFor(kit.data, clockSense);
+  const coach = playCoaches({ game: kit.data, clockSense, staff }, leagueSeed);
   for (let g = 1; g <= games; g++) {
     const seed = leagueSeed * 1000 + g;
-    const record = playGame(setupGame(teams, leagueSeed, seed, () => coach), observed, Rng.fromSeed(seed));
+    const record = playGame(setupGame(teams, leagueSeed, seed, coach), observed, Rng.fromSeed(seed));
     const box = boxScore(record, kit.data.engine.rules);
     const margin = box.home.points - box.away.points;
     sums.games++;

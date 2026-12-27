@@ -17,9 +17,12 @@ import { canField } from "../../packages/sim/src/recommend/lineups";
 import { recommend, recommendKit, type RecommendKit } from "../../packages/sim/src/recommend/recommend";
 import { recommendInput } from "../../packages/sim/src/recommend/session";
 import { digest } from "../game/metrics";
-import { averageAnswer, recommendationAnswer, type Bot } from "./bots";
+import { averageAnswer, knownTempo, recommendationAnswer, type Bot } from "./bots";
+import { staffFor } from "../../packages/sim/src/coach/staff";
+import { withStyles } from "../../packages/sim/src/coach/styled";
+import { averageCoachFor } from "../../packages/sim/src/loop/league";
 import { loadRecommendData } from "./data";
-import { driveKit, matchFor, type Drive } from "./drive";
+import { driveKit, matchFor, type Drive, type Match } from "./drive";
 
 export interface Arm {
   readonly bot: Bot;
@@ -114,7 +117,9 @@ export interface Desk {
 /** Played as the app plays: standout plays and close calls on (packages/app/src/engine/playSettings.ts). */
 const APP = { standouts: true, closeCalls: true } as const;
 
-export function openDesk(data: RecommendData = loadRecommendData()): Desk {
+/** With `styles`, AI teams call through their coordinators and the recommender knows it, as with coachStyles on in the app. */
+export function openDesk(from: RecommendData = loadRecommendData(), styles = false): Desk {
+  const data = { ...from, staff: withStyles(from.staff, styles) };
   return { data, kit: recommendKit(data, { standouts: APP.standouts }), leagues: new Map() };
 }
 
@@ -126,6 +131,24 @@ export function driveOf(desk: Desk, arm: Pick<Arm, "leagueSeed" | "rating">): Om
   return { data: desk.data, kit: desk.kit, league, leagueSeed: arm.leagueSeed, ...APP, knownTempo: true, staffOf: () => staff };
 }
 
+/**
+ * With styles on, the other team's coordinators have the styles they have in this league, which its coach
+ * already calls through. The bot's own team is what it is without styles, so only its opponent changes.
+ */
+function seated(desk: Desk, arm: Arm, task: Task, match: Match): Match {
+  const { game, staff } = desk.data;
+  if (!staff.enabled) return match;
+  const { setup, sidelines } = match;
+  const other = task.team === "home" ? "away" : "home";
+  const real = staffFor(arm.leagueSeed, setup[other].name, { staff, ratings: game.engine.ratings, names: game.engine.names });
+  const even = sidelines.staffs[other];
+  return {
+    ...match,
+    setup: { ...setup, [task.team]: { ...setup[task.team], coach: knownTempo(averageCoachFor(game), task.seed) } },
+    sidelines: { ...sidelines, staffs: { ...sidelines.staffs, [other]: { offense: { ...even.offense, style: real.offense.style }, defense: { ...even.defense, style: real.defense.style } } } },
+  };
+}
+
 type Answer = typeof recommendationAnswer;
 
 /** One game. `answer` is the bot's, except in tests of what a bad one does. */
@@ -134,7 +157,7 @@ export function playTask(desk: Desk, arm: Arm, task: Task, answer: Answer = arm.
   const faults: { fault: Fault; message: string }[] = [];
   const failed = (fault: Fault, message: string): Line => ({ ...task, margin: null, counts: {}, digest: null, faults: [...faults, { fault, message }] });
   try {
-    const { setup, game, sidelines } = matchFor(driveOf(desk, arm), task.seed);
+    const { setup, game, sidelines } = seated(desk, arm, task, matchFor(driveOf(desk, arm), task.seed));
     const { offense, packages } = desk.data.game.engine.personnel;
     for (const side of [setup.home, setup.away]) {
       for (const [unit, slots] of Object.entries({ ...offense, ...packages })) if (!canField(side.pool, slots)) faults.push({ fault: "cannotFieldUnit", message: `${side.name} can't field ${unit}` });
@@ -168,16 +191,17 @@ interface Job {
   readonly recommendArms: true;
   readonly arms: readonly Arm[];
   readonly tasks: readonly Task[];
+  readonly styles: boolean;
 }
 
 const byTask = (a: Line, b: Line): number => a.arm - b.arm || a.seed - b.seed;
 
 /** Every task's line, by arm and seed. The number of jobs changes the time it takes and nothing else. */
-export async function playTasks(arms: readonly Arm[], tasks: readonly Task[], jobs: number, progress: (done: number) => void = () => undefined): Promise<Line[]> {
+export async function playTasks(arms: readonly Arm[], tasks: readonly Task[], jobs: number, progress: (done: number) => void = () => undefined, styles = false): Promise<Line[]> {
   let done = 0;
   const parts = await Promise.all(
     Array.from({ length: Math.min(jobs, tasks.length) }, (_, j) => {
-      const job: Job = { recommendArms: true, arms, tasks: tasks.filter((_t, i) => i % jobs === j) };
+      const job: Job = { recommendArms: true, arms, tasks: tasks.filter((_t, i) => i % jobs === j), styles };
       return new Promise<Line[]>((resolve, reject) => {
         const got: Line[] = [];
         const w = new Worker(fileURLToPath(import.meta.url), { workerData: job });
@@ -195,6 +219,6 @@ export async function playTasks(arms: readonly Arm[], tasks: readonly Task[], jo
 
 const job = workerData as Job | null;
 if (!isMainThread && job?.recommendArms === true) {
-  const desk = openDesk();
+  const desk = openDesk(loadRecommendData(), job.styles);
   for (const task of job.tasks) parentPort?.postMessage(playTask(desk, job.arms[task.arm] as Arm, task));
 }

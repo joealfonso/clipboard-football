@@ -3,12 +3,13 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { FranchiseData } from "../../packages/shared/src/franchise";
+import type { FranchiseData, FranchiseState } from "../../packages/shared/src/franchise";
 import { parseFranchiseData } from "../../packages/shared/src/franchise-schema";
 import type { FranchiseFiles } from "../../packages/shared/src/franchise-schema";
 import type { GameData } from "../../packages/shared/src/game";
 import { CLOCK_SENSE_FILE } from "../game/clock-sense-layer";
 import { loadGameData, REPO } from "../game/data";
+import { loadStaffConfig } from "../recommend/data";
 
 export const FRANCHISE_FILES = {
   league: "data/franchise/league.json",
@@ -40,7 +41,7 @@ export function franchiseFiles(): FranchiseFiles {
 
 /** `files` replaces a file's parsed JSON (tuning uses this for designed parameters). */
 export function loadFranchise(files: Partial<FranchiseFiles> = {}, game: GameData = loadGameData()): FranchiseData {
-  return parseFranchiseData({ ...franchiseFiles(), ...files }, game);
+  return { ...parseFranchiseData({ ...franchiseFiles(), ...files }, game), staff: loadStaffConfig() };
 }
 
 /** The same data with every coach the average coach, as franchises played before clock sense (its spec's C15). For tests and scripts only. */
@@ -52,4 +53,14 @@ export function withoutClockSense(data: FranchiseData): FranchiseData {
 export function loadFranchiseFor(args: readonly string[]): FranchiseData {
   const data = loadFranchise();
   return args.includes("--no-clock-sense") ? withoutClockSense(data) : data;
+}
+
+/** A drafted league for a script's command line: `--coach-styles` has its teams call through their coordinators, as the app's new franchises do. The draft reads no setting. */
+export function coachedFor(state: FranchiseState, args: readonly string[]): FranchiseState {
+  return args.includes("--coach-styles") ? { ...state, settings: { ...state.settings, coachStyles: true } } : state;
+}
+
+/** What a script's run played with besides its defaults, for its printed output: "" or ", clock sense off" and so on. */
+export function coachNote(args: readonly string[]): string {
+  return `${args.includes("--no-clock-sense") ? ", clock sense off" : ""}${args.includes("--coach-styles") ? ", coach styles on" : ""}`;
 }

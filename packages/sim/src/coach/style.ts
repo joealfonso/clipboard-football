@@ -4,7 +4,7 @@
 // moves, a call with share 0 stays at 0, and calls inside a group keep their relative shares.
 
 import type { CallerConfig, Situation } from "../../../shared/src/types";
-import type { DefenseStyle, OffenseStyle, StaffConfig } from "../../../shared/src/recommend";
+import type { DefenseStyle, OffenseStyle, StaffConfig, StyleStep, TiltedAxisId } from "../../../shared/src/recommend";
 import { PASS_PLAYS, RUN_PLAYS, type OffenseLeaf } from "../caller/offense";
 import { exp } from "../wp/exp";
 
@@ -35,6 +35,14 @@ function tilt<T extends { readonly p: number }>(items: readonly T[], up: (x: T) 
 }
 
 /**
+ * How far a style moves its axis's log odds. The neutral step moves nothing. The centering is scaled by
+ * `strength` like the tilt, so a style known in part points the way the whole one does.
+ */
+export function styleShift(axis: TiltedAxisId, step: StyleStep, staff: StaffConfig, strength = 1): number {
+  return step === 0 ? 0 : strength * (staff.axes[axis].tiltPerStep * step + (staff.centering?.[axis] ?? 0));
+}
+
+/**
  * offenseShares' leaves under an offensive style. `passLean` tilts passes against runs (on a try,
  * among the two-point plays). `fourthDown` tilts runs and passes against kicks, on 4th down only.
  * `tempo` moves no share. `strength` scales the tilt: 1 is the coach himself, less is how much of
@@ -44,9 +52,9 @@ export function tiltOffenseShares(leaves: readonly OffenseLeaf[], style: Offense
   const play = (l: OffenseLeaf): string => l.twoPointPlay ?? l.call;
   const run = (l: OffenseLeaf): boolean => RUNS.has(play(l));
   const pass = (l: OffenseLeaf): boolean => PASSES.has(play(l));
-  const out = tilt(leaves, pass, run, style.passLean * staff.axes.passLean.tiltPerStep * strength);
+  const out = tilt(leaves, pass, run, styleShift("passLean", style.passLean, staff, strength));
   if (situation.phase !== "scrimmage" || situation.down !== LAST_DOWN) return out;
-  return tilt(out, (l) => run(l) || pass(l), (l) => KICKS.has(l.call), style.fourthDown * staff.axes.fourthDown.tiltPerStep * strength);
+  return tilt(out, (l) => run(l) || pass(l), (l) => KICKS.has(l.call), styleShift("fourthDown", style.fourthDown, staff, strength));
 }
 
 /** The presets that send five or more, from the caller's designed preset table (data/caller/config.json). */
@@ -56,5 +64,5 @@ export function blitzPresets(config: CallerConfig): ReadonlySet<string> {
 
 /** defenseShares' presets under a defensive style: `blitzLean` tilts the blitz presets against all others. */
 export function tiltDefenseShares(presets: readonly PresetShare[], style: DefenseStyle, blitzes: ReadonlySet<string>, staff: StaffConfig, strength = 1): readonly PresetShare[] {
-  return tilt(presets, (x) => blitzes.has(x.call), (x) => !blitzes.has(x.call), style.blitzLean * staff.axes.blitzLean.tiltPerStep * strength);
+  return tilt(presets, (x) => blitzes.has(x.call), (x) => !blitzes.has(x.call), styleShift("blitzLean", style.blitzLean, staff, strength));
 }

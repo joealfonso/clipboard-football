@@ -1,6 +1,6 @@
 # M2: AI coach clock sense
 
-Status: approved by Joseph, 2026-12-25, with the recommended answers to the open questions. R4's end-of-half kick added at Joseph's request, 2026-12-26 (last section).
+Status: approved by Joseph, 2026-12-25, with the recommended answers to the open questions. R4's end-of-half kick added at Joseph's request, 2026-12-26 (last section). Since coach styles were merged (2026-12-27), "the average coach" below is each team's own coach where styles are on: the layer goes over the style, and choosing again asks the styled coach (docs/MODEL.md, "Clock sense layer").
 
 ## Goal
 

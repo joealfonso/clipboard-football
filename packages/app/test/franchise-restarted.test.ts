@@ -80,12 +80,15 @@ describe("a half-played franchise game from another build", () => {
     expect(count(rig.status)).toBe(1);
   });
 
-  it("does not say it again once the game has started", async () => {
+  it("says it as the game starts too (R1, franchise-game.test.ts), and never after that", async () => {
     const rig = await atTitle();
     await toHub(rig);
     await rig.key("1");
     for (let i = 0; i < 3 && rig.top.id !== "game"; i++) await rig.key("1");
     expect(rig.replies.filter((r) => r.op === "userGame")).toMatchObject([{ restarted: false }]);
+    expect(count(rig.status)).toBe(1);
+    // The first press in the game clears the line, as it does any status.
+    await rig.key("1");
     expect(rig.status).not.toContain(RESTARTED);
     rig.hh.call("openHub");
     await rig.settle();

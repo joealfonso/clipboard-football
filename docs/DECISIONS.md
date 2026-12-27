@@ -2211,6 +2211,13 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Accepted: a PR opened from a long-lived branch (PR 1, PR 27) still gets two runs per push, one on the branch and one on the merge result. A branch has no CI until it has a PR, a PR with merge conflicts gets none until they are fixed, and a commit force-pushed away before its run finishes may never be scanned.
 - What would change it: a new long-lived branch, which has to be added in both places in ci.yml (test/ci-workflow.test.ts checks they match).
 
+### Heavy tests skip drafts (Joseph, 2026-12-26)
+
+- Decision: on a draft PR, CI skips `test-heavy-shard` and `test-heavy`. Lint, typecheck, `test`, `pipeline-tests` and gitleaks still run on every push. Marking the PR ready starts a full run (`ready_for_review`), pushes to a ready PR run everything, and so do pushes to the three long-lived branches.
+- Why: on 2026-12-26 all 12 open PRs were drafts, and each push to one ran the full heavy set. In that day's successful runs most shards took 35 minutes or more, and 10 runs were waiting.
+- Merging: green on a draft is not enough, because skipped jobs don't show as failures. Mark the PR ready, wait for `test-heavy` to pass on the current head, then merge. CLAUDE.md has the rule.
+- Accepted: a heavy failure on a draft shows only once it is marked ready, or in a local `pnpm test:heavy:ci`.
+
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
 - Asked in session, both answered with the recommended option.
@@ -2704,6 +2711,42 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
 
+## M4: build season stats, news feed moves to M8 (Joseph, 2026-12-25)
+
+- Season player stats and league leaders are built in M4. The spec is docs/specs/m4-season-stats.md, approved the same day.
+- The save gains two optional fields, `lines` and `linesFrom`, and `schemaVersion` stays 1. A franchise already started counts from its open week, or the next one if some of that week is final. Nothing is re-simmed.
+- Totals are saved now, because games already played can't be counted later. The leader screens wait until M5's player rotation merges: with starters on every snap, a back beat the real rushing record in 3 of 3 seasons measured.
+- The news feed, with the newspaper articles and AI-written summaries, moves to M8 with the history work. It no longer holds up M4.
+
+### S1, totals in the save (engineer, 2026-12-26)
+
+- The totals are added in season.ts `commit`, the one step that makes a regular-season game final (packages/sim/src/franchise/season-stats.ts). playoffs.ts only wraps its results in the shared `PlayedGame` shape.
+- No game changed. The soak digests hash the whole save, so the regular-season and final ones moved when `lines` was added. The fixture now also holds `withoutStats`, the hashes with `lines` and `linesFrom` taken out, and those are the old committed values for all three seeds. CI checks both.
+- `sackYards` may be negative in a save, like the other yards columns: the box score doesn't clamp it at 0, and a franchise shouldn't be refused over one odd play.
+- When the fields are first set they go before `lastBuild`, so saving mid-week or not gives the same bytes (S1.4).
+
+### S2, leaders, worker messages and the report (engineer, 2026-12-26)
+
+- An older franchise's `from` is right before its next game is final too: the reply says the week its stats will start from, so the label doesn't change under the player.
+- `teamStats` leaves out a player with no start and no stat. He has nothing stored, and a zero would mislead in a season with no stats. The screen shows 0 starts for him when `kept` is true.
+- The passer minimum uses the counted games of the team he is on now, as the lists show that team.
+- `SeasonLine` carries the passer rating and the punting average, so no screen works one out.
+- scripts/franchise/stats-report.ts writes its own section of docs/FRANCHISE_REPORT.md, and the soak's `--report` now keeps sections it didn't write.
+- The report over seeds 1 to 20: the median rushing leader has 2,136.5 yards, past the real record of 2,105 the spec cites. The missing rotation causes it: each formation fields one back, always the first on the depth chart. That is what the screens are held for. Nothing is tuned from it.
+
+### After review (engineer, 2026-12-26)
+
+- A save is also refused when `linesFrom` is more than one past the last week, and when a player has more starts than weeks played since counting began. A player can't start twice in a week, because trades close at the week's first final game.
+- `lines` that lost their `linesFrom` still load, labelled as the whole season. Telling them apart means counting starts, and a wrong refusal would lock the player out of a good franchise.
+- The passer rating is worked out in whole numbers, so an exact half rounds up (71.25 is 71.3). The lists show, sort and rank by that one value.
+
+### Joined with M5's rosters and training (engineer, 2026-12-26)
+
+- A start is still the first men in the depth order at kickoff. A man out injured is passed over: he stays in the setup's pool, so counting the pool alone would have given him starts. Rotation's turns don't count, because a turn is drawn for every dead ball and says nothing about who started.
+- `training.lines` (the user's team, game by game, playoffs included) and `lines` (every player, regular season totals) are two fields at different places in the save. Both are filled once, in season.ts `commit`.
+- Two functions were called `seasonLine`. The stats one is now `namedSeasonLine`.
+- The 20-season report now plays with rosters on, and shows the old medians beside them. The median rushing leader goes from 2,136.5 to 1,389 yards. Nothing was tuned from it.
+
 ## M5: rosters
 
 ### M5 plan approved (Joseph, 2026-12-25)
@@ -2984,7 +3027,7 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 
 ### Approved (Joseph, 2026-12-26)
 
-- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md. Nothing is built yet.
+- Asked: "Do you approve all eight decisions?" (the table in PR 71). Joseph: "Approve all eight decisions". Specs: docs/specs/m4-save-backup-systems.md and docs/specs/m4-save-backup-design.md.
 - 1. A backup holds the franchise only, as plain JSON with a checksum. This is a new file format. The franchise save schema doesn't change.
 - 2. Loading over a franchise compares both, offers a backup first, and has no undo.
 - 3. A file that is intact but can't be read says "probably from a newer version", not "damaged".
@@ -2995,6 +3038,36 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - 8. One backup row on Season review, from the second season. No popup, badge or seven-day warning.
 - Owed: M8 must say how two copies of one franchise are matched once he can change teams. Every milestone that adds save fields keeps the earlier backup fixtures loading.
 - What would change it: the real phone checks in milestone C.
+
+### Milestone A built (2026-12-26)
+
+Headless: packages/app/src/engine/backup.ts and the worker's read-only `checkSave`. Settled while building, inside the approved spec:
+
+- "Further along" compares where each copy stands once loaded, so a game that would restart from kickoff counts as no plays.
+- Limits, all designed: 16 MB is 16 x 1024 x 1024 bytes. Nesting past 1,000 levels is damaged, because whether hashing fails there depends on the browser. A file read or a worker check with no answer in 60 seconds is refused.
+- A fifth refusal, `unreadable`, is the design's "Couldn't open the file".
+- An unknown key beside the file's five is ignored. The checksum doesn't cover the header.
+- A stored franchise with no readable team is named clipboard-football-franchise-(date).json.
+- Open for milestone B: after a failed write, a file can match the copy in memory but not the stored one. The spec allows "nothing to load" only against the stored one, so the verdict is same place, and the design's "but they aren't the same" would be untrue there. It needs its own words.
+- Fixtures: test/fixtures/franchise-backup, one save written by the last build before M5 rosters and one with them. Never regenerated. Each milestone that adds save fields adds one with scripts/franchise/backup-fixture.ts.
+
+### Milestone B built (2026-12-26)
+
+Joseph: "Start milestone B", asked as going on to B by merging m1/full-game into m2/playable first. That merge renumbered m1/full-game's calibration run 23 to 25 and needed run 26 (Holdout runs for step 5b).
+
+- Replacing: the stored record is compared and written in one IndexedDB transaction (`swapFranchiseSave`), so another tab can't write in between. The worker then loads the backup. If it won't, the old record goes back.
+- "Here now" is the stored franchise, or the copy in memory when its last write failed.
+- Words the design had no line for are marked "Added in B" in its States table. The rest are small joins: "the end of the draft", "in your First round game", "1 game final".
+- "Older" across phases names each copy's own place, as in "You'd go back from week 5 to pick 1."
+- Load confirm's title on phones stops growing at 1.1 times (DESIGN.md), so the verdict is on screen at 200% text.
+- Still to check on Joseph's Android phone: that a tap opens the file picker, and that the picker shows the file (EX23). The app picks on `pointerup`. Only Chromium imitating a phone was run.
+
+### Milestone C dropped (Joseph, 2026-12-26)
+
+- Joseph: "i don't have an iphone", then "android phone, drop milestone C". C was the share sheet for an iPhone or iPad Home Screen app. Android downloads, so nothing is lost.
+- This replaces the share half of decision 7. No https address is needed for backups.
+- An iPhone or iPad Home Screen app keeps what B built: Load works, Back up is off with a reason.
+- What would bring it back: someone playing on an iPhone or iPad Home Screen app.
 
 ## Save fixes: finished writes and failed reads (2026-12-26)
 
@@ -3084,7 +3157,7 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 ### Recommendation score, perceived edges and order
 
 - Date: 2026-12-26 (engineer, designed; the spec's formula and starting values, unchanged)
-- Decision: score = weights.situation x ln(share / top share) + weights.value x timeScale x the perceived value factors + the coordinator's style. The values are in data/recommend/config.json: 1.0 and 8.0 for plays, 0.5 and 8.0 for decisions, listSize 3, maxPerConcept 1, minShare 0.01, timeScale 1, 0.5, 1, 0.5 and 0.25 by time bin, style 0.15 a step inside a window of 0.5, sigma 1 at rating 0 and 0 at 99.
+- Decision: score = weights.situation x ln(share / top share) + weights.value x timeScale x the perceived value factors + the coordinator's style. The values are in data/recommend/config.json: 1.0 and 8.0 for plays, 2.0 and 8.0 for decisions (0.5 until 2026-12-26, see "Fourth down weight"), listSize 3, maxPerConcept 1, minShare 0.01, timeScale 1, 0.5, 1, 0.5 and 0.25 by time bin, style 0.15 a step inside a window of 0.5, sigma 1 at rating 0 and 0 at 99.
 - Decision: a play's share is its share among runs and passes only. Kicks and clock calls are judged as decisions. This doesn't move the order, because the ratio to the top share is the same.
 - Decision: on a try the caller has no time bin, so timeScale reads the bin a scrimmage snap at that moment would have.
 - Decision: a coordinator's error is drawn for every call in the book, candidate or not, so a call keeps its error when the list changes within a dead ball. The stream is keyed by the game seed, the snap count and the kind of request.
@@ -3167,7 +3240,25 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: the recommendation bot takes the clock advice, then the decision, then the top play. Clock advice of nothing is advice to take no timeout. Kickoffs, penalties, challenges, run-offs and the coin toss are the average bot's.
 - Decision: the run leaves data/recommend/check-summary.json (counts, hashes and the first 10 pairs' record digests) and docs/RECOMMEND_REPORT.md. The heavy test works the verdicts out again from the counts and plays those 10 pairs again. It fails outside the band, on changed checks or data, and when a change to the game moves those games. It does not play all 16,000 games on CI. Until a summary exists one test fails and is tracked (next entry).
 - Decision: CI checks G6 with advice computed at one dead ball in 40 of the 1,000 calibration games. The whole of it (RECOMMEND_ADVISE_EVERY=1, 25 minutes) was run once by hand and passed.
-- What would change it: Joseph's answer on the decision weight, before the first run.
+- Settled: Joseph answered on 2026-12-26, before the first run ("Fourth down weight").
+
+### Fourth down weight (Joseph, 2026-12-26)
+
+- Decision: `weights.decision.situation` goes from 0.5 to 2. This is the one change open question 8 of docs/specs/m3-recommendations.md allows, made before milestone G's first run. Every other starting value is confirmed as it was.
+- Why: the advice went for it on 36.8% of 4th downs against 21.9% for real coaches. On the same 1,576 fourth downs (200 games, seed 1, before M5 merged), 2 gives 30.5%, and calls to go where under 10% of coaches would fall from 96 to 32.
+- Cost: the advice is more conventional, and by the sim's own expected points slightly worse.
+- What would change it: milestone G's result, and only through Joseph (G8).
+
+### The recommender's first scored run
+
+- Date: 2026-12-26 (milestone G of docs/specs/m3-recommendations.md; docs/RECOMMEND_REPORT.md)
+- Result: G2 failed. The recommendation bot beat the average bot by 3.15 points a game (standard error 0.42) against a ceiling of 3.00. G3 and G4 passed.
+- Reading: the miss is a third of a standard error, so this run can't tell a true effect just inside the band from one just outside it. The 95% interval is about +2.3 to +4.0.
+- Coordinator rating made little difference: +0.26 points a game from rating 30 to 95 (standard error 0.27), which can't be told from none. G4 only asks that a better rating not hurt.
+- Playtest (G9, 116 games) found advice a football person would call nonsense. Reproduced: no field goal on the last play when it wins or ties (700169/4040/away request 177, all 6 such snaps), a short pass on the last play from far out (700015/4040/home request 160, 16 of 16), and a reason that argues for another call (700107/11/away request 22, 72 headlines). Reported and not reproduced: punts when far behind late, some bold fourth downs, sneaks on 4th and long, few timeouts when protecting a small lead, repetitive picks. Seeds are seed/league/side.
+- Decision (Joseph, 2026-12-26): "Leave the advice as is". He was asked whether to fix the advice and rerun the scored check on new games. No fix and no rerun. The weights and the band are unchanged (G8).
+- State: G2 still fails its registered band, so it stays tracked in test/known-failures.heavy.json. The playtest findings are known and left.
+- What would change it: Joseph asking for the fixes. The field goal rule is R1 of docs/specs/m2-ai-coach-clock.md (PR 63).
 
 ### The recommender's check, before the scored run
 
@@ -3179,6 +3270,42 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: a missing scored run is a tracked failure in test/known-failures.heavy.json ("G2 to G4 not run"). The tests that read the summary exist only once there is one, because CI refuses skipped tests. When the summary is committed the entry comes off the list.
 - Known limit, not fixed: the recommender also reads the clock before the run-off. Near the end of a won game it can advise a play one snap before it would advise the kneel.
 - Known gap, accepted before the scored run (2026-12-26, second review): when the defense takes a timeout after the average bot has called a spike, the spike stands with the clock stopped and wastes a down. 74 of its 481 Q4 spikes over 10,000 games (seeds 6010000 to 6019999), against 0 of the average coach's 417: about 0.007 downs a game, slightly in the recommendation bot's favor.
+
+### AI teams that call through their coordinators (milestone H)
+
+- Date: 2026-12-26 (engineer, designed)
+- State: built and measured. H2, H4 and H6 pass. H7 ran once on 2026-12-26 and its G2 misses.
+- H7: with styles on, following the advice is worth +3.40 points a game (standard error 0.43) against a ceiling of +3.00. It was +3.15 with styles off, on other seeds, so the difference between the two is within chance. G3 and G4 pass. A coordinator rated 95 is now worth +0.70 more than one rated 30 (standard error 0.27). Nothing was tuned (G8).
+- H3 has one new failure, accepted by Joseph (docs/RECOMMEND_REPORT.md).
+- H2: one round. The pass rate moves by -0.12 points, the 4th down go rate by +0.00 and the blitz rate by -0.01. Up to 0.5 is allowed.
+- H3, new failure: `absMargin.share.22+`, the share of games decided by 22 or more, is 10.36% with styles on. Styles off gives 10.81%, real games 13.78%, and the tolerance is 3 points. It passed by 0.03 points before and misses by 0.42 now. Each share has a standard error of about 0.3 points over 10,000 games, so the move itself could be chance. The other gated metrics pass or were already accepted. No tolerance was touched.
+- H3, decision (Joseph, 2026-12-26): "Accept the blowout miss". AI teams play with their coordinators' styles in the app. The baseline stays styles off, `known_deviations` and the tolerance are unchanged, and the miss stays tracked. The acceptance covers this metric at this size only.
+- H4: from -2 to +2, the pass rate rises 6.55 points, the 4th down go rate 9.30 and the blitz rate 7.72. At least 5 was asked.
+- H6 passes at Scouting 65, clearly for blitzes and barely for passes: the gain on a pass-first or run-first opponent is about one standard error, so it can't be told from none.
+- H6, known limit: after one game a coordinator with Scouting 95 is worse than the fitted prior against all four opponents, and worse than one with Scouting 30. He trusts one game's snaps too much (`pseudoCount` in data/recommend/config.json). Not changed: Joseph left the advice as it is on 2026-12-26.
+- Decision: styles are off in the calibrated baseline (staff.json `enabled` stays false). Quick play turns them on with `PLAY_COACH_STYLES`. A franchise reads its stored `coachStyles`: on for franchises the app creates from now on, off for good in the ones that exist. `createFranchise` keeps them off unless asked.
+- Decision: H's seeds and thresholds are in data/recommend/style-check.json and the centering is in data/coach/centering.json. Milestone G's result holds the hashes of check.json, config.json, reasons.json and staff.json, so none of those may move. Milestone G's part of docs/RECOMMEND_REPORT.md stays as it is, and H's part follows it under its own heading.
+- Decision: a team with a neutral style on an axis gets no centering there, and a scout who half accounts for a style half accounts for its centering. Otherwise a belief could move against the style's own direction.
+- Decision: H2 is judged on the mean of the shares the calls were drawn from, on games the centering was not fitted on, with the called rates beside it. The script refuses a third round.
+- Decision: in H7 only the bots' opponent has styles. The bots' own team stays what it was in milestone G, so the two results differ in the opponent alone.
+- Decision: staff.json and centering.json are game data in the app. They are in the save check's hash, and if one is broken the app doesn't start. They are not in a record's `dataHashes`, which the calibrated baseline shares. Before this, a broken staff.json cost only the advice.
+- Decision: the advice's two opponent factors follow the setting of the game being played, not the file (CR8).
+- Consequence: with Auto on, your own defense calls through your own coordinator's blitz lean, because Auto asks your team's coach.
+- Saves: `SAVE_SCHEMA_VERSION` 6 to 7. A quick play game in progress from before reads "This save is from an older version and can't be resumed.", as after any update to the sim. A franchise loads and keeps average coaches. Its game in progress starts again from kickoff, also as after any update. A backup is the same data and behaves the same.
+- Playtest (2026-12-27, seeds in the 700000s and 800000s, league 2026 and three others): nothing blocks H. A style is hard to notice from the calls alone. Against the same roster and seed, a +2 coach passes 71.4% of the time instead of 68.0%, goes for it 2.44 times a game instead of 2.05, and blitzes 10.5 times instead of 8.0. Only the blitz shows within a few games.
+- Playtest, the rest: no silly call comes from styles (the ones found, the average coach makes at nearly the same rate). 56 franchise seasons, 28 with styles and 28 without, ran cleanly with believable totals: 21.99 against 22.07 points a team, 10.7% against 10.0% of games decided by 22 or more. No style clearly wins or loses.
+- Tests that disagreed: settled by the test-writer, 2026-12-26. None had caught a bug. The week 5 injured cornerback was the approved "plays hurt" rule, and the old test only passed on its own seed.
+- Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on. Measured with styles on, 2026-12-27: every row passes (docs/CLOCK_REPORT.md, "With coach styles on").
+- Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.
+
+## Team colors by name, and road whites
+
+- Date: 2026-12-26 (Joseph)
+- Decision: a team's color belongs to its nickname, the same in every league and on every screen. When two teams clash, the road team wears white with its own color on the helmet and lettering. The home team keeps its color. Before, color followed the league index and a clash moved the home team to another color.
+- Decision: the colors are in data/teams/colors.json, display only and in no hash, so earlier saves still resume. names.json is in the data hash, and a color there would have ended every save.
+- Decision: a picture of one game shows what the teams wore. A list shows each team's own color.
+- Known limit: 36 names share 8 colors. Silver at silver is the hardest pairing to tell apart; a darker road kit for silver teams is the fallback.
+- Tests: seven that held the old rule were changed to the new one, in the four files the spec lists (docs/specs/m2-team-colors.md, section 9).
 
 ## AI coach clock sense approved (Joseph, 2026-12-25)
 - Decision (Joseph, "Approve the clock spec"): docs/specs/m2-ai-coach-clock.md is approved with its recommended answers:
@@ -3198,6 +3325,19 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Seven older accepted misses are slightly further from real with the layer on (docs/CLOCK_REPORT.md) and stay accepted.
 - Weak side: AI coaches call slightly too few timeouts, mostly before the last 5:00, where no rule reaches.
 - Later: fix the C8 case the next time packages/sim/src/loop/play.ts has to be re-pinned for another reason, with a separate flag for a kneel before a foul (the baseline reads `kneel` itself). Look at early-game timeouts at the next recalibration.
+
+## Clock sense milestone 2: the values after R4's kick accepted (Joseph, 2026-12-27)
+- Decision (Joseph, relayed by the lead session): the seven values R4's kick moved slightly further from real than milestone 1's are accepted for the layer-on run: timeouts per team-game and six of the older accepted misses (docs/CLOCK_REPORT.md, "Calibration and checks with the layer on"). The calibrated baseline and its tolerances don't change.
+
+## Clock sense over coach styles (2026-12-27, merge of M3's milestone H)
+- Decision: the order is the average coach, his team's style, then clock sense outermost, in quick play and franchise (`playCoaches`, packages/sim/src/coach/play.ts). A style draws the offense's call itself, so the other order would drop R1, R4 and R5 without an error.
+- Decision: where R4 or R5 has the coach choose again, he chooses as his own team's styled coach, not the average one.
+- With styles off, games are the ones milestone 2 recorded. With clock sense off, they are milestone H's. Both are pinned by digest or by test.
+- Decision: scripts/recommend stays without clock sense. Milestones G and H were scored that way, on seeds used once.
+- Decision: the season stats report and its committed section are played with clock sense on, as the app plays. The section was regenerated; with the layer off the script still gives the section it replaced.
+- Decision: the committed soak report and season digests stay without styles. `--coach-styles` on soak.ts, balance.ts, training-report.ts and clock-sense-on.ts plays with them and writes no committed file.
+- Result with styles on: no gate passes with clock sense off and fails with it on. Timeouts per team-game are 3.372 (real 3.665, tolerance 0.3), so they pass by 0.007. H6's gain against a run-first opponent falls from 0.8 to 0.1 standard errors and still counts as a pass. Nothing was tuned. All values: docs/CLOCK_REPORT.md, "With coach styles on".
+- A restarted game is now said twice: on the season hub (clock sense's C14) and again as the game starts (the save fixes' R1). Both were asked for separately; whether to keep both is open.
 
 ## Windows checkouts (2026-12-25)
 

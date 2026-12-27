@@ -4,7 +4,7 @@
 //
 // E3 (switches absent or off match the committed season digests) is proven elsewhere and not repeated
 // here: test/franchise/i-season.test.ts "C15" (createFranchise's defaults, no switch, clock sense off,
-// against test/fixtures/franchise-season-digests.no-clock-sense.json, unchanged since 2026-12-13), with
+// against test/fixtures/franchise-season-digests.no-clock-sense.json, whose games are unchanged since 2026-12-13), with
 // spec-m5-depth.test.ts A2 (all switches false is the same franchise as none).
 
 import { readFileSync } from "node:fs";

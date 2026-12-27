@@ -15,7 +15,7 @@ const LAST_DOWN = 4;
 const SECOND_HALF = 3;
 
 /** What the average coach never calls (loop/coach.ts averageCoach). `clockRunning` is before this snap. */
-export function coachMasks(data: RecommendData, clockRunning: boolean): CallerMasks {
+export function coachMasks(data: Pick<RecommendData, "game">, clockRunning: boolean): CallerMasks {
   const { engine, config } = data.game;
   const m = config.clockRules?.callerMasks;
   return {

@@ -16,7 +16,7 @@ import type { Build } from "./playerGrids";
 import { blitFigure, BUILDS, buildOf, cellOf, gridWidth, type Atlas, FIGURES, figurePx, figureScale, resolvePalette, type FigureAtlases } from "./sprites";
 import type { PlayersCfg } from "./templates";
 import { abbrev } from "./text";
-import { CHIP_RING, COLOR, darkTier, DUR, EASE, ease, fieldInk, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, type CanvasShadow } from "./tokens";
+import { chipRing, COLOR, DUR, EASE, ease, fieldInk, FONT_DISPLAY, FONT_UI, NO_SHADOW, RADIUS, SHADOW, slotOf, type CanvasShadow } from "./tokens";
 
 export type MarkLabels = "involved" | "all" | "none";
 
@@ -63,7 +63,7 @@ export interface FieldScene {
   readonly lines?: boolean;
 }
 
-/** A team as a scene needs it: its league index (its colors) and nickname. */
+/** A team as a scene needs it: its nickname (its colors, by slotOf) and league index (their fallback). */
 export interface SceneTeam {
   readonly index: number;
   readonly nickname: string;
@@ -80,8 +80,8 @@ export function teamScene(teams: { readonly away: SceneTeam; readonly home: Scen
   const other = possession === "home" ? "away" : "home";
   const named: FieldScene = { ...base, bottomName: teams === null ? "" : teams[possession].nickname, topName: teams === null ? "" : teams[other].nickname };
   if (teams === null) return named;
-  // The matchup's two slots color the marks, paths and end zones (DESIGN.md Team colors).
-  const inks = fieldInk(teams.away.index, teams.home.index);
+  // The matchup's kits color the marks and paths; end zones stay each team's own (DESIGN.md Team colors).
+  const inks = fieldInk(slotOf(teams.away.nickname, teams.away.index), slotOf(teams.home.nickname, teams.home.index));
   const own = inks[possession];
   const opp = inks[other];
   return { ...named, homeName: abbrev(teams.home), endZones: { bottom: own.endZone, top: opp.endZone }, ink: { O: { fill: own.fill, ring: own.ring, trim: own.trim, mark: own.mark, pants: own.pants }, X: { fill: opp.fill, ring: opp.ring, trim: opp.trim, mark: opp.mark, pants: opp.pants } } };
@@ -1270,7 +1270,7 @@ function drawChips(g: CanvasRenderingContext2D, v: View, tl: Timeline, mf: Momen
       roundedPath(g, -w / 2, -h / 2, w, h, RADIUS.sm);
       g.fill();
       shadow(g, NO_SHADOW);
-      g.strokeStyle = darkTier(fill) ? CHIP_RING.dark : CHIP_RING.light;
+      g.strokeStyle = chipRing(fill, mf.ink?.ring);
       g.lineWidth = 1;
       roundedPath(g, -w / 2 + 1.5, -h / 2 + 1.5, w - 3, h - 3, RADIUS.sm - 1);
       g.stroke();
@@ -1340,7 +1340,6 @@ function drawBanner(g: CanvasRenderingContext2D, mf: MomentFrame, banner: Banner
   const { pose } = rect;
   const fill = mf.ink?.fill ?? COLOR.surface;
   const text = mf.ink?.ring ?? COLOR.chalk;
-  const dark = darkTier(fill);
   const { x, y, w, blockH, stripH } = rect;
   g.save();
   // The wipe: a clip from `left` to `right` across the banner (clip-path inset in DESIGN's CSS terms).
@@ -1356,7 +1355,7 @@ function drawBanner(g: CanvasRenderingContext2D, mf: MomentFrame, banner: Banner
   shadow(g, NO_SHADOW);
   // The tier's inset ring, then the 1 px hairlineStrong edge.
   g.lineWidth = 1;
-  g.strokeStyle = dark ? CHIP_RING.dark : CHIP_RING.light;
+  g.strokeStyle = chipRing(fill, text);
   topRounded(g, x + 1.5, y + 1.5, w - 3, blockH - 1.5, RADIUS.md - 1);
   g.stroke();
   g.strokeStyle = COLOR.hairlineStrong;
@@ -1524,7 +1523,7 @@ function paintPlate(g: CanvasRenderingContext2D, lay: PlateLayout, box: Box, ink
   else topRounded(g, x, y, w, lay.blockH, RADIUS.sm);
   g.fill();
   g.lineWidth = 1;
-  g.strokeStyle = darkTier(ink.fill) ? CHIP_RING.dark : CHIP_RING.light;
+  g.strokeStyle = chipRing(ink.fill, ink.ring);
   if (alone) roundedPath(g, x + 1.5, y + 1.5, w - 3, lay.blockH - 3, RADIUS.sm - 1);
   else topRounded(g, x + 1.5, y + 1.5, w - 3, lay.blockH - 1.5, RADIUS.sm - 1);
   g.stroke();

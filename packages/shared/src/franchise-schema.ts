@@ -6,7 +6,7 @@ import { z } from "zod";
 import { parseClockSense } from "./clock-sense-schema";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
-import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, INJURY_POSITIONS, poolCount, ROSTER_UNITS, ROTATING_POSITIONS } from "./franchise";
+import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, INJURY_POSITIONS, poolCount, ROSTER_UNITS, ROTATING_POSITIONS, SEASON_LINE_COLUMNS, SEASON_LINE_GROUPS } from "./franchise";
 import type { DraftAiConfig, FranchiseData, FranchiseLeagueConfig, FranchiseState, InjuryPosition, InjuryRatesConfig, OverallWeights, PlayoffsConfig, PoolConfig, RosterConfig, RosterPlayConfig, RotatingPosition, SnapSharesConfig, StoredTeamBox, TradeAiConfig, TrainingConfig } from "./franchise";
 import type { ScheduleConfig } from "./franchise";
 import type { GameData } from "./game";
@@ -574,6 +574,18 @@ const poolPlayer = z
     if (have.length !== want.length || want.some((k) => !Object.hasOwn(p.skills, k))) ctx.addIssue({ code: "custom", message: `${p.id}: a ${p.position} has the skills ${want.join(", ")}, not ${have.join(", ")}` });
   });
 
+// M4 season stats (docs/specs/m4-season-stats.md, approved by Joseph 2026-12-25): yards lost and the longest play may be below 0, counts may not.
+const SIGNED_COLUMNS: ReadonlySet<string> = new Set(["yards", "sackYards", "long"]);
+const seasonLine = z.strictObject({ starts: whole, totals: z.array(z.array(z.number().int())).max(SEASON_LINE_GROUPS.length) }).superRefine((l, ctx) => {
+  l.totals.forEach((xs, i) => {
+    const group = SEASON_LINE_GROUPS[i];
+    if (group === undefined || xs.length === 0) return;
+    const columns: readonly string[] = SEASON_LINE_COLUMNS[group];
+    if (xs.length !== columns.length) ctx.addIssue({ code: "custom", message: `${group} has ${xs.length} columns, not ${columns.length}` });
+    else xs.forEach((x, c) => x < 0 && !SIGNED_COLUMNS.has(columns[c] as string) && ctx.addIssue({ code: "custom", message: `${group} ${String(columns[c])} is ${x}` }));
+  });
+});
+
 // M5 (docs/specs/m5-your-guy-systems.md, approved by Joseph 2026-12-25): playerBoxScore's line and a star play count.
 const num = z.number();
 const playerLine = z.strictObject({
@@ -634,6 +646,8 @@ export const franchiseSaveSchema = z.strictObject({
   injuries: z.array(z.strictObject({ playerId: text, gameId: text, week: posInt, gamesOut: posInt })).optional(),
   userGameInProgress: z.strictObject({ gameId: text, log: z.array(decisionAnswerSchema), build: franchiseBuildSchema }).nullable().optional(),
   createdWith: franchiseBuildSchema.optional(),
+  lines: z.record(z.string(), seasonLine).optional(),
+  linesFrom: posInt.optional(),
   lastBuild: franchiseBuildSchema.optional(),
   training: trainingState.optional(),
 });

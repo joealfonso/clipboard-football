@@ -41,6 +41,21 @@ describe("training-report.ts parts", () => {
     expect(readFileSync(training, "utf8")).toBe(was);
   });
 
+  it("parts played with coach styles: report takes no mix, center --write takes none", () => {
+    const training = join(REPO, "data/franchise/training.json");
+    const was = readFileSync(training, "utf8");
+    const styled = (name: string, marks: readonly boolean[]): string[] =>
+      parts(...marks.map(() => "on")).map((f, i) => {
+        const to = join(dir, `${name}-${i}.json`);
+        writeFileSync(to, JSON.stringify({ ...(JSON.parse(readFileSync(f, "utf8")) as object), coachStyles: marks[i] }));
+        return to;
+      });
+    expect(run(["report", ...styled("mixed", [true, false])]).stderr).toContain("mix coach styles on and off");
+    expect(run(["report", ...styled("all", [true, true])]).stderr).toContain("different training.json files");
+    expect(run(["center", ...styled("tuned", [true, true]), "--write"]).stderr).toContain("played without coach styles");
+    expect(readFileSync(training, "utf8")).toBe(was);
+  });
+
   it("parts played with it on get past that check", () => {
     expect(run(["report", ...parts("on", "on")]).stderr).toContain("different training.json files");
     expect(run(["center", ...parts("on", "on"), "--write"]).stderr).toContain("different centerings");

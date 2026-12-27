@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { GameEvent, PlayEvent, Team } from "../src/engine/types";
 import { callsLine, eventLine, eventLineRefs, nextText, penaltyText, playerRef, playResultRefs, playResultText, playText, playTextRefs, plainText, requestEventLine, resultHead, resultHeadRefs, resultLine, textSegs, type RefText } from "../src/ui/text";
 import { detailSheet } from "../src/ui/details";
-import { CHIP_RING, COLOR, matchupInk, matchupSlots, SWATCHES, TEAM_OUTLINE } from "../src/ui/tokens";
+import { CHIP_RING, clashes, COLOR, matchupInk, ROAD_WHITE, SWATCHES, TEAM_OUTLINE, TEAM_ROAD_INK } from "../src/ui/tokens";
 import { appHarness, appLabels, FakeEl, installFakeDom } from "./fake-dom";
 import { ctxOf, simGames } from "./sim-games";
 
@@ -147,15 +147,16 @@ describe("text.teamChip on the Last play card: color, scope, not a control", () 
   const c = ctxOf(g, labels);
   const withBoth = g.plays.find((p) => new Set(textSegs(playResultRefs(p, c)).filter((s) => s.team).map((s) => s.team)).size === 2);
 
-  it("the fill and text color come from matchupSlots for all 64 slot pairs, including a home team moved off its own slot", () => {
+  it("the fill and text color are each team's own for all 64 slot pairs, home always, and the road white with its road ink for an away team that clashes", () => {
     expect(withBoth).toBeDefined();
     const ev = withBoth as PlayEvent;
-    let moved = 0;
+    let white = 0;
     for (let a = 0; a < 8; a++)
       for (let hm = 0; hm < 8; hm++) {
         const m = { ...g.matchup, away: { ...g.matchup.away, index: a }, home: { ...g.matchup.home, index: hm } };
-        const slots = matchupSlots(a, hm);
-        if (slots.home !== hm) moved++;
+        const slots = { away: a, home: hm };
+        const clash = clashes(a, hm);
+        if (clash) white++;
         const h = appHarness({ matchup: m, human: g.human });
         h.call("setPlayText", h.game, ev);
         const card = h.call<FakeEl>("fullLastPlayCard", h.game);
@@ -165,14 +166,16 @@ describe("text.teamChip on the Last play card: color, scope, not a control", () 
         got.forEach((el, i) => {
           const team = want[i]?.team as Team;
           const slot = slots[team];
-          expect(el.style["background"]).toBe(SWATCHES[slot]);
-          expect(el.style["color"]).toBe(TEAM_OUTLINE[slot]);
+          const road = clash && team === "away";
+          expect(el.style["background"]).toBe(road ? ROAD_WHITE : SWATCHES[slot]);
+          expect(el.style["color"]).toBe(road ? TEAM_ROAD_INK[slot] : TEAM_OUTLINE[slot]);
           // ring tier: the dark class exactly when the slot's outline is the light line color
-          expect(el.has("dark"), `slot ${slot}`).toBe(TEAM_OUTLINE[slot] === COLOR.line);
-          expect(el.classes.every((k) => k === "team-chip" || k === "dark")).toBe(true);
+          expect(el.has("dark"), `slot ${slot}`).toBe(!road && TEAM_OUTLINE[slot] === COLOR.line);
+          expect(el.has("road")).toBe(road);
+          expect(el.classes.every((k) => k === "team-chip" || k === "dark" || k === "road")).toBe(true);
         });
       }
-    expect(moved).toBeGreaterThan(0);
+    expect(white).toBe(26);
   });
 
   it("the fill is the opaque slot hex: no alpha, no gradient, no shadow inline", () => {

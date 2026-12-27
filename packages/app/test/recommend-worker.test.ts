@@ -11,7 +11,7 @@ import { isFromWorker, isToWorker } from "../src/engine/messages";
 import { Session, prepare } from "../src/engine/session";
 import type { FromWorker } from "../src/engine/protocol";
 import type { DecisionRequest } from "../src/engine/types";
-import { loadStaffData } from "../../../scripts/recommend/data";
+import { loadStaffConfig, loadStaffData } from "../../../scripts/recommend/data";
 import { openFranchise, playFranchise, playQuick, repoFetch, savedFranchise, startWorker, type TestWorker } from "./worker-harness";
 import { prepared, scriptedAnswer } from "./support";
 
@@ -166,8 +166,8 @@ describe("Franchise mode", () => {
 
 describe("F3: resume gives the same advice", () => {
   it.each(["offenseCall", "defenseCall", "try", "continue"] as const)("on a pending %s", (kind) => {
-    // Seed 1's home team scores a touchdown.
-    const seed = kind === "try" ? 1 : 21;
+    // A seed whose home team scores a touchdown.
+    const seed = kind === "try" ? 2 : 21;
     let n = 0;
     const s = playUntil(start(w, seed, "home"), seed, (r) => r.kind === kind && ++n === (kind === "try" ? 1 : 6));
     const before = w.recommend(seqOf(s));
@@ -237,7 +237,8 @@ describe("the data's own bundle", () => {
       vi.stubGlobal("fetch", was);
     }
   };
-  const files = Object.values(RECOMMEND_FILES).map(([f]) => f);
+  // The staff file is game data since AI teams call through it (coach-styles.test.ts).
+  const files = [RECOMMEND_FILES.config, RECOMMEND_FILES.reasons].map(([f]) => f);
 
   it("is in no hash, so a change makes no save read as older", async () => {
     const base = await withFetch({}, () => loadData(() => {}));
@@ -254,7 +255,7 @@ describe("the data's own bundle", () => {
 
   it.each(files)("%s broken: a warning that names it, and null", async (file) => {
     warned.mockImplementationOnce(() => {});
-    expect(await withFetch({ [file]: "{}" }, () => loadRecommendFiles(prepared().data))).toBeNull();
+    expect(await withFetch({ [file]: "{}" }, () => loadRecommendFiles(prepared().data, loadStaffConfig()))).toBeNull();
     expect(warned).toHaveBeenCalledTimes(1);
     expect(String(warned.mock.calls[0]?.[0])).toContain(file);
     warned.mockClear();
