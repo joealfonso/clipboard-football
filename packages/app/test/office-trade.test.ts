@@ -48,6 +48,8 @@ const front = (r: OfficeRig): Front => r.stack.find((o) => o.id === "trade")?.["
 const lines = (r: OfficeRig): { p: PlayerView }[] => r.hh.call("tradeSideLines", front(r), front(r).side);
 const who = (r: OfficeRig): { p: PlayerView; off: string | null; cut?: boolean }[] => r.hh.call("whoLines", r.top);
 const proposed = (r: OfficeRig): unknown[] => r.asked.filter((q) => q.op === "proposeTrade").map((q) => (q as { offer: unknown }).offer);
+/** Later than a second press of the last key could be: his next one counts. */
+const later = (r: OfficeRig): void => void Object.assign(r.hh.app, { cutAt: null });
 const press = async (r: OfficeRig, k: string, repeat = false): Promise<void> => {
   r.hh.call("onKey", { key: k, repeat, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
   await r.settle();
@@ -87,6 +89,7 @@ async function mark(r: OfficeRig, id: string): Promise<void> {
   await r.key("Home");
   for (let i = who(r).findIndex((l) => l.p.id === id); i > 0; i--) await r.key("ArrowDown");
   await r.key("Enter");
+  if (r.top.id === "trade") later(r);
 }
 /** Everything he can see, hear or that is kept. */
 const said = (r: OfficeRig): string => [r.html(), r.status, ...r.spoken, JSON.stringify(r.hh.call("screenModel"))].join("\n");
@@ -401,6 +404,227 @@ describe("a trade whose save fails", () => {
   });
 });
 
+describe("a second press of the key that cut or marked a man", () => {
+  /** On a clock the test moves. */
+  async function clocked(run: (wait: (ms: number) => void) => Promise<void>): Promise<void> {
+    let now = 50_000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      await run((ms) => void (now += ms));
+    } finally {
+      clock.mockRestore();
+    }
+  }
+  /** Tab to a legend button, or a row, and press a key on it. */
+  const focus = (r: OfficeRig, key: string): void => {
+    const el = (r.frame().querySelectorAll("button") as unknown as FakeEl[]).find((b) => b.attrs.get("data-key") === key) as FakeEl;
+    (r.hh.app as unknown as { root: { menu: FakeEl } }).root.menu.replaceChildren(el);
+    (document as unknown as { activeElement: unknown }).activeElement = el;
+    Object.assign(r.hh.app, { tabFocus: true });
+  };
+  const blur = (r: OfficeRig): void => {
+    (document as unknown as { activeElement: unknown }).activeElement = null;
+    Object.assign(r.hh.app, { tabFocus: false });
+  };
+
+  it.each([" ", "Enter", "1", "p", "u", "c", "s"])("Who goes for a trade, then %j 180 ms later does nothing; after half a second it works", async (k) => {
+    await clocked(async (wait) => {
+      const d = deal(plain, 1, 2);
+      const r = await toTrade(plain, d.partner);
+      await add(r, "user", ...d.give);
+      await add(r, "partner", ...d.get);
+      await r.key("c");
+      wait(600);
+      await r.key("Home");
+      for (let i = who(r).findIndex((l) => l.p.id === d.cut[0]); i > 0; i--) await r.key("ArrowDown");
+      focus(r, "Enter");
+      await r.key(" ");
+      blur(r);
+      expect([r.top.id, front(r).offer.cuts]).toEqual(["trade", d.cut]);
+      const was = structuredClone([front(r).offer, (front(r) as unknown as { unit: unknown }).unit]);
+      wait(180);
+      await r.key(k);
+      expect([r.top.id, [front(r).offer, (front(r) as unknown as { unit: unknown }).unit], proposed(r)]).toEqual(["trade", was, []]);
+      wait(400);
+      await r.key(" ");
+      expect(proposed(r)).toHaveLength(1);
+    });
+  });
+
+  it("the press that opens Who goes, pressed again, marks nobody", async () => {
+    await clocked(async (wait) => {
+      const d = deal(plain, 1, 2);
+      const r = await toTrade(plain, d.partner);
+      await add(r, "user", ...d.give);
+      await add(r, "partner", ...d.get);
+      focus(r, "C");
+      await r.key(" ");
+      blur(r);
+      wait(180);
+      await r.key("Enter");
+      expect([r.top.id, front(r).offer.cuts ?? []]).toEqual(["whoGoes", []]);
+      wait(400);
+      await r.key("Enter");
+      expect([r.top.id, front(r).offer.cuts?.length]).toEqual(["trade", 1]);
+    });
+  });
+
+  it("a key button the keyboard reached is pressed once, with no click of its own besides", async () => {
+    const r = await toTrade(plain, "T06");
+    const was = structuredClone((front(r) as unknown as { unit: Record<string, number> }).unit);
+    focus(r, "U");
+    const el = document.activeElement as unknown as FakeEl;
+    let clicks = 0;
+    el.addEventListener("click", () => void clicks++);
+    await r.key(" ");
+    blur(r);
+    expect([(front(r) as unknown as { unit: Record<string, number> }).unit, clicks]).toEqual([{ ...was, user: (was["user"] ?? 0) + 1 }, 0]);
+  });
+
+  it("the sheet's Cut him, then Space or a letter 180 ms later opens nothing", async () => {
+    for (const k of [" ", "m", "Enter"])
+      await clocked(async (wait) => {
+        const r = (await new OfficeRig(prep).load(structuredClone(plain))) as OfficeRig;
+        await r.key("3");
+        await r.key("ArrowDown");
+        await r.key("Enter");
+        await r.key("c");
+        expect(r.top.id).toBe("moveSheet");
+        wait(600);
+        await r.key("1");
+        expect([r.top.id, r.state.rosters[ME]?.length]).toEqual(["fRoster", 52]);
+        wait(180);
+        await r.key(k);
+        expect([r.top.id, r.asked.filter((q) => q.op === "makeMove" || q.op === "moveUpDepth").length]).toEqual(["fRoster", 1]);
+        wait(400);
+        await r.key("Enter");
+        expect(r.top.id).toBe("fCard");
+      });
+  });
+});
+
+describe("from Propose until the trade is saved", () => {
+  /** Proposed and accepted, its save not answered yet. */
+  async function saving(): Promise<{ r: OfficeRig; d: ReturnType<typeof deal>; was: OfferDraft; settle: (ok: boolean) => Promise<void> }> {
+    const d = deal(plain, 1, 2);
+    const r = await toTrade(plain, d.partner);
+    await add(r, "user", ...d.give);
+    await add(r, "partner", ...d.get);
+    await mark(r, d.cut[0] as string);
+    const was = structuredClone(front(r).offer);
+    let end: (ok: boolean) => void = () => undefined;
+    const real = r.hh.app["storeFranchise"];
+    Object.assign(r.hh.app, {
+      storeFranchise: (_save: unknown, failed: () => string, done: () => void) => {
+        end = (ok) => {
+          Object.assign(r.hh.app, { storeFranchise: real });
+          if (ok) done();
+          else Object.assign(r.hh.app, { status: failed() });
+        };
+      },
+    });
+    await r.key(" ");
+    expect(r.text()).toContain("The trade is made.");
+    return {
+      r, d, was,
+      settle: async (ok) => {
+        end(ok);
+        await r.settle();
+      },
+    };
+  }
+  const WORDS = "Couldn't save. The trade wasn't made.";
+
+  it("no trade action works, Who goes can't open, the highlight moves, and a failure gives back the exact offer", async () => {
+    const { r, d, was, settle } = await saving();
+    const after = structuredClone(front(r).offer);
+    const sent = r.asked.length;
+    for (const k of ["Enter", "Tab", "ArrowRight", "u", "c", "p", " "]) {
+      await r.key(k);
+      expect([r.top.id, front(r).offer, front(r).side], k).toEqual(["trade", after, "user"]);
+      if (k !== "Tab") expect(r.status, k).toMatch(/still working on the trade\.$/i);
+    }
+    for (const x of ["P", "Enter", "Tab", "U", "C", "Space"]) r.hh.call("pick", x);
+    expect([r.top.id, front(r).offer, r.asked.length]).toEqual(["trade", after, sent]);
+    const sel = front(r).sel.user;
+    await r.key(sel === 0 ? "ArrowDown" : "ArrowUp");
+    expect(front(r).sel.user).not.toBe(sel);
+    await settle(false);
+    expect(front(r).offer).toEqual(was);
+    // The preview and the rosters asked about again are in: nothing has taken the words' place.
+    expect(front(r).preview?.answer).toBeDefined();
+    expect([r.status, r.spoken.at(-1)]).toEqual([WORDS, WORDS]);
+    expect(r.state.rosters[ME]).toEqual(plain.rosters[ME]);
+    await r.key("ArrowDown");
+    expect(r.status).toBe("");
+    await r.key(" ");
+    expect(proposed(r)).toHaveLength(2);
+    expect(proposed(r)[1]).toEqual({ partner: d.partner, give: d.give, get: d.get, cuts: d.cut });
+  });
+
+  it("once it is saved the actions work, and nothing says it is still working", async () => {
+    const { r, settle } = await saving();
+    await r.key("u");
+    expect(r.status).toBe("Still working on the trade.");
+    await settle(true);
+    expect(r.status).toBe("");
+    await r.key("Enter");
+    expect(front(r).offer.give).toHaveLength(1);
+  });
+
+  it("Back works: a failure shows where he is, and Trades opens on the offer once", async () => {
+    const { r, was, settle } = await saving();
+    await r.key("Escape");
+    expect(r.top.id).toBe("office");
+    await settle(false);
+    expect([r.top.id, r.status, r.spoken.at(-1)]).toEqual(["office", WORDS, WORDS]);
+    await r.key("1");
+    expect([r.top.id, front(r).offer, r.row("Space").on]).toEqual(["trade", was, true]);
+    expect(front(r).user?.playerCount).toBe(53);
+    await r.key("Escape");
+    await r.key("1");
+    expect(r.top.id).toBe("tradePartner");
+  });
+
+  it("Back before the answer: the answer shows where he is", async () => {
+    const r = await toTrade(plain, "T06");
+    const best = everyone(sum(plain, "T06")).filter((p) => p.position === "WR").sort((a, b) => b.overall - a.overall)[0] as PlayerView;
+    await add(r, "user", everyone(sum(plain, ME)).filter((p) => p.position === "WR").at(-1)?.id as string);
+    await add(r, "partner", best.id);
+    r.holdBack = "proposeTrade";
+    await r.key(" ");
+    await r.key("Escape");
+    expect(r.top.id).toBe("office");
+    r.release();
+    await r.settle();
+    expect(r.status).toMatch(/say no\. It doesn't add enough value for them\.$/);
+    await r.key("1");
+    expect(r.top.id).toBe("tradePartner");
+  });
+});
+
+describe("over 53, said once", () => {
+  it("the page shows the sentence once, the status stays empty until an off press, and speech says it once each time he goes over", async () => {
+    const d = deal(plain, 1, 3);
+    const r = await toTrade(plain, d.partner);
+    await add(r, "user", ...d.give);
+    await add(r, "partner", d.get[0] as string);
+    r.spoken.length = 0;
+    const one = "Choose 1 player to cut to stay at 53.";
+    await add(r, "partner", d.get[1] as string);
+    expect([r.status, r.text().split(one).length - 1, r.spoken.filter((x) => x === one).length]).toEqual(["", 1, 1]);
+    await r.key(" ");
+    expect(r.status).toContain("hoose 1 player to cut");
+    await add(r, "partner", d.get[1] as string);
+    await add(r, "partner", d.get[1] as string);
+    expect(r.spoken.filter((x) => x === one)).toHaveLength(2);
+    // Two over: one man marked leaves the same sentence, not said again.
+    await add(r, "partner", d.get[2] as string);
+    await mark(r, d.cut[0] as string);
+    expect(r.spoken.filter((x) => x === "Choose 2 players to cut to stay at 53.")).toHaveLength(1);
+  });
+});
+
 describe("SA17: touch alone, on a phone", () => {
   type Find = (f: FakeEl) => FakeEl | undefined;
   it("a 1 for 2 at 53, each tap doubled", async () => {
@@ -486,6 +710,7 @@ describe("SA17: touch alone, on a phone", () => {
     // Nor does the second Enter behind the last mark add or drop a player.
     await mark(r, d.cut[1] as string);
     expect(r.top.id).toBe("trade");
+    Object.assign(r.hh.app, { cutAt: performance.now() });
     const was = structuredClone(front(r).offer);
     await press(r, "Enter");
     expect(front(r).offer).toEqual(was);

@@ -108,13 +108,14 @@ Save fails: "Couldn't save. L. Moss wasn't signed." "Couldn't save. T. Nash wasn
 - 1 to 3 a side, any counts. `C` **Who goes?**, action `tradeCuts`, sits between Unit and Propose.
 - `over = max(0, his playerCount - give + get - rounds)`. `C` is off with "nobody has to go" when `over` is 0. Its note is "1 to cut", then "R. Pell".
 - Who goes leaves out the men he is giving. Counts are after the trade and the cuts already marked. Enter marks a man, "You cut him" in the last column. When `over` men are marked, it closes. Enter on a marked man ("Keep him") unmarks him. Marking one more replaces the oldest mark. He can't mark a man whose loss leaves a position short, or when the cuts left couldn't bring a position back under its most.
-- For half a second after Who goes opens, a tap on a man does nothing, and a second press on the man just marked does nothing. For half a second after it closes, no tap on the trade screen counts but Back, nor a second Enter.
+- For half a second after Who goes opens, a tap on a man does nothing, and a second press on the man just marked does nothing. For half a second after it closes, no tap on the trade screen counts but Back, and no key that acts there: only the arrows, Page Up and Down, Home, End, Tab and Esc. The same keys are held back after a cut or a signing. The Space or Enter that opened Who goes from its button marks nobody when pressed again.
 - `OfferDraft` gains optional `cuts`. `tradeOffer` adds `cuts` only when there are some. If `over` falls, the newest marks go first. A marked man added to "You give" loses his mark. Each change asks for a new preview and clears the answer.
 - The offer shows "You cut: R. Pell, WR 58" under You give. On his roster the last column reads "You cut him".
-- Beside Propose, over 53: PR 69's sentence, "Choose 1 player to cut to stay at 53."
+- Beside Propose, over 53: PR 69's sentence, "Choose 1 player to cut to stay at 53." It shows there only. The status line stays empty until he presses something that is off, and the live region says the sentence once when the offer goes over.
 - After lines add "You'd have 52 players." when he ends under 53, and "They'd cut J. Hale." or "They'd sign K. Dunn." from `preview.moves`. Section 7 says when these are hidden.
 - `tradeWarning` gets `[...give, ...cuts]`. The accepted line adds the cuts: "The trade is made. You cut R. Pell."
-- From Propose until the trade is saved, the other actions wait, as for a move. If the save fails, both teams, the picks and the cuts go back: "Couldn't save. The trade wasn't made." With roster moves off, a failed save reads as today.
+- From Propose until the trade is saved, every trade action waits: adding or removing a player, partner, other side, unit, cuts and Propose. A press does nothing but show "Still working on the trade." Only moving the highlight and Back work, so Who goes is never open when a save fails. The hub's and Front office's actions wait as for a move.
+- If the save fails, both teams and the exact offer he proposed are back: "Couldn't save. The trade wasn't made." It stays on the page and in the live region until his next action; the new preview says nothing over it. If he went back meanwhile, he sees it on the screen he is on, and Trades opens on that offer once. An answer that comes after he went back shows there too. With roster moves off, a failed save reads as today.
 - The help line becomes: "How the trade model values your roster before and after. What they need to say yes is not shown." It is true with opinions on or off.
 ### 4.8 Focus, touch, phone
 - Tables have one tab stop, `aria-activedescendant`, and the legend buttons after it. A row tap highlights and acts, as Roster does. All targets are 44 px on phones.
@@ -165,7 +166,7 @@ The app doesn't turn opinions on in slice A. A save that has them must still not
 - `meterValues` stays null when the partner's number is null, as an existing test pins. `ownGap` gives his number then, and the meter shows his side only: no word, nickname or bar for them, and the accessible name ends after his number. "They gain" and "They lose" are gone, as Joseph approved. "Not asked" is slice B.
 - The trade log leaves out `partnerGap` and `meterWord`.
 - `PROPOSABLE` gains `notAsked` and `refused`. `answerLines` handles both forms of `accepted`.
-- **Before Propose, hide the partner's after line and its cuts and signings.** The playtest on PR 69 found those names change with the team's opinion. After a yes, name them: "They cut J. Hale."
+- **Before Propose, hide the partner's after line and its cuts and signings.** The playtest on PR 69 found those names change with the team's opinion. After a yes, name them: "They cut J. Hale." If its save fails, those names go with the answer.
 - Never show or log `tradeProposed.trade.answer`, or a refusal's `reason`.
 ## 8. Your guy
 Cutting him clears the project and keeps his used trainings used. The engine then reports him as `tradedAway` and the hub would say "Okafor was traded". With `movesOn()`, `hubGuy` says "Okafor is gone. Pick your guy", which is true for a cut or a trade and after a reload. That is only for a guy who had trained: the save keeps nothing of one who hadn't, so the hub says "Pick your guy" then, before a reload too (ruled 2026-12-26). With the switch off the words don't change.

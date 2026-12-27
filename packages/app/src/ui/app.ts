@@ -309,7 +309,7 @@ import { at as atKeys, timeline, type Timeline, type TimelineCtx } from "./timel
 import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presnap";
 
 /** The season actions that change the franchise or leave it: they wait for the save of a training, a depth change or a roster move to settle. */
-const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|tradePropose|hubOffice|officeFree|moveSign|fCut|moveDo|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
+const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|hubOffice|officeFree|moveSign|fCut|moveDo|franchiseExit|start|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
@@ -544,6 +544,9 @@ interface TradeFront {
   waiting: boolean;
   /** FR18: the code of the no just given; what he does next is logged once. */
   afterNo: string | null;
+  /** With roster moves on: the last reason the offer couldn't be made, as said, and the preview that says none. */
+  saidOff?: string | null;
+  quietId?: number;
 }
 
 /** F8's views per tab (V cycles them): Standings, Schedule; Bracket has one; Teams' V is the sort (TEAMS_SORTS). */
@@ -572,6 +575,8 @@ interface WeekRun {
 
 /** The season while a franchise past its draft is open (slice 3): the worker's latest replies. */
 interface SeasonFront {
+  /** An offer whose trade couldn't be saved after he left the trade screen: Trades opens on it. */
+  tradeKept?: TradeFront;
   view: SeasonView | null;
   standings: Standings | null;
   bracket: Bracket | null;
@@ -3388,11 +3393,15 @@ export class App {
   /** When the last cut or signing closed its screen, until another key is pressed; null after that. */
   private cutAt: number | null = null;
 
-  /** The press that cut or signed a man, still held or pressed a second time, does nothing more: not on the screen it was made on, nor on the list it goes back to. */
+  /**
+   * The press that cut or signed a man, or marked one to go, still held or pressed a second time, does
+   * nothing more: not on the screen it was made on, nor on the one it goes back to. Every key that could
+   * act there counts; one that only moves about, Tab and Esc are his next press.
+   */
   private leftoverCut(e: KeyboardEvent): boolean {
     if (e.repeat && e.key === "1" && this.top()?.id === "moveSheet") return true;
     if (this.cutAt == null) return false;
-    if (/^(1|Enter|s)$/i.test(e.key) && (e.repeat || performance.now() - this.cutAt < SECOND_PRESS_MS)) return true;
+    if (!/^(Arrow|Page|Home|End|Tab|Escape|F\d)/.test(e.key) && (e.repeat || performance.now() - this.cutAt < SECOND_PRESS_MS)) return true;
     this.cutAt = null;
     return false;
   }
@@ -3476,9 +3485,6 @@ export class App {
   private tradeChanged(t: TradeFront, offer: OfferDraft): void {
     t.offer = this.movesOn() ? fitCuts(offer, overBy(offer, t.user, this.fr.league?.rounds ?? 0)) : offer;
     t.answer = null;
-    // A Propose kept until a save settles was for the offer before.
-    const hold = this.fr.season?.saveHold;
-    if (hold !== undefined) hold.next = hold.next.filter((n) => n.action !== "tradePropose");
     this.requestPreview(t);
   }
 
@@ -3753,8 +3759,6 @@ export class App {
   private holdAction(top: Overlay, action: string): boolean {
     const hold = this.fr.season?.saveHold;
     if (hold === undefined || !WAITS_FOR_SAVE.test(action)) return false;
-    // A second Propose while the answer is out is not kept: the trade screen says it is waiting.
-    if (top.id === "trade" && top.t.waiting) return false;
     const next = { top, action };
     hold.next = action === "fMoveUp" && hold.next.every((n) => n.action === "fMoveUp") ? [...hold.next, next] : [next];
     this.status = hold.words.waiting;
@@ -3768,10 +3772,10 @@ export class App {
     if (s === null) return;
     if (intent === "heldRevert") {
       const undone = s.saveHold;
-      if (undone?.team !== undefined) {
+      if (undone?.team !== undefined || undone?.trade !== undefined) {
         // His team is the one before the move at once: nothing may read the undone one. What was
         // pressed meanwhile was pressed on it, so it is dropped, and the line still says what failed.
-        s.mine = undone.team;
+        if (undone.team !== undefined) s.mine = undone.team;
         undone.next = [];
         this.status = undone.words.failed;
       }
@@ -3814,7 +3818,13 @@ export class App {
     const s = this.fr.season;
     const [next, ...rest] = s?.saveHold?.next ?? [];
     if (s === null) return;
+    const traded = s.saveHold?.trade !== undefined;
     s.saveHold = undefined;
+    if (traded) {
+      // The trade screen's rows come back on, and it no longer says it is working.
+      if (/^(\w[\w ?]*: )?still working on the trade\.$/i.test(this.status)) this.status = "";
+      this.render();
+    }
     if (next === undefined || this.top() !== next.top) return;
     // A held press may have become impossible since (he is first now): it says why, as a press does.
     const row = this.screenModel()?.rows.find((r) => r.action === next.action);
@@ -4701,6 +4711,14 @@ export class App {
     const me = this.userTeamId();
     const s = this.fr.season;
     if (me === null || s === null) return;
+    const kept = s.tradeKept;
+    if (kept !== undefined) {
+      delete s.tradeKept;
+      this.tradeLog({ event: "open" });
+      this.openOverlay({ id: "trade", t: kept });
+      this.askTrade(kept);
+      return;
+    }
     const t: TradeFront = { offer: emptyOffer(null), side: "user", unit: { user: 0, partner: 0 }, sel: { user: 0, partner: 0 }, scroll: { user: 0, partner: 0 }, user: null, partner: null, preview: null, previewId: 0, answer: null, waiting: false, afterNo: null };
     this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
     // The partner list's averages: the league's summaries as they stand (an accepted trade asks again).
@@ -4758,8 +4776,10 @@ export class App {
     const unit = TRADE_UNIT_WORD[TRADE_UNITS[t.unit[t.side]] ?? "offense"];
     const lines = this.tradeSideLines(t, t.side);
     const roster = t.side === "user" ? t.user : t.partner;
-    const toggleOff = t.offer.partner === null && t.side === "partner" ? "choose a team to trade with" : roster === null ? "loading the roster" : lines.length === 0 ? "no players in this unit" : null;
-    return tradeScreen({ partner: t.offer.partner === null ? null : this.seasonNick(t.offer.partner), unit, proposeOff: this.tradeProposeOff(t), toggleOff, ...(this.movesOn() ? { cuts: this.tradeCutsRow(t) } : {}) });
+    // The trade is made but not saved: what follows waits.
+    const saving = !t.waiting && this.fr.season?.saveHold?.trade !== undefined ? "still working on the trade" : null;
+    const toggleOff = saving !== null ? saving : t.offer.partner === null && t.side === "partner" ? "choose a team to trade with" : roster === null ? "loading the roster" : lines.length === 0 ? "no players in this unit" : null;
+    return tradeScreen({ partner: t.offer.partner === null ? null : this.seasonNick(t.offer.partner), unit, proposeOff: saving ?? this.tradeProposeOff(t), toggleOff, ...(this.movesOn() ? { cuts: saving === null ? this.tradeCutsRow(t) : { off: saving } } : {}) });
   }
 
   /** The trade screen's Who goes row: why it is off, or who goes so far. */
@@ -4774,29 +4794,27 @@ export class App {
     return (t.offer.cuts ?? []).flatMap((id) => users.get(id) ?? []);
   }
 
-  /** A trade whose save failed: both rosters, the offer and its marks as they were when he proposed, asked about again. An offer begun since keeps the picks that still stand. */
+  /** A trade whose save failed: both rosters, the offer and its marks as they were when he proposed. If he has left the screen, Trades opens on it. */
   private tradeUndone({ t, was }: NonNullable<SaveHold["trade"]>): void {
-    const begun = !offerEmpty(t.offer);
-    if (!begun) {
-      t.offer = was.offer;
-      t.side = was.side;
-      Object.assign(t.sel, was.sel);
-    }
-    const facts = { ...t.facts };
-    t.user = was.user;
-    delete facts.user;
-    if (was.facts?.user !== undefined) facts.user = was.facts.user;
-    if (t.offer.partner === was.offer.partner) {
-      t.partner = was.partner;
-      delete facts.partner;
-      if (was.facts?.partner !== undefined) facts.partner = was.facts.partner;
-    }
-    t.facts = facts;
-    this.tradeChanged(t, keepOnRoster(t.offer, t.user, t.partner).offer);
+    if (was.facts === undefined) delete t.facts;
+    Object.assign(t, was, { sel: { ...was.sel }, answer: null });
+    if (this.stack.some((o) => o.id === "trade" && o.t === t)) this.askTrade(t);
+    else this.ensureSeason().tradeKept = t;
+  }
+
+  /** Asks again about an offer put back: its rosters, the league's averages and its preview, which says nothing over the failed save's words. */
+  private askTrade(t: TradeFront): void {
+    this.requestPreview(t);
+    t.quietId = t.previewId;
     const me = this.userTeamId();
     if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
     if (t.offer.partner !== null) this.frSend({ op: "teamSummary", teamId: t.offer.partner }, "tradePartnerSummary");
     this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
+  }
+
+  /** Why no trade action works now: the answer is out or, in a franchise with roster moves, the trade is not saved yet. Null when they do. */
+  private tradeBusy(t: TradeFront): string | null {
+    return t.waiting ? "Waiting for the answer..." : (this.fr.season?.saveHold?.words.waiting ?? null);
   }
 
   /** Asks evaluateTrade for the offer as it stands (F10: after each change); nothing to ask with no partner or an empty offer. */
@@ -4837,8 +4855,8 @@ export class App {
   }
 
   /** A trade action pressed while the answer is out: nothing happens, the status line says why. */
-  private tradeWaiting(): true {
-    this.status = "Waiting for the answer...";
+  private tradeWaiting(why = "Waiting for the answer..."): true {
+    this.status = why;
     this.renderStatus();
     return true;
   }
@@ -4846,7 +4864,10 @@ export class App {
   /** The trade screen's row actions (pickRow, legend buttons). True when handled. */
   private tradeAct(top: Overlay, a: string): boolean {
     // While proposeTrade is out every trade action waits, keys and pointer alike (F10 States).
-    if ((top.id === "trade" || top.id === "tradePartner") && top.t.waiting && a.startsWith("trade")) return this.tradeWaiting();
+    if ((top.id === "trade" || top.id === "tradePartner") && a.startsWith("trade")) {
+      const busy = this.tradeBusy(top.t);
+      if (busy !== null) return this.tradeWaiting(busy);
+    }
     if (top.id === "tradePartner") {
       if (a !== "tradePartnerPick") return false;
       const p = this.partnerOrder()[top.sel];
@@ -4928,9 +4949,11 @@ export class App {
       return true;
     };
     // Waiting for the answer: keys are ignored (F10 States).
-    if (t.waiting) {
+    // With roster moves on the highlight still moves and Esc still goes back, until the trade is saved.
+    const busy = this.tradeBusy(t);
+    if (busy !== null && !(this.movesOn() && /^(ArrowUp|ArrowDown|Page|Home|End|Escape)/.test(k))) {
       if (k === "Tab") return false;
-      this.tradeWaiting();
+      this.tradeWaiting(busy);
       return done();
     }
     const n = this.tradeSideLines(t, t.side).length;
@@ -5044,9 +5067,15 @@ export class App {
         t.preview = res.preview;
         const a = res.preview.answer;
         if (appFault(a)) console.error(`Trade offer the screen should not build: ${JSON.stringify(a)}`);
-        // Not legal: the sentence in the status line too (F10 States).
+        // Not legal: the sentence in the status line too (F10 States), with roster moves off.
         const off = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0);
-        if (off !== null) this.status = off;
+        if (!this.movesOn()) {
+          if (off !== null) this.status = off;
+          return false;
+        }
+        // The offer area shows it already, so it is only said, once until the reason changes.
+        if (off !== null && off !== t.saidOff && id !== t.quietId) this.say(off);
+        t.saidOff = off;
         return false;
       }
       default:
@@ -5092,7 +5121,11 @@ export class App {
     const lines = answerLines(a, this.seasonNick(partner), extra);
     // Polite live region: both lines (Accessibility), wherever the player is.
     if (lines !== null) this.say(`${lines.result} ${lines.body}`);
-    if (!open) return false;
+    if (!open) {
+      // He went back before the answer: it shows on the screen he is on.
+      if (this.movesOn() && lines !== null) this.status = `${lines.result} ${lines.body}`;
+      return false;
+    }
     if (lines === null) {
       // Closed or not legal between the preview and the press: the sentence, nothing changed.
       this.status = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0) ?? "Nothing changed.";
@@ -5292,8 +5325,9 @@ export class App {
               onRow: (i) => {
                 // The second tap of the one that closed Who goes.
                 if (this.moveScreen != null && this.moveScreen.top === this.top() && performance.now() - this.moveScreen.at < SECOND_PRESS_MS) return;
-                if (t.waiting) {
-                  this.tradeWaiting();
+                const busy = this.tradeBusy(t);
+                if (busy !== null) {
+                  this.tradeWaiting(busy);
                   return;
                 }
                 t.side = which;
@@ -6422,7 +6456,12 @@ export class App {
       if (f !== null && this.root.menu.contains(f)) {
         e.preventDefault();
         const key = f.dataset["key"];
-        if (key !== undefined) this.pick(key);
+        if (key !== undefined) {
+          this.pick(key);
+          // The press that opened a trade's Who goes, pressed again, marks nobody.
+          const opened = this.top();
+          if (opened?.id === "whoGoes" && opened.trade !== undefined && key === "C") this.cutAt = performance.now();
+        }
         // A control with no key of its own (the phone draft room's Previous, Next, Sort and Close) hears its click.
         else f.click();
         return;
@@ -6744,7 +6783,7 @@ export class App {
       case "back":
         if (top.id === "saveError") this.stack = [{ id: "title" }];
         // F10: nothing leaves the trade screen while its answer is out (the pointer included).
-        if ((top.id === "trade" || top.id === "tradePartner") && top.t.waiting) {
+        if ((top.id === "trade" || top.id === "tradePartner") && top.t.waiting && !this.movesOn()) {
           this.tradeWaiting();
           return;
         }
