@@ -9,7 +9,7 @@
 import type { ReasonsConfig, ReasonText, Recommendation, RecommendedCall } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../engine/types";
 import { homeReason, reasonProblem, type ReasonFacts } from "./advice";
-import { pathLegal } from "./recent";
+import { pathLegal, pathOf } from "./recent";
 
 /** Off until the whole slice is built (step 7). Nothing asks for advice and no screen changes while it is off. */
 export const HOME_ON: boolean = false;
@@ -67,14 +67,27 @@ function playText(call: RecommendedCall, { labels, presetPackage }: PickWords): 
 
 type Option = Recommendation["plays"][number];
 
+/** Whether the answer makes the very call Home names; each part of the call has to be on its path. */
+function pathMakes(path: readonly string[], call: RecommendedCall, req: DecisionRequest): boolean {
+  // A preset's path is its package, then the preset (pathLegal has the package lead to it).
+  if (call.side === "defense") return req.kind === "defenseCall" && path.length === 2 && path[1] === call.call;
+  if (req.kind !== "offenseCall" && req.kind !== "try") return false;
+  const two = req.kind === "try";
+  if (two !== (call.call === "goForTwo") || two !== (call.twoPointPlay !== undefined)) return false;
+  const inner = pathOf({ ...call, call: call.twoPointPlay ?? call.call }, req);
+  const want = inner === null ? null : two ? ["goForTwo", ...inner] : inner;
+  return want !== null && want.length === path.length && want.every((id, i) => id === path[i]);
+}
+
 /** Fourth down (FS4): the decision's options are the picks. With only going for it, or nothing, the plays are. */
-function choicesOf(r: Recommendation, req: DecisionRequest, words: PickWords): { readonly option: Option; readonly title: string; readonly sub: string }[] {
+function choicesOf(r: Recommendation, req: DecisionRequest, words: PickWords): { readonly option: Option; readonly title: string; readonly sub: string; readonly named: boolean }[] {
   const options = req.kind === "offenseCall" ? (r.decision?.options ?? []) : [];
-  if (!options.some((o) => o.id !== "go")) return r.plays.map((option) => ({ option, ...playText(option.call, words) }));
+  if (!options.some((o) => o.id !== "go")) return r.plays.map((option) => ({ option, ...playText(option.call, words), named: true }));
   return options.map((option) => {
     const play = playText(option.call, words);
-    if (option.id === "go") return { option, title: "Go for it", sub: `${play.sub}, ${play.title}` };
-    return { option, title: play.title, sub: option.id === "fieldGoal" && req.kind === "offenseCall" ? `${req.fieldGoalYards} yards` : "" };
+    // "Go for it" on a kick, or a punt's choice with a field goal's call, names a call it doesn't make.
+    if (option.id === "go") return { option, title: "Go for it", sub: `${play.sub}, ${play.title}`, named: option.call.side === "offense" && option.call.formation !== undefined };
+    return { option, title: play.title, named: option.call.call === option.id, sub: option.id === "fieldGoal" && req.kind === "offenseCall" ? `${req.fieldGoalYards} yards` : "" };
   });
 }
 
@@ -85,13 +98,13 @@ function reasonLine(title: string, reason: ReasonText, facts: ReasonFacts, warn:
   return `${title}: no reason to show.`;
 }
 
-/** Home's picks for a request: at most three, best first, those the engine wouldn't take now left out. Throws on a reply it can't read. */
+/** Home's picks for a request: at most three, best first, those the engine wouldn't take now, or whose path makes another call, left out. Throws on a reply it can't read. */
 export function readPicks(r: Recommendation, req: DecisionRequest, words: PickWords, warn: (text: string) => void): HomePick[] {
   const facts: ReasonFacts = { reasons: words.reasons, rosters: words.rosters, coach: r.coach };
-  const legal = choicesOf(r, req, words).filter(({ option, title }) => {
-    const ok = pathLegal(option.path, req);
-    if (!ok) warn(`The pick ${title} (${option.path.join(" ")}) isn't legal on request ${req.seq}.`);
-    return ok;
+  const legal = choicesOf(r, req, words).filter(({ option, title, named }) => {
+    const problem = !pathLegal(option.path, req) ? "isn't legal" : !named || !pathMakes(option.path, option.call, req) ? "makes another call" : null;
+    if (problem !== null) warn(`The pick ${title} (${option.path.join(" ")}) ${problem} on request ${req.seq}.`);
+    return problem === null;
   });
   return legal.slice(0, MAX_PICKS).map(({ option, title, sub }, i): HomePick => {
     const confidence = (CONFIDENCE as Readonly<Record<number, HomePick["confidence"] | undefined>>)[option.confidence];

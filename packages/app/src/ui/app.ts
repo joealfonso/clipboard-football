@@ -4926,9 +4926,6 @@ export class App {
   }
 
   private onAdvice(seq: number, advice: Recommendation | null): void {
-    const g = this.game;
-    // What the player did on Home counts, a hover and a held tile included: a late reply then changes nothing.
-    if (g?.menu != null && onHome(g.menu) && (this.highlight !== 0 || this.previewArmed)) this.home?.touch();
     if (this.home?.reply(seq, advice) === true) this.adviceChanged();
   }
 
@@ -4943,7 +4940,13 @@ export class App {
   /** The keys Home reads before the menu does. True when the key is done with. */
   private homeKeyDown(e: KeyboardEvent): boolean {
     const m = this.game?.menu;
-    if (this.home?.on !== true || m == null || this.top()?.id !== "game") return false;
+    if (this.home?.on !== true || m == null) return false;
+    // A held Esc opens the pause menu and stops there: its repeats close nothing over the calling screen either.
+    if (e.repeat && (e.key === "Escape" || e.key === "Backspace")) {
+      e.preventDefault();
+      return true;
+    }
+    if (this.top()?.id !== "game") return false;
     const to = homeKey(e.key, e.repeat, onHome(m), this.currentRows(), this.highlight);
     if (to === null) return false;
     e.preventDefault();
@@ -7238,9 +7241,7 @@ export class App {
       out.push(short ? h("div", { class: "crumb-cell" }, crumbLine, h("p", { class: "crumb-status", "aria-hidden": "true" }), ...cands) : crumbLine);
       if (req.kind === "continue") out.push(h("p", { class: "lineup" }, continueText(req.about, this.textCtx(g))));
       if (req.kind === "challenge") out.push(h("p", { class: "lineup" }, `Close call: ${req.closeCall.question} ${req.challengesLeft} challenge${req.challengesLeft === 1 ? "" : "s"} left; ${req.failedCostsTimeout ? `a failed challenge costs a timeout (${req.timeoutsLeft} left)` : "a failed challenge costs nothing"}.`));
-      let list = menuRows(m, this.menuData(), this.menuExtra(g)).map((r: Row) => (r.on ? r : { ...r, reason: r.reasonText ?? reasonText(r.reason) }));
-      // A first screen's Esc row ("Menu") is the strip's Menu button on a phone; Back rows stay tiles.
-      if (isFirstScreen(m)) list = list.filter((r) => r.key !== "Esc");
+      const list = menuRows(m, this.menuData(), this.menuExtra(g)).map((r: Row) => (r.on ? r : { ...r, reason: r.reasonText ?? reasonText(r.reason) }));
       // A tile's bottom line is the personnel line (formation and package tiles) or the off reason (R3);
       // any other row note moves to the note line (DESIGN.md Call tiles).
       const kind = cardKind(current(m));
@@ -10293,6 +10294,8 @@ export class App {
     this.revealPending = false;
     for (const x of this.container().querySelectorAll<HTMLElement>("button[data-i]")) x.classList.toggle("hl", x.dataset.i === String(this.highlight));
     const g = this.game;
+    // A hover or a held tile on Home is the player's doing: a late reply then changes nothing.
+    if (g?.menu != null && onHome(g.menu) && this.top()?.id === "game" && (this.highlight !== 0 || this.heldKey != null)) this.home?.touch();
     const line = g?.menu != null && onHome(g.menu) ? this.root.panel.querySelector<HTMLElement>(".home-line") : null;
     if (g !== null && line !== null) line.textContent = this.homeText(g);
     this.placeHighlights();
@@ -10457,6 +10460,9 @@ export class App {
     const group = h("div", { class: "rows", role: "group", "aria-label": label }, h("span", { class: "row-hl", "aria-hidden": "true" }));
     for (const i of readingOrder(list)) {
       const r = list[i] as (typeof list)[number];
+      // A first screen's Esc row ("Menu") is the strip's Menu button on a phone; Back rows stay tiles. The
+      // others keep their places in the whole list, which the highlight, the board and the notes go by.
+      if (tiles && menu !== null && isFirstScreen(menu) && r.key === "Esc") continue;
       const b = this.rowButton(r, i, () => (this.animating ? undefined : this.pick(r.key)), tiles);
       b.style.setProperty("--row-i", String(i));
       group.append(b);

@@ -197,6 +197,49 @@ describe("FS-12 and FS-13: replies", () => {
     expect(read([])).toEqual([]);
   });
 
+  it("a pick whose path makes another call is left out, whatever its kind; every real one stays", () => {
+    const said: string[] = [];
+    const warnTo = (t: string): void => void said.push(t);
+    let real = 0;
+    const kinds = new Set<string>();
+    for (const x of seen) {
+      const r = x.recommendation;
+      if (r === null || !HOME_KINDS.includes(x.request.kind)) continue;
+      const words = wordsFor(x);
+      const ofPlays = x.request.kind !== "offenseCall" || !(r.decision?.options ?? []).some((o) => o.id !== "go");
+      const options: Recommendation["plays"] = ofPlays ? r.plays : (r.decision?.options ?? []);
+      expect(readPicks(r, x.request, words, warnTo).length).toBe(options.length);
+      real += options.length;
+      for (const [i, o] of options.entries()) {
+        const other = options.find((p) => p.path.join(" ") !== o.path.join(" "));
+        if (other === undefined) continue;
+        const wrong = options.map((p, j) => (j === i ? { ...p, path: other.path } : p));
+        const bad = ofPlays ? { ...r, plays: wrong } : { ...r, decision: { ...r.decision, options: wrong } };
+        const picks = readPicks(bad as Recommendation, x.request, words, () => undefined);
+        expect(picks.map((p) => p.path), `${x.request.kind}: ${o.path.join(" ")}`).toEqual(options.filter((_, j) => j !== i).map((p) => p.path));
+        kinds.add(ofPlays ? x.request.kind : "fourth down");
+      }
+    }
+    expect(said).toEqual([]);
+    expect(real).toBeGreaterThan(900);
+    expect([...kinds].sort()).toEqual(["defenseCall", "fourth down", "offenseCall", "try"]);
+  });
+
+  it("the same play from another formation, and Go for it on a kick, are left out too", () => {
+    const { recommendation: r, request } = offense();
+    const [x] = r.plays as [Recommendation["plays"][number]];
+    const formations = request.screens.find((s) => s.id === "offense.formation")?.options.map((o) => o.id) ?? [];
+    const path = x.path.map((id, i) => (i === 1 ? (formations.find((f) => f !== id) ?? "") : id));
+    const said: string[] = [];
+    expect(readPicks({ ...r, plays: [{ ...x, path }] }, request, wordsFor(offense()), (t) => void said.push(t))).toEqual([]);
+    expect(said).toEqual([expect.stringContaining("makes another call")]);
+    const fourth = find((y) => y.request.kind === "offenseCall" && (y.recommendation.decision?.options ?? []).some((o) => o.id === "go") && (y.recommendation.decision?.options.length ?? 0) > 1);
+    const options = fourth.recommendation.decision?.options ?? [];
+    const kick = options.find((o) => o.id !== "go");
+    const mixed = options.map((o) => (o.id === "go" && kick !== undefined ? { ...o, call: kick.call, path: kick.path } : o));
+    expect(readPicks({ ...fourth.recommendation, decision: { ...fourth.recommendation.decision, options: mixed } } as Recommendation, fourth.request, wordsFor(fourth), () => undefined).map((p) => p.title)).not.toContain("Go for it");
+  });
+
   it("a reason that fails its check isn't shown, and its pick stays", () => {
     const { rec, r } = open();
     const plays = rec.plays.map((p, i) => (i === 0 ? { ...p, reason: { ...p.reason, template: "situation.other" as const, parts: {} } } : p));

@@ -243,6 +243,36 @@ describe("FS-6 and FS-12: Home opens on All calls and picks move nothing", () =>
     expect([r.screen(), r.shown(), threeKeys(r).length]).toEqual([HOME, "4", 3]);
   });
 
+  it("late, under the pause menu: Home itself is untouched, so the picks are there when it closes", async () => {
+    for (const shown of [false, true]) {
+      const r = await quick(41);
+      r.hold = true;
+      await r.until(onOffense);
+      if (shown) r.key("5");
+      vi.advanceTimersByTime(REPLY_WAIT_MS);
+      r.key("Escape");
+      r.key("ArrowDown");
+      r.hold = false;
+      await r.reply();
+      expect(r.top()).toBe("pause");
+      r.key("Escape");
+      expect([r.screen(), r.shown(), threeKeys(r).length]).toEqual([HOME, "4", shown ? 0 : 3]);
+    }
+  });
+
+  it("late, after the pause menu was used and closed: still untouched", async () => {
+    const r = await quick(41);
+    r.hold = true;
+    await r.until(onOffense);
+    vi.advanceTimersByTime(REPLY_WAIT_MS);
+    r.key("Escape");
+    r.key("ArrowDown");
+    r.key("Escape");
+    r.hold = false;
+    await r.reply();
+    expect([r.screen(), r.shown(), threeKeys(r).length]).toEqual([HOME, "4", 3]);
+  });
+
   it("no reply in 2 s: 4, 5, T and Esc still work, and a late one fills in only an untouched Home", async () => {
     for (const touch of [false, true]) {
       const r = await quick(41);
@@ -315,6 +345,22 @@ describe("FS-2 and FS-3: the keys players use today", () => {
     r.key("Escape");
     for (let i = 0; i < 20; i++) r.key("Escape", true);
     expect([r.screen(), r.top(), r.answers().length]).toEqual([HOME, "game", n]);
+  });
+
+  it("a held Esc on Home opens the pause menu and leaves it open; a new press closes it. With Home off, as today", async () => {
+    for (const on of [true, false]) {
+      const r = await quick(41, on);
+      await r.until(onOffense);
+      r.key("Escape");
+      expect(r.top()).toBe("pause");
+      r.key("Escape", true);
+      expect(r.top()).toBe(on ? "pause" : "game");
+      if (!on) continue;
+      for (let i = 0; i < 20; i++) r.key("Escape", true);
+      expect(r.top()).toBe("pause");
+      r.key("Escape");
+      expect([r.top(), r.screen()]).toEqual(["game", HOME]);
+    }
   });
 
   it("a number, then Enter, sends that pick's own path", async () => {
@@ -393,6 +439,46 @@ describe("a pick on the calling screen", () => {
     expect(keys.slice(0, 5)).toEqual(["1", "2", "3", "4", "5"]);
     expect(keys).not.toContain("Esc");
     expect(panel.flatMap((e) => [e, ...e.all()]).filter((e) => e.has("home-line"))).toHaveLength(1);
+  });
+
+  it.each([
+    ["stacked", 375, 812],
+    ["short", 750, 360],
+  ])("on a phone (%s), the marked tile, its reason, the board and what Enter calls are one pick, by key or held", async (mode, width, height) => {
+    const r = await quick(41);
+    await r.until(onOffense);
+    const picks = r.h.call<{ homePicks: { key: string; title: string; reason: string; path: string[]; call: { formation: string; call: string } }[] }>("menuExtra", r.game()).homePicks;
+    expect(picks).toHaveLength(3);
+    installFakeDom(width, height);
+    const layout = layoutFor(1280, 720, TEMPLATES.field);
+    Object.assign(r.h.app, { layoutModeNow: mode, animator: { still: vi.fn(), restoreLast: vi.fn(), layout }, layoutNow: layout, previewKey: "", previewFrame: null });
+    const panel = (): FakeEl[] => r.h.call<FakeEl[]>("phoneGamePanel", r.game(), r.game().state).flatMap((e) => [e, ...e.all()]);
+    const tilesOf = (all: FakeEl[]): FakeEl[] => all.filter((e) => e.dataset["i"] !== undefined);
+    const now = (): unknown => {
+      const all = panel();
+      const note = all.find((e) => e.dataset["note"] === String(r.h.app["highlight"]));
+      (App.prototype as unknown as { updatePreview(this: unknown): void }).updatePreview.call(r.h.app);
+      const board = r.h.app["previewKey"] as unknown as string;
+      return { marked: tilesOf(all).filter((e) => e.has("hl")).map((e) => e.dataset["key"]), line: all.find((e) => e.has("home-line"))?.textContent, note: note?.textContent, board: board === "" ? [] : (JSON.parse(board) as unknown[]).slice(1, 3) };
+    };
+    // Every tile has its row's own place in the list the highlight goes by.
+    for (const t of tilesOf(panel())) expect(r.rows()[Number(t.dataset["i"])]?.key).toBe(t.dataset["key"]);
+    expect(tilesOf(panel()).filter((e) => e.has("hl")).map((e) => e.dataset["key"])).toEqual(["4"]);
+    const want = (p: (typeof picks)[number]): unknown => ({ marked: [p.key], line: p.reason, note: expect.stringContaining(p.title) as string, board: [p.call.formation, p.call.call] });
+    for (const p of picks) {
+      r.key(p.key);
+      expect(now()).toEqual(want(p));
+    }
+    Object.assign(r.h.app, { touchHintSeen: true });
+    for (const p of picks) {
+      const tile = tilesOf(panel()).find((e) => e.dataset["key"] === p.key) as FakeEl;
+      r.h.call("holdTile", tile);
+      expect(r.shown()).toBe(p.key);
+      expect(now()).toEqual(want(p));
+    }
+    const n = r.answers().length;
+    r.key("Enter");
+    expect(r.answers().slice(n)).toEqual([picks[2]?.path]);
   });
 });
 
