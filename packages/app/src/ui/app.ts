@@ -3244,7 +3244,7 @@ export class App {
 
   /** The press that cut a man, still held or pressed a second time, does nothing more: not on the sheet, nor on the roster it goes back to. */
   private leftoverCut(e: KeyboardEvent): boolean {
-    if (this.top()?.id === "moveSheet") return e.repeat && e.key === "1";
+    if (e.repeat && e.key === "1" && this.top()?.id === "moveSheet") return true;
     if (this.cutAt == null) return false;
     if ((e.key === "1" || e.key === "Enter") && (e.repeat || performance.now() - this.cutAt < SECOND_PRESS_MS)) return true;
     this.cutAt = null;

@@ -6123,7 +6123,7 @@ html.layout-stacked .menu-frame.move-sheet > .sheet > .rows {
 }
 /* Sideways the title has a third of the width: small enough that a long name stays whole. */
 html.layout-short .move-sheet > .menu-title {
-  font-size: calc(30px * var(--text-scale));
+  font-size: calc(28px * var(--text-scale));
 }
 /* The status line over the keys. It is held, so the keys never move when words come or go. */
 .main-menu .lineups .key-legend > .status {
