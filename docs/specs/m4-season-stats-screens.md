@@ -135,7 +135,7 @@ His position's group first, then any other group he has a stat in, in the order 
 | Punting | "22 punts, 44.9 average" |
 
 - The first two parts of a group always show, even at 0 ("0 catches, 0 yds" is true for a man thrown to three times). For defense only tackles always shows. Later parts at 0 are left out.
-- One of anything is singular: "1 carry", "1 sack".
+- One of anything is singular: "1 carry", "1 sack", "1 yd", and "-1 yd".
 - Every defender uses the same words. Your guy's line leaves out a linebacker's sacks. This one can't, because he may lead the league in them.
 - No stat at all: "-", read aloud as "no stats". **[S3]** for linemen.
 
@@ -145,7 +145,7 @@ One line under the last rating bar and any stamina help: **[S3]**
 
 > **This season:** 5 starts. 130 of 198, 1,502 yds, 11 TD, 4 INT.
 
-The same words and numbers as his Roster row. It wraps and is never cut. It isn't drawn during the draft. Every card opened from a franchise roster has it, yours or another team's, whichever view was open.
+The same words and numbers as his Roster row. A man with no stat has only his starts, with no dash: "This season: 3 starts." It wraps and is never cut. It isn't drawn during the draft. Every card opened from a franchise roster has it, yours or another team's, whichever view was open.
 
 ## Your guy
 
@@ -184,7 +184,7 @@ Other cases:
 
 | Case | What happens |
 | --- | --- |
-| Bye week | Nothing special. A team on its bye keeps its totals. The worker's rating minimum already goes by each team's own games. A team whose bye came before its first counted game reads "No games played yet." while Leaders is already full |
+| Bye week | Nothing special. A team on its bye keeps its totals. The worker's rating minimum already goes by each team's own games. A team whose bye came before its first counted game reads "No games played yet.", or "Stats start with week N. Nothing counted yet." in a franchise whose stats start at week N, while Leaders is already full |
 | Week partly played | Totals include the games that are final. No note: Standings has the same gap and says nothing |
 | Your game is in progress | It adds nothing until it is final. **[S3]** No note |
 | A tied game | Counts like any other |
