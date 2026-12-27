@@ -71,6 +71,17 @@ describe("a half-played franchise game from another build", () => {
     expect(order).toEqual(["status", "hub-cols"]);
   });
 
+  it("on the wide stage it is over your season, not under the dock's rows, which fill a 720 px window", async () => {
+    const rig = await atTitle();
+    Object.assign(rig.hh.app, { desk: true, wide: true });
+    await toHub(rig);
+    const frame = rig.frame();
+    expect(frame.querySelectorAll(".sf-dock .status")).toHaveLength(0);
+    expect(frame.querySelectorAll(".sf-body .status")).toHaveLength(1);
+    // renderStatus, a no-op here, puts these words in that line.
+    expect(count(rig.status)).toBe(1);
+  });
+
   it("keeps the words when the save made since the title screen's load no longer carries the old log", async () => {
     const rig = await atTitle();
     // What the title's load left in the worker, stored before Continue.
