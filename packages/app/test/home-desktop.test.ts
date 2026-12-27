@@ -13,7 +13,8 @@ import { ClickPicker } from "../src/ui/click";
 import { HomeAdvice, NO_PICKS, PICKS_COMING } from "../src/ui/home";
 import { current, HOME, type MenuState } from "../src/ui/menu";
 import { drawingStubs, flush, installBrowser, isStep, type GameNow, type Step } from "./auto-defense-support";
-import { appHarness, installFakeDom, type AppHarness, type FakeEl } from "./fake-dom";
+import { App } from "../src/ui/app";
+import { appHarness, FakeEl, installFakeDom, type AppHarness } from "./fake-dom";
 import { scriptedAnswer } from "./support";
 import { startWorker, type TestWorker } from "./worker-harness";
 
@@ -86,6 +87,17 @@ class Rig {
     this.root = this.h.call<FakeEl[]>("gamePanel").flatMap((e) => [e, ...e.all()]);
     return this;
   }
+  /** The app's own render(), in a window so short that Home's card scrolls (setBoxes). */
+  paint(): this {
+    const quiet = (): undefined => undefined;
+    const rest = ["sheetMotion", "placeOverlays", "stageEnter", "fitPhoneTables", "fitDesktopFaceoffs", "fitSplitRows", "fitSheetRows", "fitBoard", "fitCommands", "fitPhone", "placePhoneField", "updatePreview", "syncScrub", "placeCallingCard", "fitTracker", "placeHighlights", "captureHighlight", "clearStaleLive"];
+    const own = { desk: true, wide: false, wpNow: undefined, markCardContent: () => [], scrubFocus: () => null, wpFocused: () => false, fitCallCard: () => setBoxes(this.h.panel) };
+    Object.assign(this.h.app, Object.fromEntries(rest.map((n) => [n, quiet])), own, { render: App.prototype["render" as keyof App] });
+    (globalThis as unknown as { document: Record<string, unknown> }).document["documentElement"] = new FakeEl("html");
+    this.h.call("render");
+    this.root = [this.h.panel, ...this.h.panel.all()];
+    return this;
+  }
   all(cls: string): FakeEl[] {
     return this.root.filter((e) => e.has(cls));
   }
@@ -97,6 +109,24 @@ class Rig {
   menu(): MenuState {
     return (this.h.app["game"] as unknown as { menu: MenuState }).menu;
   }
+}
+/** Home's card is 300 px tall and holds 600: 40 of heading, the advice's 200 px box (400 of picks and reason in it), 4 rows of 90. */
+function setBoxes(panel: FakeEl): boolean {
+  const menu = panel.querySelector(".ov-menu.home");
+  const [box, picks, why] = [".home-advice", ".home-picks", ".home-why"].map((x) => menu?.querySelector(x) as FakeEl);
+  if (menu === null || box === undefined || picks === undefined || why === undefined) return false;
+  const lay = (e: FakeEl, top: () => number, height: number): void => {
+    e.getBoundingClientRect = () => ({ left: 0, width: 400, right: 400, top: top(), height, bottom: top() + height });
+  };
+  Object.assign(menu, { scrollHeight: 600, clientHeight: 300 });
+  Object.assign(box, { scrollHeight: 400, clientHeight: 200 });
+  const inMenu = (y: number) => (): number => y - menu.scrollTop;
+  lay(menu, () => 0, 300);
+  lay(box, inMenu(40), 200);
+  picks.elements.forEach((e, i) => lay(e, () => inMenu(40 + 90 * i)() - box.scrollTop, 90));
+  lay(why, () => inMenu(310)() - box.scrollTop, 130);
+  (menu.querySelector(".home-fixed") as FakeEl).elements.forEach((e, i) => lay(e, inMenu(240 + 90 * i), 90));
+  return false;
 }
 const at = async (s: Scene, advice?: Recommendation | null): Promise<Rig> => {
   const r = await new Rig(s).open();
@@ -160,6 +190,26 @@ describe.each(["offenseCall", "defenseCall"] as const)("Home on desktop: %s", (k
     const lit = (): unknown => r.h.call<{ key: string }[]>("currentRows")[r.h.app["highlight"] as unknown as number]?.key;
     card.fire("mouseenter");
     expect(lit()).toBe("4");
+  });
+
+  it("picks that arrive leave Home where the player scrolled it, and a key brings its row into view", async () => {
+    const r = await at(full(kind));
+    r.paint();
+    const spots = (): number[] => [r.one("home").scrollTop, r.one("home-advice").scrollTop];
+    // It opens with All calls in view, and he scrolls to its foot.
+    expect(spots()).toEqual([30, 0]);
+    r.one("home").scrollTop = 300;
+    await r.advise(r.s.advice);
+    r.paint();
+    expect(r.all("play-card")).toHaveLength(3);
+    expect(spots()).toEqual([300, 0]);
+    r.key("3").paint();
+    expect(spots()).toEqual([70, 70]);
+    r.one("home-advice").scrollTop = 20;
+    expect([r.paint(), spots()][1]).toEqual([70, 20]);
+    // A key that moves nothing scrolls nothing, at once or on the next redraw.
+    r.key("7").paint();
+    expect(spots()).toEqual([70, 20]);
   });
 
   it("one, two and no picks, and waiting: empty slots or the words, said once", async () => {

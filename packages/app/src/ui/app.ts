@@ -1144,6 +1144,8 @@ export class App {
   private cardsRow: { readonly top: number; readonly legendTop: number } | null = null;
   /** The call menu screen whose cards didn't fit even with small art: it shows the text rows (K5). */
   private textRowsFor: MenuState | null = null;
+  /** Home as it was last drawn: a redraw of it keeps where the player scrolled, and shows the highlight only when that moved. */
+  private homeShown: { readonly screen: unknown; readonly size: string; readonly menu: HTMLElement; highlight: number; scroll: readonly [menu: number, advice: number] } | null = null;
   /** Q2: the game log just opened: focus goes to its list at the next render. */
   private focusLog = false;
   private working = false;
@@ -5212,20 +5214,48 @@ export class App {
     return false;
   }
 
-  /** Home's highlighted row in sight, a pick with its reason when both fit: first in the advice's box, then in the card. Every build starts them at the top, so this runs on every build. */
+  /** Just before a rebuild: where Home is scrolled. A build that Home's fit threw away was never on screen, so it says nothing. */
+  private noteHomeScroll(): void {
+    const shown = this.homeShown;
+    if (shown?.menu.isConnected === true) shown.scroll = [shown.menu.scrollTop, shown.menu.querySelector<HTMLElement>(".home-advice")?.scrollTop ?? 0];
+  }
+
+  /**
+   * Home's scroll after a build. The same Home in the same window stays where the player scrolled it, so
+   * picks that arrive slide nothing under his pointer. Otherwise, and when a key moved the highlight,
+   * its row comes into view, a pick with its reason when both fit: first in the advice's box, then in the card.
+   */
   private revealPick(): void {
     const menu = this.homeDesk() ? this.root.panel.querySelector<HTMLElement>(".ov-menu.home") : null;
-    const row = menu?.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`) ?? null;
-    const why = menu?.querySelector<HTMLElement>(".home-why") ?? null;
-    if (menu === null || row === null || why === null) return;
+    const was = this.homeShown;
+    this.homeShown = null;
+    const box = menu?.querySelector<HTMLElement>(".home-advice") ?? null;
+    if (menu === null || box === null) return;
+    const [screen, size] = [this.clickScreen(), this.sizeKey()];
+    const same = was != null && was.screen === screen && was.size === size;
+    if (same) [menu.scrollTop, box.scrollTop] = was.scroll;
+    if (!same || was.highlight !== this.highlight) this.showPick(menu);
+    this.homeShown = { screen, size, menu, highlight: this.highlight, scroll: [menu.scrollTop, box.scrollTop] };
+  }
+
+  private showPick(menu: HTMLElement): void {
+    const row = menu.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
+    const why = menu.querySelector<HTMLElement>(".home-why");
+    if (row === null || why === null) return;
     const advice = row.closest<HTMLElement>(".home-advice");
     for (const box of advice === null ? [menu] : [advice, menu]) {
       if (box.scrollHeight <= box.clientHeight + 1) continue;
-      const [port, r, w] = [this.rectOf(box), this.rectOf(row), this.rectOf(why)];
-      const room = port.height - (box === advice && advice.classList.contains("pin") ? w.height : 0);
-      const bottom = advice !== null && w.bottom - r.top <= room ? w.bottom : r.bottom;
-      const down = bottom - (port.top + room);
-      if (down > 0) box.scrollTop += Math.ceil(Math.min(down, r.top - port.top));
+      // How far the row, or the row with its reason, is under the box's foot; it never pushes the row's top out.
+      const under = (): number => {
+        const [port, r, w] = [this.rectOf(box), this.rectOf(row), this.rectOf(why)];
+        const room = port.height - (box === advice && advice.classList.contains("pin") ? w.height : 0);
+        const bottom = advice !== null && w.bottom - r.top <= room ? w.bottom : r.bottom;
+        return Math.min(bottom - (port.top + room), r.top - port.top);
+      };
+      if (this.rectOf(row).top >= this.rectOf(box).top && under() <= 0) continue;
+      box.scrollTop = 0;
+      const down = under();
+      if (down > 0) box.scrollTop = Math.ceil(down);
     }
   }
 
@@ -8511,6 +8541,7 @@ export class App {
     this.renderTopBar();
     const p = this.root.panel;
     this.captureHighlight();
+    this.noteHomeScroll();
     // S1: the game log keeps its focus and scroll through a rebuild (the box score's reply re-renders).
     const oldLog = p.querySelector<HTMLElement>(".game-log");
     const logFocused = oldLog !== null && document.activeElement === oldLog;
@@ -10813,6 +10844,7 @@ export class App {
     const line = g?.menu != null && onHome(g.menu) ? this.root.panel.querySelector<HTMLElement>(".home-line") : null;
     if (this.homeDesk(g)) sayHome(this.root.panel, this.homeWords(g));
     else if (g !== null && line !== null) line.textContent = this.homeText(g);
+    if (this.homeShown != null) this.homeShown.highlight = this.highlight;
     this.placeHighlights();
   }
 
@@ -10831,8 +10863,8 @@ export class App {
     // A phone's call sheet scrolls inside itself: the strip and the drive summary over it stay where they are.
     const call = this.phone() && this.top()?.id === "game" ? page.querySelector<HTMLElement>(".phone-call") : null;
     if (call !== null) page.scrollTop = 0;
-    // GD22: on the wide stage the command panel scrolls, never the page under it; Home's card does the same on the desk.
-    const docked = (this.wide === true || this.homeDesk()) && this.top()?.id === "game" ? page.querySelector<HTMLElement>(".ov-menu") : null;
+    // GD22: on the wide stage the command panel scrolls, never the page under it.
+    const docked = this.wide === true && this.top()?.id === "game" ? page.querySelector<HTMLElement>(".ov-menu") : null;
     // A desktop frame (GD38, GD42): the selection is in the dock, or on a list screen in its table; the page itself never scrolls.
     const sel = page.querySelector<HTMLElement>(".stage-frame .roster .sel");
     const framed = this.desk === true ? (sel?.closest<HTMLElement>(".sf-body, .sf-dock") ?? page.querySelector<HTMLElement>(".sf-dock")) : null;
@@ -10863,6 +10895,12 @@ export class App {
     // Off F10, no reveal waits on a trade reply.
     this.tradeAwaitReply = false;
     this.tradeReplyReveal = false;
+    // Desktop Home scrolls by its own rule (revealPick), which has run.
+    if (this.homeDesk()) {
+      this.revealPending = false;
+      this.revealedScreen = screen;
+      return;
+    }
     if (!this.revealPending && !fresh) return;
     const asked = this.revealPending;
     this.revealPending = false;
