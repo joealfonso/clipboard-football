@@ -77,7 +77,7 @@ The app also doesn't ask when Auto defense or auto-advance is about to answer. I
 - As built on desktop (2026-12-27): "hurry-up" and "run the clock" name the tempos in the line. A line whose row isn't legal isn't shown, nor its sentence on the Why sheet. A sentence that can't be read is left out and the line keeps the rest. The try has no clock line and no note for one.
 - The notes on All calls and Clock are there when the advice had come before the player went on from Home. A later reply doesn't change those screens; it is on Home after Esc.
 - T, the try's rows and Continue's T keep the note's room from the start. Where "3 left, coordinator's pick" doesn't fit, "3 left" is hidden (the scoreboard has the count; a screen reader still gets it).
-- The clock's line takes its height from the picks on the snaps that have it, never from the fixed rows: 27 px on one line and 48 px on two at 1280x720 and 100% text. The art there goes from 104 px to 77 to 79 px or 56 to 58 px; at 1200x700 from 65 px to 38 or 39 px, and to 18 px with a long reason. At 1440x900 and 1920x1080 it costs 0 to 10 px. In text rows (1024x600, large text) the picks scroll by the line's height.
+- The clock's line takes its height from the picks on the snaps that have it, never from the fixed rows: 27 px on one line and 48 px on two at 1280x720 and 100% text. The art there goes from 104 px to 77 to 79 px or 56 to 58 px; at 1200x700 it would go from 65 px to 38 or 39 px, and to 18 px with a long reason, so the picks are text rows there (under 48 px). At 1440x900 and 1920x1080 it costs 0 to 10 px. In text rows (1024x600, large text) the picks scroll by the line's height.
 - The try's reason and Continue's line stand under the rows in a place of fixed height, there from the start. Where the card has no room for it (1024x600 at 200% text) the card scrolls to it.
 - On these screens the later clicks of a double click on a row pick nothing on the screen the first one opened.
 
@@ -124,10 +124,11 @@ Top to bottom, in the calling card:
 
 When it doesn't fit, in this order: shrink the art to its floor; use tight rows; draw the picks as text rows; scroll inside the card with the highlighted row in view (ruling, 2026-12-27: tight rows keep the play art longer). Nothing is cut with an ellipsis. At 1280x720 and 100% text it must not scroll in either layout. Text rows start at 1024x600 or at 150% text.
 
-Cards or text rows go by the window and the text size, not by the snap (ruling, 2026-12-27). The choice comes from a fixed reserve: three slots, the art's floor and the usual height of the reason. Two exceptions are accepted (2026-12-27):
+Cards or text rows go by the window and the text size, not by the snap (ruling, 2026-12-27). The choice comes from a fixed reserve: three slots, the art's floor and the usual height of the reason. Three exceptions are accepted (2026-12-27):
 
 - Words longer than the reserve take their room from the art, which can then go under its floor. That is about 5% of snaps at 1200x700 (4% without "W Why" beside the reason).
 - The form can change on rare snaps, when the block above Home grows: for the score by quarter on a quarter's first call, or for "& GOAL" on two lines. Home goes by the height that is left.
+- With a clock line on screen, picks whose art would be under 48 px are text rows. That is settled when the advice arrives with the picks and holds for the whole snap; only a new window or text size asks again. The fixed rows don't move.
 
 A pick with no card art, such as a kick, makes its screen text rows.
 

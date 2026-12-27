@@ -417,10 +417,46 @@ describe("Home on desktop: the rest", () => {
     const order = Array.from({ length: 200 }, (_, i) => wide(500 - i)).filter((f, i, all) => f !== all[i - 1]);
     expect(order).toEqual(['{"tight":false,"cards":true}', '{"tight":true,"cards":true}', '{"tight":true,"cards":false}']);
     expect([desk(450), desk(450, 4)]).toEqual(['{"tight":false,"cards":true}', '{"tight":true,"cards":false}']);
-    // The picks and the measured art have no say in it.
-    const fit = readFileSync(join(import.meta.dirname, "../src/ui/app.ts"), "utf8").split("private fitHome(")[1]?.split("\n  }\n")[0] ?? "";
-    expect(fit).toContain("homeForm(");
-    expect(fit).not.toContain("artHeight");
+    // The picks and the measured art have no say in it. The one exception is a snap with a clock line (clockRows, below).
+    const source = readFileSync(join(import.meta.dirname, "../src/ui/app.ts"), "utf8");
+    const body = (name: string): string => source.split(`private ${name}(`)[1]?.split("\n  }\n")[0] ?? "";
+    expect(body("fitHome")).toContain("homeForm(");
+    expect(body("fitHome")).not.toContain("artHeight");
+    expect(source.split("this.clockRows(")).toHaveLength(2);
+    expect(body("clockRows").split("artHeight")[0]).toContain('menu.querySelector(".home-clock") === null) return false;');
+  });
+
+  it("a clock line that leaves the art under 48 px makes the snap's picks text rows; it is settled once, until the window or the text size changes", async () => {
+    const s = full("offenseCall");
+    const timed = { ...s.advice, clock: { action: "timeout", path: ["timeout"], rule: "savesTime", label: "designed", template: "clock.timeout", parts: { share: { type: "share", value: 0.93 } } } } as unknown as Recommendation;
+    // The app's own fitHome on a wide window with room for cards, the art as tall as said.
+    const fitted = async (advice: Recommendation, art: number): Promise<{ r: Rig; fit: (art: number) => number }> => {
+      const r = await at(s, advice);
+      Object.assign(globalThis, { getComputedStyle: () => ({ lineHeight: "20px" }) });
+      const fit = (px: number): number => {
+        r.paint();
+        const menu = r.one("home");
+        for (const e of r.root) Object.assign(e, { scrollHeight: 0, clientHeight: 0, scrollWidth: 0, clientWidth: 0, offsetHeight: 0 });
+        menu.clientHeight = 420;
+        Object.assign(r.h.app, { wide: true, rectOf: () => ({ top: 0, bottom: 0, height: 0 }), pageNow: () => ({ height: 700 }), artHeight: () => px, homeStrip: null });
+        r.h.call("fitHome", menu, menu, r.menu());
+        return r.draw().all("play-card").length;
+      };
+      fit(art);
+      expect(r.one("home-picks").elements).toHaveLength(3);
+      return { r, fit };
+    };
+    const small = await fitted(timed, 47);
+    expect(small.r.all("play-card")).toHaveLength(0);
+    // Not back to cards on this snap, whatever a new build of the screen would measure.
+    small.r.h.app["textRowsFor"] = null;
+    expect(small.fit(90)).toBe(0);
+    small.r.h.call("retryHomeCards");
+    expect(small.fit(48)).toBe(3);
+    // Settled as cards, a longer reason doesn't take them away.
+    expect(small.fit(20)).toBe(3);
+    // Without a clock line the art has no say.
+    expect((await fitted(s.advice, 10)).r.all("play-card")).toHaveLength(3);
   });
 
   it("a tall wide panel stacks the cards, by its own height alone; a desk card never does", () => {

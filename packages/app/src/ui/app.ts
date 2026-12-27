@@ -1162,6 +1162,8 @@ export class App {
   private cardsRow: { readonly top: number; readonly legendTop: number } | null = null;
   /** The call menu screen whose cards didn't fit even with small art: it shows the text rows (K5). */
   private textRowsFor: MenuState | null = null;
+  /** The snap whose clock line has settled its picks as cards or text rows (clockRows). */
+  private clockForm: { readonly request: DecisionRequest; readonly rows: boolean } | null = null;
   /** Whether the Home on screen has the storage warning's strip, set when it opens. */
   private homeStrip: { readonly screen: MenuState; readonly on: boolean } | null = null;
   /** The message that goes on but was on Home when the player went on: it isn't shown there again. */
@@ -5555,7 +5557,7 @@ export class App {
       // Three titles of one size, on one line when they can be.
       if ([...area.querySelectorAll<HTMLElement>(".play-card-label")].some(wraps)) area.classList.add("small");
       // Longer words than the form reserves for, and the clock's line, take their room from the art, not the form from the player.
-      if (form.cards && !cards.some((c) => c.scrollHeight > c.clientHeight + 1 || cut(c)) && advice.scrollHeight <= advice.clientHeight + 1) return false;
+      if (form.cards && !this.clockRows(menu) && !cards.some((c) => c.scrollHeight > c.clientHeight + 1 || cut(c)) && advice.scrollHeight <= advice.clientHeight + 1) return false;
       this.textRowsFor = m;
       this.render();
       return true;
@@ -5574,8 +5576,20 @@ export class App {
     return false;
   }
 
+  /**
+   * Whether this snap's picks are text rows because the clock's line leaves them art too small to read (ruling, 2026-12-27).
+   * Settled the first time the line is drawn, for the whole snap: only a new window or text size asks again.
+   */
+  private clockRows(menu: HTMLElement): boolean {
+    const request = this.game?.request;
+    if (request == null || menu.querySelector(".home-clock") === null) return false;
+    if (this.clockForm?.request !== request) this.clockForm = { request, rows: this.artHeight(menu) < HOME_FIT.clockArt };
+    return this.clockForm.rows;
+  }
+
   /** A new window or text size may have room for the cards that Home drew as text rows. The older call cards keep their rows until the next screen. */
   private retryHomeCards(): void {
+    this.clockForm = null;
     if (this.textRowsFor != null && onHome(this.textRowsFor)) this.textRowsFor = null;
   }
 
@@ -13060,8 +13074,8 @@ function needsEdge(ink: TeamInk): boolean {
   return contrast(rgbOf(ink.fill), rgbOf(COLOR.bg)) < SLAB_EDGE_RATIO;
 }
 
-/** Home: one row at 100% text, the shortest a desk card gets. */
-const HOME_FIT = { least: 48 } as const;
+/** Home: one row at 100% text, the shortest a desk card gets; and the least card art under a clock's line, px. */
+const HOME_FIT = { least: 48, clockArt: 48 } as const;
 
 /** GD10: a desktop command's side padding, px (game-day.css). */
 const ROW_PAD = 20;
