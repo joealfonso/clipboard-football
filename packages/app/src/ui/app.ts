@@ -10819,6 +10819,10 @@ export class App {
       this.autoHighlight = false;
       hover();
     });
+    // On Home, Tab or a screen reader takes the highlight along, so Enter calls the card that is read.
+    b.addEventListener("focus", () => {
+      if (this.homeDesk() && this.highlight !== i) hover();
+    });
     return b;
   }
 

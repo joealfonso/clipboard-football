@@ -212,6 +212,29 @@ describe.each(["offenseCall", "defenseCall"] as const)("Home on desktop: %s", (k
     expect(spots()).toEqual([70, 20]);
   });
 
+  it("focus takes the highlight, the reason and the board with it, and Enter calls the card it is on", async () => {
+    const s = full(kind);
+    const r = await at(s, s.advice);
+    const boards: unknown[] = [];
+    Object.assign(r.h.app, { updatePreview: () => boards.push(r.h.app["highlight"]), placeHighlights: () => undefined });
+    r.key("1").draw();
+    r.h.panel.replaceChildren(r.one("home"));
+    const card = r.one("home-picks").elements[1] as FakeEl;
+    card.fire("focus");
+    expect(r.h.panel.all().filter((e) => e.has("hl"))).toEqual([card]);
+    expect(r.one("home-line").textContent).toBe(card.getAttribute("aria-description"));
+    expect(boards).toEqual([r.h.app["highlight"]]);
+    r.key("Enter");
+    expect(r.sent.filter((m) => m.t === "answer").map((m) => (m as { answer: { path: unknown } }).answer.path)).toEqual([s.advice.plays[1]?.path]);
+  });
+
+  it("with Home off, focus on a call menu's row moves nothing", async () => {
+    const r = (await new Rig(full(kind), false).open()).draw();
+    const second = r.root.find((e) => e.dataset["i"] === "1") as FakeEl;
+    second.fire("focus");
+    expect(r.h.app["highlight"]).toBe(0);
+  });
+
   it("one, two and no picks, and waiting: empty slots or the words, said once", async () => {
     const s = full(kind);
     for (const n of [1, 2]) {
