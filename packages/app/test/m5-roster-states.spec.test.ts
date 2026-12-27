@@ -3,7 +3,7 @@
 // unchanged" and E7 (docs/specs/m5-rosters-systems.md).
 
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseData, FranchiseState, PlayerView, Position, TeamSummary, TradeOffer } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../src/engine/types";
@@ -361,7 +361,7 @@ describe("old saves unchanged", () => {
 describe("E7: no session call outside the two places that are allowed one", () => {
   it("only the franchise worker (with the hook) and quick play's worker call startSession, answerSession or replaySession", () => {
     const src = join(import.meta.dirname, "../src");
-    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts"));
+    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts")).map((f) => f.split(sep).join("/"));
     const callers = files.filter((f) => /\b(startSession|answerSession|replaySession)\s*[(<]/.test(readFileSync(join(src, f), "utf8"))).sort();
     // deadBall.ts is the wrapper both go through; it passes every argument on.
     expect(callers).toEqual(["engine/deadBall.ts", "engine/franchise.ts", "engine/session.ts"]);
