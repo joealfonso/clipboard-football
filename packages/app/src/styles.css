@@ -6207,6 +6207,13 @@ html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
 .main-menu table.leaders-table {
   width: auto;
 }
+/* The selected row's gold bar clears the position beside it. */
+.main-menu table.franchise-roster:not(.lines) tr > :first-child {
+  padding-left: 14px;
+}
+.main-menu table.dense .team > .you {
+  margin-left: 6px;
+}
 .main-menu .stat-table .name,
 .main-menu .stat-table .depth {
   white-space: nowrap;
@@ -6222,6 +6229,10 @@ html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
   vertical-align: bottom;
   color: var(--chalk-soft);
   font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+}
+/* The list's name and the column it is ranked by stand out from the rest of its heading. */
+.main-menu .leaders-table .list-head > :is(.list-name, .ranked) {
   font-weight: 600;
 }
 .main-menu .leaders-table .list-head > .num {
