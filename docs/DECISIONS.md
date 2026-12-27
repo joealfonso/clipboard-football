@@ -2932,8 +2932,16 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Tuning, seeds 100011 to 100022 (12 seasons): 0.01 gives a median leader of 22 and a most of 30; 0.005 gives 20 and 26; 0 gives 18 and 24. Expected on the check seeds at 0.005: a median near 20, 4 men a season with 15 or more, 21 with 10 or more.
 - Check run 1, and the only one, seeds 1 to 20, commit b050065: every row passes. The leader's median is 19 and the most 24; 3.5 men a season have 15 or more, 19.4 have 10 or more. The balance gate on the same seeds passes with every league figure as on 2026-12-26 but star plays, now +10.8% (SE 2.2%) against everything off, from +21.4%: a sack is a star play only when the star is the man named.
 - It reaches every franchise with everything on, one already started too. Sacks already credited stay as they are.
-- Left: interception leaders have 9 to 16 a season on seeds 1 to 20, where the real ones had 6 to 11 from 2016 to 2023. The same two weights are behind it.
+- Interception leaders had 9 to 16 a season on seeds 1 to 20, against a real 6 to 11. Fixed next, below.
 - The first drill on his screen is now the star rating closest to 90.
+
+### Interception credit (Joseph, 2026-12-27)
+
+- Joseph: "fix the interception leaders next". The cause is the sacks' one: a rating tilt of 0.03 and a star weight of 1.9 on the same man.
+- `credit.interceptorTilt` in roster-play.json is 0. No score changes. Bounds added to data/franchise/m5-leader-tolerances.json, committed alone before the first check run with them; the sack rows did not move.
+- Tuning, seeds 100011 to 100022: 0.005 gives a median leader of 9, on the bound; 0 gives 8, the real 7.5 over 17 games. Expected on the check seeds at 0: a median near 8, 2.3 men a season with 7 or more, 11 with 5 or more.
+- Check run 1, and the only one, seeds 1 to 20: every row passes. The leader's median is 8 and the most 13, on its bound; 2.35 men a season have 7 or more, 13.45 have 5 or more. The balance gate passes on the same seeds with every league figure unchanged but star plays, now +5.7% (SE 2.1%) against everything off, from +10.8%.
+- Cost: under 90, Ball Skills no longer decide who gets the pick, only how likely one is.
 
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 
@@ -3349,7 +3357,7 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Holdout count: the engine has been run on 2024-2025 three times since run 16, not two. The first is "Engine run 17, 2026-12-25" (m1/full-game, Windows paths, recorded in this file under that name, output not committed); this branch did not have that record when it numbered its own. The 2026-12-27 runs in the table above are this branch's 17 (refitted, not kept) and 18 (kept). So there are two runs called 17, and the next engine run is 19.
 - Supersedes: the 2026-12-25 entry says the next change to code the engine validation covers has to adopt the revised data. Joseph's "Check it without refit" (2026-12-27) took the other way: the shipped tables stay, validated with `--keep-tables`. He was not shown that entry when he was asked. Adopting the revised data is still open, as its own change.
 - The engine report took two holdout runs on this branch, 17 and 18. The pipeline downloads nflverse's data and refits, and rows of the fitting seasons (kneels, penalties) were revised since run 16, so run 17's refit gave slightly different tables. They were put back, because keeping them would change the game. Run 18 checks the shipped tables (`--keep-tables`): all 118 holdout metrics are identical to run 16. A real refit on the revised data is a separate decision; it would need every calibration run again.
-- With the sack credit change merged (2026-12-27), the balance gate and the sack leader check were rerun on seeds 1 to 20 for the two together: every row of both passes. Star plays +11.0%; the sack leader's median is 19 and the most 22.
+- With the sack and interception credit changes merged (2026-12-27), the balance gate and the leader checks were rerun on seeds 1 to 20 for all of it together: every row passes. Star plays +6.7%; the sack leader's median is 19 and the most 22, the interception leader's 8.5 and 12.
 - The coach advice reports were rerun with the deep ball on. Following the advice is worth +4.13 points a game (standard error 0.44) against a ceiling of +3.00; it was +3.15. With coach styles it is +3.84 (0.44); it was +3.40. G3, G4, H2, H4 and H6 pass, and H3's miss is unchanged. Nothing was tuned (G8). Joseph, asked to accept both G2 scores and the two-point miss as they are (2026-12-27): "Accept both misses". No bound moved.
 - The in-sample game calibration (2016-2023, no holdout data) was rerun on 2026-12-27: every metric, diagnostic and invariant count is identical. The 1,000 slice digests changed only because a game's record holds its data files' hashes; with the two old hashes put back, all 1,000 match (Q1).
 - Tuning (seeds 100001 to 100108 only): the multiplier stayed at its first value, 1.35. deepBall's centering is 0.964864 (standouts.json, the in-sample leagues), 0.959611 (pool.json), 0.939309 (training.json) and 0.943944 (roster-play.json). The last two files' other kinds were tuned again, because AI teams now train quarterbacks; the first two files' were not, since the same runs gave them back to four decimals.

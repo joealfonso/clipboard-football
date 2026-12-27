@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -525,7 +525,7 @@ describe("WP10 no feedback", () => {
       expect(files.filter((f) => importsWp(f)), dir).toEqual([]);
     }
     const franchise = walk(join(simSrc, "franchise")).filter((f) => importsWp(f));
-    expect(franchise.map((f) => f.slice(simSrc.length + 1))).toEqual(["franchise/games.ts"]);
+    expect(franchise.map((f) => f.slice(simSrc.length + 1).split(sep).join("/"))).toEqual(["franchise/games.ts"]);
     // The checker can fail: it flags a file that does import wp.
     expect(importsWp(join(simSrc, "engine/x.ts"), 'import { winProbability } from "../wp/model";')).toBe(true);
     expect(importsWp(join(simSrc, "engine/x.ts"), 'export { exp } from "../wp";')).toBe(true);

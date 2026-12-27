@@ -4,9 +4,10 @@
 // centering goes into a copy of the data the kit is made from: no engine file changes, and quick
 // play keeps its own.
 //
-// In a franchise with everything on, roster-play.json's `credit` also replaces the pass rush tilt that
-// names the sacker. The star's credit weight sits on top of that tilt, and over a season the two gave
-// the best pass rushers too many of their team's sacks. It names players only: no outcome changes.
+// In a franchise with everything on, roster-play.json's `credit` also replaces the rating tilts that
+// name the sacker and the interceptor. The star's credit weight sits on top of the tilt, and over a
+// season the two gave the best men too many of their team's sacks and picks. They name players only:
+// no outcome changes.
 //
 // Milestone H: the kit is built from the franchise's stored settings (standout plays and close
 // calls), so every game of a franchise, the user's included, plays under one kit (E6). play.ts
@@ -45,8 +46,9 @@ export function franchiseKit(data: FranchiseData, settings: KitSettings = {}): G
   const key = `${String(standouts)}/${String(closeCalls)}/${set}`;
   let kit = byKey.get(key);
   if (kit === undefined) {
-    const tilt = set === "rosterPlay" ? data.rosterPlay?.credit.sackerTilt : undefined;
-    const participants = tilt === undefined ? engine.participants : { ...engine.participants, tilts: engine.participants.tilts.map((t) => (t.role === "sacker" ? { ...t, coef: tilt } : t)) };
+    const credit = set === "rosterPlay" ? data.rosterPlay?.credit : undefined;
+    const coefs: Readonly<Record<string, number>> = credit === undefined ? {} : { sacker: credit.sackerTilt, interceptor: credit.interceptorTilt };
+    const participants = credit === undefined ? engine.participants : { ...engine.participants, tilts: engine.participants.tilts.map((t) => ({ ...t, coef: coefs[t.role] ?? t.coef })) };
     kit = prepareGame({ ...data.game, engine: { ...engine, participants, standouts: { ...engine.standouts, centering: (data[set] ?? data.pool).standoutCentering } } }, { standouts, closeCalls });
     byKey.set(key, kit);
   }

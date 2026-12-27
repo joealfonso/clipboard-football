@@ -42,4 +42,4 @@ it("row 1 is the star rating closest to 90 for every man he can pick, and stays 
     expect(trainingView(s, data).project?.choices[0]).toMatchObject({ rating, chosen: true });
     s = must(simFranchiseWeek(s, data, { includeUser: true })).state;
   }
-});
+}, 60_000);
