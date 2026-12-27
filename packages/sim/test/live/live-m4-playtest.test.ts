@@ -3,11 +3,12 @@
 // its fix.
 
 import { describe, expect, it } from "vitest";
+import type { Player, TeamPool } from "../../../shared/src/engine";
 import { createAiController, createWorld, renderWhy, runLiveInsideRun, type Controller, type LiveEvent, type LiveInput, type LiveRecord, type PlayerView } from "../../src/live/index";
 import { Rng } from "../../src/rng";
 import { step } from "../../src/live/step";
 import type { World } from "../../src/live/world";
-import { fixedInput, loadLiveData, PRESETS } from "./support";
+import { fixedInput, loadLiveData, PRESETS, team } from "./support";
 
 const data = loadLiveData();
 const ir = data.insideRun;
@@ -271,4 +272,36 @@ describe("the second level's stagger", () => {
     }
     expect(bad.slice(0, 5)).toEqual([]);
   });
+});
+
+describe("what a back's ratings are worth", () => {
+  it("strength alone, elusiveness alone and agility alone, 65 to 99 on teams of 65s, are each worth yards well above noise", () => {
+    // Strength was worth 0.05 yards until the fourth re-tune (docs/DECISIONS.md, "Milestone 4: a running
+    // back is not whistled, and Strength matters"). Each is a paired mean over 6,000 plays; the bound is
+    // three standard errors of that mean, and at least 0.1 yards.
+    const flat = (pool: TeamPool, high: string | null): TeamPool => {
+      const at = (o: Readonly<Record<string, number>>, rb: boolean): Record<string, number> => Object.fromEntries(Object.keys(o).map((k) => [k, rb && k === high ? 99 : 65]));
+      return { ...pool, players: pool.players.map((p) => ({ ...p, ratings: at(p.ratings, p.position === "RB") as Player["ratings"], skills: at(p.skills, p.position === "RB") })) };
+    };
+    const PAIRS = 12;
+    const PLAYS = 3000;
+    const pools = Array.from({ length: PAIRS }, (_, i) => [team(9300 + i), flat(team(9400 + i), null)] as const);
+    const cells = [["shotgun", "nickelCover3"], ["underCenter", "baseCover3"]] as const;
+    const yardsWith = (high: string | null): number[] => {
+      const offenses = pools.map(([o]) => flat(o, high));
+      return cells.flatMap(([formation, preset]) =>
+        Array.from({ length: PLAYS }, (_, k) => {
+          const input: LiveInput = { seed: 871000 + k, yardLine100: 75, down: 1, distance: 10, formation, preset, offense: offenses[k % PAIRS] as TeamPool, defense: (pools[k % PAIRS] as (typeof pools)[number])[1] };
+          return runLiveInsideRun(input, Rng.fromSeed(input.seed), data, undefined, { record: false }).yards;
+        }),
+      );
+    };
+    const base = yardsWith(null);
+    for (const rating of ["strength", "elusiveness", "agility"]) {
+      const gain = yardsWith(rating).map((y, i) => y - (base[i] as number));
+      const mean = gain.reduce((a, b) => a + b, 0) / gain.length;
+      const se = Math.sqrt(gain.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (gain.length - 1) / gain.length);
+      expect(mean, `${rating}: ${mean.toFixed(2)} yards, standard error ${se.toFixed(3)}`).toBeGreaterThan(Math.max(0.1, 3 * se));
+    }
+  }, 120000);
 });
