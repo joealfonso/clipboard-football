@@ -11,10 +11,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { openDesk, playTask, type Arm } from "../../scripts/recommend/arms";
 import { BOTS } from "../../scripts/recommend/bots";
-import { REPORT, runFacts, SUMMARY } from "../../scripts/recommend/check";
+import { fullReport, REPORT, runFacts, SUMMARY } from "../../scripts/recommend/check";
 import { loadRecommendCheck } from "../../scripts/recommend/data";
 import { seatOf } from "../../scripts/recommend/drive";
-import { reportText, SLICE_PAIRS, verdicts, type Summary } from "../../scripts/recommend/summary";
+import { SLICE_PAIRS, verdicts, type Summary } from "../../scripts/recommend/summary";
 
 const check = loadRecommendCheck();
 
@@ -39,7 +39,7 @@ const theRun = (): void => {
   });
 
   it("the report is the summary's", () => {
-    expect(readFileSync(REPORT, "utf8")).toBe(reportText(summary, check));
+    expect(readFileSync(REPORT, "utf8")).toBe(fullReport(summary));
   });
 
   it("the first pairs play the same again", () => {

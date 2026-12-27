@@ -2,8 +2,8 @@
 // load; packages/sim receives validated data and never imports this file.
 
 import { z } from "zod";
-import { CLOCK_RULES, COORDINATOR_RATINGS, DEFENSE_AXES, FACTOR_LABELS, OFFENSE_AXES, REASON_TEMPLATES, STYLE_STEPS } from "./recommend";
-import type { ReasonsConfig, ReasonTemplate, RecommendCheck, RecommendConfig, StaffConfig } from "./recommend";
+import { CLOCK_RULES, COORDINATOR_RATINGS, DEFENSE_AXES, FACTOR_LABELS, OFFENSE_AXES, REASON_TEMPLATES, STYLE_STEPS, TILTED_AXES } from "./recommend";
+import type { ReasonsConfig, ReasonTemplate, RecommendCheck, RecommendConfig, StaffConfig, StyleCenteringFile, StyleCheck } from "./recommend";
 import { POSITIONS, type EngineData } from "./engine";
 
 const text = z.string().min(1);
@@ -37,6 +37,23 @@ export function parseStaffConfig(v: unknown): StaffConfig {
   return staffConfigSchema.parse(v) as unknown as StaffConfig;
 }
 
+export const styleCenteringSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  designed: z.literal(true),
+  note: text,
+  centering: z.strictObject({ passLean: z.number(), fourthDown: z.number(), blitzLean: z.number() }),
+});
+
+/**
+ * Validates data/coach/centering.json for this staff.json. A shift as large as a step's tilt would turn
+ * a style of one step around, so it is refused.
+ */
+export function parseStyleCentering(v: unknown, staff: StaffConfig): StyleCenteringFile {
+  const file = styleCenteringSchema.parse(v);
+  for (const id of TILTED_AXES) if (Math.abs(file.centering[id]) >= staff.axes[id].tiltPerStep) throw new RangeError(`centering.${id} must be smaller than the tilt of a step, ${staff.axes[id].tiltPerStep}`);
+  return file;
+}
+
 const parity = z.strictObject({ seed: z.number().int().nonnegative(), draws: z.number().int().positive(), tolerance: z.number().positive() });
 
 const positive = z.number().int().positive();
@@ -63,6 +80,27 @@ export const recommendCheckSchema = z.strictObject({
 /** Validates data/recommend/check.json. */
 export function parseRecommendCheck(v: unknown): RecommendCheck {
   return recommendCheckSchema.parse(v) as unknown as RecommendCheck;
+}
+
+const block = z.strictObject({ ...seeded, games });
+const minimum = z.strictObject({ firstSeed: positive, minimum: z.number().positive() });
+
+export const styleCheckSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  designed: z.literal(true),
+  note: text,
+  centering: z.strictObject({ fitSeed: positive, checkSeed: positive, gamesPerLeague: positive, tolerance: z.number().positive(), rounds: positive }),
+  visible: z.strictObject({ leagueSeed: positive, games, axes: z.strictObject({ passLean: minimum, fourthDown: minimum, blitzLean: minimum }) }),
+  belief: z
+    .strictObject({ leagueSeed: positive, games, ratings: z.array(z.number().int().min(0).max(99)).min(1), gated: z.number().int(), axes: z.strictObject({ passLean: z.strictObject({ firstSeed: positive }), blitzLean: z.strictObject({ firstSeed: positive }) }) })
+    .refine((b) => b.ratings.includes(b.gated), "the gated rating must be one of the ratings"),
+  pairedGames: block,
+  ratingArms: block,
+});
+
+/** Validates data/recommend/style-check.json. */
+export function parseStyleCheck(v: unknown): StyleCheck {
+  return styleCheckSchema.parse(v);
 }
 
 /** The caller's time bins that timeScale is keyed by. */
