@@ -543,6 +543,19 @@ describe("the App", () => {
       expect(simmedGames(a)).toHaveLength(1);
     });
 
+    it.each(["touch", "mouse"] as const)("ten quick taps (%s) on Finish it for me never confirm; a later tap does", async (pointer) => {
+      const a = await pregame();
+      for (let n = 0; n < 10; n++) {
+        a.tap("4", pointer);
+        vi.advanceTimersByTime(60);
+      }
+      expect(simmedGames(a)).toEqual([]);
+      expect(a.status()).toContain("Finish it for me?");
+      later();
+      a.tap("4", pointer);
+      expect(simmedGames(a)).toHaveLength(1);
+    });
+
     it.each([["touch", 60], ["touch", 400], ["mouse", 60]] as const)("a fast double tap (%s, second one down for %i ms) on Pause's Sim ahead starts nothing; a later tap does", async (pointer, ms) => {
       const a = await paused();
       a.tap("4", pointer);
