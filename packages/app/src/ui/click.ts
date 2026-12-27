@@ -61,3 +61,20 @@ export class ClickPicker<S> {
 export function clickPicks(detail: number): boolean {
   return detail === 0;
 }
+
+/**
+ * One tap, one action, on every screen: on `target` (the window), in the capture phase so before any
+ * listener on the page, a press's leftover click (ClickPicker.eats) is stopped.
+ */
+export function guardClicks<S>(target: Pick<EventTarget, "addEventListener">, clicks: ClickPicker<S>, screen: () => S): void {
+  target.addEventListener("pointerdown", () => clicks.begin(screen()), { capture: true });
+  target.addEventListener(
+    "click",
+    (e) => {
+      if (!clicks.eats(screen(), (e as MouseEvent).detail)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
+}

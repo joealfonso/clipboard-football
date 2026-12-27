@@ -25,7 +25,7 @@ import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnW
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar } from "./scrubbar";
 import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
-import { ClickPicker, clickPicks } from "./click";
+import { ClickPicker, clickPicks, guardClicks } from "./click";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
 import { autoAnswer } from "./autoadvance";
@@ -1201,8 +1201,7 @@ export class App {
     window.addEventListener("pointermove", (e) => this.noteInput({ type: "pointermove", pointerType: e.pointerType }), { capture: true });
     // One tap, one action (click.ts): the click a press leaves behind, after its release picked a row
     // or opened another screen, reaches nothing.
-    window.addEventListener("pointerdown", () => this.clicks.begin(this.clickScreen()), { capture: true });
-    window.addEventListener("click", (e) => this.onClickFirst(e), { capture: true });
+    guardClicks(window, this.clicks, () => this.clickScreen());
     // A press is over (in the bubble phase, after a row's own release): no tile is held any more,
     // even if the lift landed off the panel (on the board, say), and tiles take the input mode now.
     window.addEventListener("pointerup", () => {
@@ -9088,13 +9087,6 @@ export class App {
     const at = document.elementFromPoint(e.clientX, e.clientY);
     const b = at !== null && this.container().contains(at) ? at.closest<HTMLElement>("button[data-key]") : null;
     return b?.dataset.key ?? null;
-  }
-
-  /** Every click, before any listener on the page: a press's leftover click stops here. */
-  private onClickFirst(e: MouseEvent): void {
-    if (!this.clicks.eats(this.clickScreen(), e.detail)) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
   }
 
   /** What a click must start and end on: the game menu screen (a new object per screen), else the top overlay. */

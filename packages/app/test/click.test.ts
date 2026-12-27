@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Catalog } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../src/engine/types";
-import { ClickPicker, clickPicks } from "../src/ui/click";
+import { ClickPicker, clickPicks, guardClicks } from "../src/ui/click";
 import { openMenu, press, rows, type MenuData, type MenuKey, type MenuState } from "../src/ui/menu";
 import { pickRow, settingsScreen, titleScreen, type ScreenModel } from "../src/ui/screens";
 import { catalogLabels } from "../src/ui/text";
@@ -209,5 +209,59 @@ describe("a click picks on the overlay screens (title, settings)", () => {
 
   it("a key with no row does nothing", () => {
     expect(pickRow(titleScreen({ hasSave: true, storage: true }), "7")).toEqual({ t: "none" });
+  });
+});
+
+describe("guardClicks: the page's own events", () => {
+  /** The window, with one page listener after the guard, where the capture phase puts every listener on the page. */
+  function page(): { clicks: ClickPicker<unknown>; go(screen: unknown): void; fire(type: string, detail?: number): Event; heard: number[] } {
+    const win = new EventTarget();
+    const clicks = new ClickPicker<unknown>();
+    const heard: number[] = [];
+    let screen: unknown = "new franchise";
+    guardClicks(win, clicks, () => screen);
+    win.addEventListener("click", (e) => heard.push((e as MouseEvent).detail));
+    return {
+      clicks,
+      heard,
+      go: (s) => (screen = s),
+      fire: (type, detail = 0) => {
+        const e = new Event(type, { cancelable: true, bubbles: true });
+        Object.defineProperty(e, "detail", { value: detail });
+        win.dispatchEvent(e);
+        return e;
+      },
+    };
+  }
+
+  it("a tap that opened the next screen leaves a click no listener hears; the next tap there is heard", () => {
+    const p = page();
+    p.fire("pointerdown");
+    expect(click(p.clicks, "1", "new franchise")).toBe("1");
+    p.go("pick your team");
+    expect(p.fire("click", 1).defaultPrevented).toBe(true);
+    expect(p.heard).toEqual([]);
+    p.fire("pointerdown");
+    p.fire("click", 1);
+    expect(p.heard).toEqual([1]);
+  });
+
+  it("an ordinary click, and one from the keyboard, are heard untouched", () => {
+    const p = page();
+    p.fire("pointerdown");
+    expect(p.fire("click", 1).defaultPrevented).toBe(false);
+    p.go("pick your team");
+    p.fire("click", 0);
+    expect(p.heard).toEqual([1, 0]);
+  });
+
+  it("both listeners are in the capture phase, before any on the page", () => {
+    const added: unknown[] = [];
+    guardClicks({ addEventListener: (type: string, _f: unknown, o: unknown) => added.push([type, o]) }, new ClickPicker<unknown>(), () => null);
+    expect(added).toEqual([["pointerdown", { capture: true }], ["click", { capture: true }]]);
+  });
+
+  it("the app installs it on its window", () => {
+    expect(readFileSync(join(import.meta.dirname, "../src/ui/app.ts"), "utf8")).toMatch(/^ {4}guardClicks\(window, this\.clicks, \(\) => this\.clickScreen\(\)\);$/m);
   });
 });
