@@ -191,7 +191,10 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     // A beaten man off his feet: what a bump gave him last tick does not carry him along.
     const feet = recovery(w, i);
     sp = Math.min(sp, feet * (top[i] as number));
-    if (cutting) sp *= w.cutKeep[i] as number;
+    if (cutting) {
+      sp *= w.cutKeep[i] as number;
+      w.ranFrom = w.tick;
+    }
     if (effort > 0) {
       const dx = m.x / effort;
       const dy = m.y / effort;
@@ -355,6 +358,7 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
       vy[k0] = 0;
       speed[k0] = 0;
     }
+    noTurningBack(w, k0);
   }
 
   standApart(w);
@@ -396,6 +400,11 @@ export function step(w: World, intents: readonly (Intent | undefined)[]): World 
     }
   }
   const k = w.carrier;
+  if (k !== k0) w.ranFrom = w.tick;
+  if ((speed[k] as number) >= (w.accelStep[k] as number)) {
+    w.ranX[w.tick] = vx[k] as number;
+    w.ranY[w.tick] = vy[k] as number;
+  }
   const kx = x[k] as number;
   const ky = y[k] as number;
   if (w.exchanging) exchange(w, k);
@@ -462,6 +471,29 @@ function progressStopped(w: World): boolean {
   const c = w.data.insideRun.clock;
   const from = w.tick - c.stoppedTicks;
   return w.handoffTick !== null && from >= w.handoffTick && from >= w.lastFast && w.progress - (w.progressAt[from] as number) <= c.stoppedYards;
+}
+
+/**
+ * A runner does not turn back on a way he ran within the time he takes to brake from top speed, by his
+ * own steps or a bump: what would carry him back is taken off, and he goes across it or stands. Only a
+ * cut turns him sooner. Between two such ways with no room left, he plants.
+ */
+function noTurningBack(w: World, k: number): void {
+  const { vx, vy, ranX, ranY } = w;
+  const from = Math.max(w.ranFrom, w.tick - Math.floor((w.top[k] as number) / (w.decelStep[k] as number) + 0.5));
+  for (const plant of [false, true]) {
+    for (let t = w.tick - 1; t >= from; t--) {
+      const rx = ranX[t] as number;
+      const ry = ranY[t] as number;
+      const back = (vx[k] as number) * rx + (vy[k] as number) * ry;
+      if (back >= 0) continue;
+      // A hair past square, so rounding never leaves him going back.
+      const off = plant ? 0 : back / (rx * rx + ry * ry) - 1e-6;
+      vx[k] = plant ? 0 : (vx[k] as number) - off * rx;
+      vy[k] = plant ? 0 : (vy[k] as number) - off * ry;
+      w.speed[k] = len2(vx[k] as number, vy[k] as number);
+    }
+  }
 }
 
 /**

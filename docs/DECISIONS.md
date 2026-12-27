@@ -2858,6 +2858,13 @@ The fourth re-tune: in-sample 2016 to 2023 only; no tolerance, gate or F or K li
 - The random depth can no longer put a man deeper than the inset: at the 10 the deepest was 16.8 yards and is 12, and at the 20 it was 26.8 and is 22.
 - Four tests that fixed the deeper spot now hold the new rule just as strictly, over every yard line they covered and the 1, 3, 5, 10 and 20.
 
+### Milestone 4: a runner does not turn back on his way (lead, 2026-12-27; designed)
+
+- The fault: F4's last failure, plays where the runner turns more than 90 degrees three times or more, each turn inside 0.25 s. A trace found the cause: he could swing back on ground he had just run over, by his own steps or off a bump, faster than a man can brake.
+- The rule: he does not go back on a way he ran within the time he takes to brake from top speed. What would carry him back is taken off, and he goes across it or stands. Only a cut turns him sooner. No new data field: the time is his own top speed over his own braking.
+- Measured by the trace, on the values before the fifth re-tune: plays with over two sharp turns went from 17 to 0 in 99,999, and 0 in 240,000 on other seeds. The mean moved by -0.016 yards and stuffed by +0.12 of a point.
+- He is not frozen by it: no runner stands idle over a second in the fun check, and a man told to run back does so once the braking time is over. He is stopped a little more often: whistles for stopped progress go from 7.1 to 9.0 in 10,000 plays (5.7 before the safeties moved up), none on a runner over 2 yards a second.
+
 ### Settled 2026-12-15: no relabel, no value-weighted measure (Joseph, 2026-12-15)
 
 - After milestone 2, team average explains 19.2% of win% variance (was 9.9%); adding QB1 raises it only to 24.2%, the most option (b) could gain. The designer's own read was that a relabel hedges and doesn't fix the misreading, since players skim to "6th of 32".

@@ -531,7 +531,7 @@ describe("inspectPlay finds what F4 counts", () => {
   type Mutable = {
     alignments: { formations: Record<string, Record<string, Spot>> };
     fronts: { presets: Record<string, { spots: Record<string, Spot> }> };
-    insideRun: { body: { separationShare: number; turnPerTick: { cos: number; sin: number }; turnSpeedShare: number[][] }; block: { pushByLeverage: number[][]; contactYards: number; washLateral: number; startNoise: number }; tackle: { radiusYards: number } };
+    insideRun: { ratings: { decelMs: number }; body: { separationShare: number; turnPerTick: { cos: number; sin: number }; turnSpeedShare: number[][] }; block: { pushByLeverage: number[][]; contactYards: number; washLateral: number; startNoise: number }; tackle: { radiusYards: number } };
   };
   const still: Intent = { move: { x: 0, y: 0 }, action: null, target: null };
   const base = runLiveInsideRun(input, Rng.fromSeed(input.seed), data, undefined, { record: false }).players;
@@ -589,6 +589,8 @@ describe("inspectPlay finds what F4 counts", () => {
   // The quarterback runs side to side, turning in one tick; the back is out of reach, so no handoff.
   const instant = (d: Mutable): void => {
     Object.assign(d.insideRun.body, { turnPerTick: { cos: -1, sin: 0 }, turnSpeedShare: [[-1, 1], [1, 1]] });
+    // Braking in one tick too, so he may turn right back on his way (step.ts, noTurningBack).
+    Object.assign(d.insideRun.ratings, { decelMs: 1 });
   };
   const weave = (reversals: number, effort: number) =>
     scene({ QB1: { x: 0, y: -5 } }, { QB1: (t) => ({ move: { x: (Math.min(reversals, Math.floor(t / 20)) % 2 === 0 ? 1 : -1) * effort, y: 0 }, action: null, target: null }) }, instant).f;
