@@ -43,8 +43,8 @@ export function valueMeter(m: { readonly user: number; readonly partner: number 
       h("span", { class: "meter-team" }, "You"),
       h("span", { class: "meter-val" }, gapText(m.user)),
       h("span", { class: "meter-bar user" }, el),
-      h("span", { class: "meter-word" }, word),
-      h("span", { class: "meter-team" }, partnerNick),
+      // One group, so a phone wraps their word and name together (styles.css); no box of its own on desktop.
+      h("span", { class: "meter-their" }, h("span", { class: "meter-word" }, word), h("span", { class: "meter-team" }, partnerNick)),
     ),
   );
 }
@@ -67,7 +67,7 @@ export function partnerLine(o: { readonly id: TeamId | null; readonly nickname: 
  * One roster (A2 dense table): Pos, Depth, Name, OVR and "In the offer" in words (weight 600 on the
  * line). `sel` is the highlighted line on the focused side only (one gold cursor, A1), -1 otherwise.
  */
-export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "user" | "partner"; readonly sel: number; readonly label: string; readonly onRow: (i: number) => void }): HTMLElement {
+export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "user" | "partner"; readonly sel: number; readonly label: string; readonly onRow: (i: number, e: MouseEvent) => void }): HTMLElement {
   const head = h("tr", {}, ...[["Pos", ""], ["Depth", ""], ["Name", ""], ["OVR", "num"], ["", "offer"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
   const body = h("tbody", {});
   lines.forEach((l, i) => {
@@ -81,8 +81,9 @@ export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "use
       h("td", { class: "num" }, String(l.p.overall)),
       h("td", { class: "offer" }, l.inOffer ? "In the offer" : ""),
     );
-    tr.addEventListener("click", () => o.onRow(i));
+    tr.addEventListener("click", (e) => o.onRow(i, e));
     body.append(tr);
   });
-  return h("table", { class: "trade-table dense roster", "aria-label": o.label }, h("thead", {}, head), body);
+  // `data-drop`: the column a phone drops first when the table is too wide (denseTable.ts): Depth.
+  return h("table", { class: "trade-table dense roster", "aria-label": o.label, "data-drop": "1" }, h("thead", {}, head), body);
 }

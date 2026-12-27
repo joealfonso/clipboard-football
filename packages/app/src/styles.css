@@ -4856,6 +4856,9 @@ hr.hairline {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.meter-their {
+  display: contents;
+}
 .meter-word {
   justify-self: end;
   color: var(--chalk);
@@ -6166,4 +6169,120 @@ html.layout-stacked .rows.tab-strip > .row > .note {
 /* A phone sheet's rows that would take more than half the sheet follow the content (app.ts fitSheetRows). */
 html.layout-stacked .panel.phone-sheet > section > .rows.follow {
   position: static;
+}
+
+/* F10 Trade on a phone (m2-phone-layout.md, the trade row): the page is the only scroller, so the
+   roster takes its table's full height; only the keys stay pinned, with the status line over
+   them (app.ts puts the help after the sheet). Rows are 44 px in both input modes. */
+html.layout-stacked .trade-scroll {
+  flex: none;
+  overflow: visible;
+}
+html.layout-stacked .main-menu table.trade-table tbody tr {
+  height: max(44px, calc(var(--text-scale) * 32px));
+}
+html.layout-stacked .trade-help {
+  margin-top: 12px;
+}
+/* The pinned bar: solid, so the rows passing under it don't show through its words. The status takes no
+   room while it is empty, but stays rendered: a live region that is display: none may not be announced. */
+html.layout-stacked .menu-frame.trade-frame .key-legend {
+  background: var(--bg);
+}
+html.layout-stacked .trade-frame .key-legend > [role="status"] {
+  flex: 0 0 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+}
+html.layout-stacked .trade-frame .key-legend > [role="status"]:empty {
+  position: absolute;
+}
+/* Under the partner list the trade screen's pinned keys stay under it, not over its own keys. */
+html.layout-stacked .menu-frame.trade-frame[inert] .key-legend {
+  z-index: auto;
+}
+/* Names and the partner wrap rather than get cut. */
+html.layout-stacked .trade-offer-list li,
+html.layout-stacked .trade-partner .trade-partner-name {
+  white-space: normal;
+}
+html.layout-stacked .legend-key.trade-partner {
+  flex-wrap: wrap;
+  text-align: left;
+}
+/* The meter: the bar takes the room its words leave, 16 px clear of them; when that is under 48 px
+   their word and name go to the next line together. */
+html.layout-stacked .meter-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+html.layout-stacked .meter-bar {
+  flex: 1 1 48px;
+  margin-right: 8px;
+}
+html.layout-stacked .meter-their {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: 8px;
+  margin-left: auto;
+}
+html.layout-stacked .main-menu table.trade-table th.offer,
+html.layout-stacked .main-menu table.trade-table td.offer {
+  padding-right: 0;
+}
+/* The last column keeps room for its words with no one in the offer, so a tap never changes the table's form. */
+html.layout-stacked .trade-table:not(.lines) th.offer::after {
+  content: "In the offer";
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-size: calc(15px * var(--text-scale));
+  white-space: nowrap;
+}
+/* The dense-table rule (denseTable.ts): Depth drops, then each row is two lines: the name, then the rest. */
+html.layout-stacked table.trade-table .drop {
+  display: none;
+}
+html.layout-stacked table.trade-table.lines,
+html.layout-stacked table.trade-table.lines tbody {
+  display: block;
+}
+html.layout-stacked table.trade-table.lines tr.head {
+  display: none;
+}
+html.layout-stacked .main-menu table.trade-table.lines tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 0 6px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+html.layout-stacked .main-menu table.trade-table.lines tbody td {
+  padding: 0;
+}
+html.layout-stacked table.trade-table.lines td.name {
+  order: -1;
+  flex: 0 0 100%;
+  white-space: normal;
+}
+html.layout-stacked table.trade-table.lines td[data-label]:not(.name):not(.offer)::before {
+  content: attr(data-label) " ";
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+/* The cursor on a two-line row is the row's, not each cell's. */
+html.layout-stacked table.trade-table.roster.lines tr.sel {
+  background: var(--select);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+html.layout-stacked table.trade-table.roster.lines tr.sel > td {
+  background: transparent;
+  box-shadow: none;
 }

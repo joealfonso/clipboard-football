@@ -391,6 +391,14 @@ interface TradeFront {
   readonly unit: Record<TradeSide, number>;
   readonly sel: Record<TradeSide, number>;
   readonly scroll: Record<TradeSide, number>;
+  /**
+   * The row a pointer just picked, by id, and where its top sat on screen: redraws keep it there, so a
+   * second tap lands on the same player. `page` and `list` are its scrollers' places as last left: any
+   * other place means the player has scrolled, which ends it.
+   */
+  hold?: { readonly row: string; readonly top: number; readonly page: number; readonly list: number } | undefined;
+  /** Where and when that pick was made (repeatPick). */
+  pick?: { readonly x: number; readonly y: number; readonly at: number; readonly row: string };
   /** The teamSummary replies: each roster as it stands. */
   user: FranchiseTeamSummary | null;
   partner: FranchiseTeamSummary | null;
@@ -404,6 +412,11 @@ interface TradeFront {
   waiting: boolean;
   /** FR18: the code of the no just given; what he does next is logged once. */
   afterNo: string | null;
+}
+
+/** Whether a click is the second of a double click on the trade screen's last pick: the same point, within half a second. */
+function repeatPick(last: TradeFront["pick"], e: MouseEvent): boolean {
+  return last !== undefined && e.timeStamp - last.at <= 500 && Math.abs(e.clientX - last.x) <= 8 && Math.abs(e.clientY - last.y) <= 8;
 }
 
 /** F8's views per tab (V cycles them): Standings, Schedule; Bracket has one; Teams' V is the sort (TEAMS_SORTS). */
@@ -3532,6 +3545,7 @@ export class App {
     }
     if (top.id !== "trade") return false;
     const t = top.t;
+    if (a === "tradePartner" || a === "tradeSide" || a === "tradeUnit") t.hold = undefined;
     switch (a) {
       case "tradePartner": {
         const sel = Math.max(0, this.partnerOrder().findIndex((x) => x.teamId === t.offer.partner));
@@ -3601,6 +3615,8 @@ export class App {
     const n = this.tradeSideLines(t, t.side).length;
     const sel = t.sel[t.side];
     const to = k === "ArrowDown" ? sel + 1 : k === "ArrowUp" ? sel - 1 : k === "PageDown" ? sel + 10 : k === "PageUp" ? sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    // A cursor key takes over from a pointer's pick: the reveal places the line again.
+    if (to !== null || k === "Enter") t.hold = undefined;
     if (to !== null) {
       t.sel[t.side] = Math.max(0, Math.min(Math.max(0, n - 1), to));
       this.status = "";
@@ -3745,6 +3761,7 @@ export class App {
       return false;
     }
     t.answer = { answer: a, partner };
+    this.tradeAnswerDue = true;
     if (a.code === "accepted") {
       // The offer empties only if it still names this partner (it can't change while waiting).
       if (t.offer.partner === partner) t.offer = emptyOffer(partner);
@@ -3755,7 +3772,7 @@ export class App {
     return false;
   }
 
-  /** Before a rebuild: each roster list's scroll. */
+  /** Before a rebuild: each roster list's scroll, and the end of a held row once the player has scrolled. */
   private captureTradeScroll(): void {
     const t = this.stack.find((o): o is Extract<Overlay, { id: "trade" }> => o.id === "trade")?.t;
     if (t === undefined) return;
@@ -3763,6 +3780,55 @@ export class App {
       const el = this.root.menu.querySelector<HTMLElement>(`.trade-scroll[data-side="${side}"]`);
       if (el !== null) t.scroll[side] = el.scrollTop;
     }
+    if (t.hold === undefined || this.tradeUnscrolled(t.hold)) return;
+    // The pick's own reply must not pull the page back either.
+    t.hold = undefined;
+    this.tradeAwaitReply = false;
+    this.tradeReplyReveal = false;
+  }
+
+  /** Whether a held row's page and list are still where the app last left them: the player hasn't scrolled. */
+  private tradeUnscrolled(hold: NonNullable<TradeFront["hold"]>): boolean {
+    const at = this.tradeRowAt(hold.row);
+    return at !== null && Math.abs(at.page - hold.page) <= 1 && Math.abs(at.list - hold.list) <= 1;
+  }
+
+  private tradeRow(id: string): HTMLElement | undefined {
+    return [...this.root.menu.querySelectorAll<HTMLElement>(".trade-table tr")].find((r) => r.getAttribute("id") === id);
+  }
+
+  /** A roster row as it is drawn: its top on screen and its two scrollers' places. Null when it isn't drawn. */
+  private tradeRowAt(id: string): NonNullable<TradeFront["hold"]> | null {
+    const row = this.tradeRow(id);
+    if (row === undefined) return null;
+    return { row: id, top: this.rectOf(row).top, page: this.container().scrollTop, list: row.closest<HTMLElement>(".trade-scroll")?.scrollTop ?? 0 };
+  }
+
+  /** Scrolls a roster list by the least amount until the row is inside it, clear of the table head. */
+  private keepInList(box: HTMLElement, row: HTMLElement): void {
+    const head = box.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0;
+    if (row.offsetTop - head < box.scrollTop) box.scrollTop = Math.max(0, row.offsetTop - head);
+    else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
+  }
+
+  /**
+   * After a rebuild: the picked row back where it was on screen, by its own list first (never past the
+   * list's edge), then by the page for what is left. As close as the two scroll ranges allow.
+   */
+  private holdTradeRow(t: TradeFront): void {
+    if (t.hold === undefined) return;
+    const { row: id, top } = t.hold;
+    const row = this.tradeRow(id);
+    const list = row?.closest<HTMLElement>(".trade-scroll") ?? null;
+    if (row === undefined || list === null) {
+      t.hold = undefined;
+      return;
+    }
+    list.scrollTop += this.rectOf(row).top - top;
+    this.keepInList(list, row);
+    this.container().scrollTop += this.rectOf(row).top - top;
+    // The reveal then keeps it clear of the legend.
+    this.tradeRevealDue = true;
   }
 
   /** After a rebuild: each roster's scroll back, the focused side's highlighted line in view (clear of the table head). */
@@ -3776,9 +3842,7 @@ export class App {
         box.scrollTop = t.scroll[side];
         const row = top?.id === "trade" && side === t.side ? box.querySelector<HTMLElement>("tr.sel") : null;
         if (row === null) continue;
-        const head = box.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0;
-        if (row.offsetTop - head < box.scrollTop) box.scrollTop = Math.max(0, row.offsetTop - head);
-        else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
+        this.keepInList(box, row);
         t.scroll[side] = box.scrollTop;
       }
     const list = top?.id === "tradePartner" ? this.root.menu.querySelector<HTMLElement>(".draft-overlay .compare-scroll") : null;
@@ -3798,20 +3862,58 @@ export class App {
   /** A cursor key on F10 sent a request (Enter's preview): the first trade reply after it reveals the line again. */
   private tradeAwaitReply = false;
   private tradeReplyReveal = false;
+  /** An answer to Propose has just landed: on a phone the next redraw shows it. */
+  private tradeAnswerDue = false;
   private revealTradeLine(): void {
-    if (this.top()?.id !== "trade" || !this.tradeRevealDue) return;
+    const top = this.top();
+    if (top?.id !== "trade") return;
+    const { t } = top;
+    this.holdTradeRow(t);
     // Data replies (a preview, an answer, a roster) redraw without it, so a page the player scrolled stays put.
-    this.tradeRevealDue = false;
+    if (this.tradeRevealDue) {
+      this.tradeRevealDue = false;
+      this.scrollClear(this.container().querySelector<HTMLElement>(".trade-table .sel"));
+    }
+    if (this.tradeAnswerDue) {
+      this.tradeAnswerDue = false;
+      // On a phone the answer sits above a roster as long as the page, and Propose is pinned under it: the
+      // answer comes into view (the news, F10 Reads first), its result line last so that line wins.
+      if (this.phone()) {
+        for (const cls of [".trade-answer-body", ".trade-answer"]) this.scrollClear(this.container().querySelector<HTMLElement>(cls), true);
+        // The replies after a yes must not carry the page back to the row.
+        t.hold = undefined;
+      }
+    }
+    if (t.hold !== undefined) {
+      const at = this.tradeRowAt(t.hold.row);
+      t.hold = at === null ? undefined : { ...at, top: t.hold.top };
+    }
+  }
+
+  /** The pinned bar took a status with no redraw: the picked line comes clear of it, and a held row stays held. */
+  private tradeStatusGrew(line: HTMLElement | null): void {
+    const top = this.top();
+    if (top?.id !== "trade") return;
+    const page = this.container().scrollTop;
+    this.scrollClear(line);
+    const { hold } = top.t;
+    // Only a hold the player hasn't scrolled away from takes the new place.
+    if (hold !== undefined && Math.abs(hold.page - page) <= 1) top.t.hold = { ...hold, page: this.container().scrollTop };
+  }
+
+  /** Scrolls the page by the least amount, at once, until `line` is on screen and clear of the sticky legend. `inset`: clear of the frame's top padding too. */
+  private scrollClear(line: HTMLElement | null, inset = false): void {
     const box = this.container();
-    const line = box.querySelector<HTMLElement>(".trade-table .sel");
     if (line === null || line.offsetHeight === 0) return;
     const foot = [...box.querySelectorAll<HTMLElement>(".key-legend")].find((k) => k.closest("[inert]") === null) ?? null;
     // Boxes in layout px (rectOf, Decision 15), to meet clientHeight and scrollTop under a page scale.
-    const port = this.rectOf(box).top + box.clientTop;
+    const edge = this.rectOf(box).top + box.clientTop;
+    const pad = inset ? parseFloat(window.getComputedStyle(line.closest<HTMLElement>(".trade-frame") ?? line).paddingTop) || 0 : 0;
+    const port = edge + pad;
     const r = this.rectOf(line);
     // Where the legend starts in the viewport when sticky (its own top), else the scroller's bottom.
     const sticky = foot !== null && window.getComputedStyle(foot).position === "sticky";
-    const bottom = sticky ? Math.min(port + box.clientHeight - this.rectOf(foot).height, port + box.clientHeight) : port + box.clientHeight;
+    const bottom = sticky ? Math.min(edge + box.clientHeight - this.rectOf(foot).height, edge + box.clientHeight) : edge + box.clientHeight;
     const d = r.top < port ? r.top - port : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - port) : 0;
     if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
   }
@@ -3884,13 +3986,20 @@ export class App {
               side: which,
               sel: live && which === t.side ? t.sel[which] : -1,
               label: `${name}, ${unit}`,
-              onRow: (i) => {
+              onRow: (at, e) => {
                 if (t.waiting) {
                   this.tradeWaiting();
                   return;
                 }
+                const id = (n: number): string => `tr-${which}-${lines[n]?.p.id ?? ""}`;
+                // A double click means one player: where no scroll could hold his row, it still lands on him.
+                // Once the player has scrolled, the click is on whoever he brought under the pointer.
+                const again = t.hold !== undefined && t.hold.row === t.pick?.row && this.tradeUnscrolled(t.hold) && repeatPick(t.pick, e) ? lines.findIndex((_, n) => id(n) === t.pick?.row) : -1;
+                const i = again < 0 ? at : again;
                 t.side = which;
                 t.sel[which] = i;
+                t.pick = { x: e.clientX, y: e.clientY, at: e.timeStamp, row: id(i) };
+                t.hold = this.tradeRowAt(id(i)) ?? undefined;
                 this.pick("Enter");
               },
             }),
@@ -3901,8 +4010,17 @@ export class App {
     if (one) sheet.append(side(t.side));
     else sheet.append(side("user"), side("partner"));
     const legend = this.keyLegend({ ...model, rows: model.rows.filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
-    legend.append(h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown."));
-    frame.append(sheet, h("p", { class: live ? "status" : "trade-status", role: "status" }), legend);
+    const help = h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
+    const status = h("p", { class: live ? "status" : "trade-status", role: "status" });
+    // On a phone the help scrolls with the page, and the status line sits over the keys in their pinned
+    // bar: after a roster as long as the page it would be out of sight.
+    if (this.phone()) {
+      legend.prepend(status);
+      frame.append(sheet, help, legend);
+    } else {
+      legend.append(help);
+      frame.append(sheet, status, legend);
+    }
     if (!live) return inertBelow(frame);
     return frame;
   }
@@ -7287,7 +7405,7 @@ export class App {
         table.classList.remove("codes");
         if (tableOver(table)) table.classList.add("codes");
       }
-      if (table.classList.contains("box")) fitDenseTable(table, this.settings.textSize >= 200);
+      if (table.classList.contains("box") || table.classList.contains("trade-table")) fitDenseTable(table, this.settings.textSize >= 200);
       // Controls' two-column tables: when wider than the column, each row becomes two lines, the key or
       // action, then what it does (the dense-table rule's two-line form; no sideways scroll).
       if (table.classList.contains("keys")) {
@@ -7351,7 +7469,7 @@ export class App {
     this.placeHighlights();
     this.revealHighlight();
     this.root.markCard.replaceChildren();
-    this.renderStatus();
+    this.renderStatus(true);
     this.drawMenuArt();
     this.placeRoomScroll();
     this.placeTradeScroll();
@@ -8572,10 +8690,22 @@ export class App {
     el.replaceChildren(...nodes);
   }
 
-  private renderStatus(): void {
+  private renderStatus(rebuilt = false): void {
     const box = this.container();
     const el = box.querySelector<HTMLElement>(".status");
-    if (el !== null) this.writeStatus(el);
+    if (el !== null) {
+      // F10 on a phone: the status is in the pinned bar, which grows with it.
+      const bar = this.top()?.id === "trade" && this.phone() ? el.closest<HTMLElement>(".key-legend") : null;
+      const line = bar === null || rebuilt ? null : box.querySelector<HTMLElement>(".trade-table .sel");
+      const was = bar === null ? 0 : this.rectOf(bar).top;
+      const at = line === null ? null : this.rectOf(line);
+      const seen = at !== null && at.top >= this.rectOf(box).top + box.clientTop - 1 && at.bottom <= was + 1;
+      this.writeStatus(el);
+      if (bar !== null) box.style.setProperty("--legend-clear", `${this.rectOf(bar).height}px`);
+      // Only a line that was in sight and that the bar has just grown over moves (a rebuild places it after
+      // this, by the bar's new height); a page the player scrolled stays put.
+      if (bar !== null && at !== null && seen && this.rectOf(bar).top < was && at.bottom > this.rectOf(bar).top) this.tradeStatusGrew(line);
+    }
     if (this.phone()) this.renderNoteLine(box);
     // Settings: what the highlighted row changes (decision 7).
     const desc = box.querySelector<HTMLElement>(".setting-desc");
@@ -8977,7 +9107,10 @@ export class App {
     const fresh = screen !== this.revealedScreen;
     // F10 is placed after its rosters' own scroll (revealTradeLine), on a fresh screen or a cursor key only.
     if (this.top()?.id === "trade") {
-      if (fresh) box.scrollTop = 0;
+      if (fresh) {
+        box.scrollTop = 0;
+        (this.top() as Extract<Overlay, { id: "trade" }>).t.hold = undefined;
+      }
       // A cursor key reveals now and once more on the first reply after it (the preview adds the meter
       // and the after lines above the rosters, pushing the line down); other replies leave the page alone.
       this.tradeRevealDue = fresh || this.revealPending || this.tradeReplyReveal;

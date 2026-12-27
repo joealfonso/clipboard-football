@@ -14,6 +14,7 @@ import { parseMotion } from "../src/ui/templates";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as T from "../src/ui/trade";
+import { declaredValue, el, htmlFor, lengthPx, textScale, type El } from "./css-cascade";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 
@@ -653,5 +654,335 @@ describe("F10: the selected line is revealed on a cursor key and the first reply
     a.pump();
     expect(due.length).toBeGreaterThan(0);
     expect(due.every((d) => !d)).toBe(true);
+  });
+});
+
+describe("F10 on a phone: the page is the only scroller, and a picked row stays put", () => {
+  const PHONES = [
+    { mode: "stacked" as const, env: { width: 390, height: 844 } },
+    { mode: "stacked" as const, env: { width: 320, height: 568 } },
+    { mode: "short" as const, env: { width: 844, height: 390 } },
+  ];
+  /** The roster's chain, html first: a phone's, or a desktop window's with no phone class. */
+  const part = (html: El, ...rest: readonly (readonly [string, ...string[]])[]): El => {
+    let at = el("div", ["menu-frame", "dashboard", "trade-frame", "one-roster"], el("div", ["main-menu"], el("body", [], html)));
+    for (const [tag, ...classes] of rest) at = el(tag, classes, at);
+    return at;
+  };
+  const SCROLL = [["section", "sheet", "trade-sheet"], ["div", "trade-side", "focused"], ["div", "trade-scroll"]] as const;
+
+  it("the roster takes its table's height on a phone, and keeps its own scroll on desktop", () => {
+    for (const { mode, env } of PHONES)
+      for (const percent of [100, 125, 200]) {
+        const box = part(htmlFor(mode, percent), ...SCROLL);
+        // `flex: 1 1 0` in a sheet as tall as its content is 0 px: the bug.
+        expect(declaredValue(box, "flex", env)).toBe("none");
+        expect(declaredValue(box, "overflow", env)).toBe("visible");
+        for (const form of [[], ["lines"]]) {
+          const row = part(htmlFor(mode, percent), ...SCROLL, ["table", "trade-table", "dense", "roster", ...form], ["tbody"], ["tr"]);
+          expect(lengthPx(row, form.length === 0 ? "height" : "min-height", env)).toBeGreaterThanOrEqual(44);
+        }
+      }
+    const desk = part({ tag: "html", classes: [], parent: null, inline: textScale(100) }, ...SCROLL);
+    expect(declaredValue(desk, "flex", { width: 1280, height: 720 })).toBe("1 1 0");
+    expect(declaredValue(desk, "overflow-y", { width: 1280, height: 720 })).toBe("auto");
+  });
+
+  it("the meter's bar keeps clear of their word on a phone, which wraps with their name", () => {
+    for (const { mode, env } of PHONES) {
+      const row = part(htmlFor(mode, 100), ["div", "trade-meter"], ["div", "meter-row"]);
+      expect(declaredValue(row, "flex-wrap", env)).toBe("wrap");
+      expect(lengthPx(el("span", ["meter-bar", "user"], row), "margin-right", env)).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  /** On F10 with a partner chosen by the keyboard. */
+  function onTrade(): ReturnType<typeof seasonApp> {
+    store.clear();
+    const a = seasonApp();
+    toHub(a);
+    a.key("5");
+    a.key("Enter");
+    expect(a.top().id).toBe("trade");
+    return a;
+  }
+
+  it("the help follows the roster on a phone and stays in the legend on desktop; Depth is the column that drops", () => {
+    const a = onTrade();
+    const where = (): string => {
+      const frame = a.hh.call<FakeEl>("menuFrame");
+      const help = frame.querySelector(".trade-help") as FakeEl;
+      expect(frame.querySelector(".trade-table")?.dataset["drop"]).toBe("1");
+      return help.parentElement === frame ? "page" : (help.parentElement as FakeEl).classes.join(" ");
+    };
+    expect(where()).toContain("key-legend");
+    Object.assign(a.app, { phone: () => true });
+    expect(where()).toBe("page");
+    const kids = a.hh.call<FakeEl>("menuFrame").elements.map((e) => e.classes);
+    const at = (c: string): number => kids.findIndex((k) => k.includes(c));
+    expect(at("trade-help")).toBe(at("trade-sheet") + 1);
+    expect(at("key-legend")).toBeGreaterThan(at("trade-help"));
+  });
+
+  const HEAD = 100;
+  const ROW = 44;
+  const LEGEND = 100;
+  /** Renders for real into a menu 600 px tall whose offer grows by `grow` per player and again with the preview. */
+  function live(grow: number) {
+    const a = onTrade();
+    const t = a.top()["t"] as Front & { hold?: unknown };
+    const menu = (a.app as unknown as { root: { menu: FakeEl } }).root.menu;
+    menu.clientHeight = 600;
+    const lay = (): void => {
+      const frame = menu.elements[0] as FakeEl;
+      const n = t.offer.give.length + t.offer.get.length;
+      const above = HEAD + n * grow + (t.preview == null ? 0 : grow);
+      const place = (e: FakeEl, y: () => number, height: number): void =>
+        void Object.assign(e, { offsetHeight: height, getBoundingClientRect: () => ({ left: 0, right: 0, width: 0, top: y(), bottom: y() + height, height }) });
+      frame.querySelectorAll(".trade-scroll").forEach((s) =>
+        s.querySelectorAll("tbody tr").forEach((r, i) => {
+          place(r, () => above + i * ROW - menu.scrollTop, ROW);
+          // The list has no scroll of its own.
+          Object.assign(r, { offsetTop: i * ROW });
+          s.clientHeight = 1e6;
+        }),
+      );
+      const legend = frame.querySelector(".key-legend") as FakeEl;
+      legend.style["position"] = "sticky";
+      place(legend, () => 500, LEGEND);
+    };
+    const render = (): void => {
+      a.hh.call("captureTradeScroll");
+      menu.replaceChildren(a.hh.call<FakeEl>("menuFrame"));
+      lay();
+      a.hh.call("revealHighlight");
+      a.hh.call("placeTradeScroll");
+      a.hh.call("revealTradeLine");
+    };
+    Object.assign(a.app, { render });
+    render();
+    const row = (i: number): FakeEl => menu.querySelectorAll(".trade-scroll")[0]?.querySelectorAll("tbody tr")[i] as FakeEl;
+    const topOf = (i: number): number => row(i).getBoundingClientRect().top;
+    const click = (i: number, at = 0): void => row(i).fire("click", { clientX: 50, clientY: topOf(i) + 10, timeStamp: at });
+    return { a, t, menu, row, topOf, click };
+  }
+
+  it("a pick holds its row through its own redraw and the preview's, and a later data reply's", () => {
+    const s = live(60);
+    const was = s.topOf(4);
+    s.click(4);
+    expect(s.t.offer.give).toHaveLength(1);
+    expect(s.topOf(4)).toBe(was);
+    s.a.pump();
+    expect(s.t.preview).toBeTruthy();
+    expect(s.topOf(4)).toBe(was);
+    expect(s.menu.scrollTop).toBe(120);
+  });
+
+  it("never under the pinned legend: a row the legend half covered comes clear of it", () => {
+    const s = live(60);
+    // Row 9 runs from 496 to 540 and the legend starts at 500.
+    s.click(9);
+    s.a.pump();
+    expect(s.topOf(9) + ROW).toBeLessThanOrEqual(500);
+    expect(s.topOf(9) + ROW).toBeGreaterThan(498);
+  });
+
+  it("a scroll by the player ends the hold: the preview's reply leaves the page where he put it", () => {
+    const s = live(60);
+    s.click(4);
+    s.menu.scrollTop = 900;
+    s.a.pump();
+    expect(s.t.preview).toBeTruthy();
+    expect(s.menu.scrollTop).toBe(900);
+    expect(s.t.hold).toBeUndefined();
+  });
+
+  it("a cursor key, the other side and the unit end the hold", () => {
+    for (const k of ["ArrowDown", "Enter", "Tab", "u"]) {
+      const s = live(60);
+      s.click(4);
+      s.a.pump();
+      expect(s.t.hold).toBeDefined();
+      (s.a.app as unknown as { onKey: (e: unknown) => void }).onKey({ key: k, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
+      expect(s.t.hold, k).toBeUndefined();
+    }
+  });
+
+  it("the second click of a double click lands on the same player even where his row could not be held", () => {
+    const s = live(60);
+    const id = s.row(2).getAttribute("id");
+    const y = s.topOf(2) + 10;
+    s.click(2, 1000);
+    expect(s.t.offer.give).toHaveLength(1);
+    // Another row is under the same point 200 ms later: he is the one taken out, and no one is added.
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1200 });
+    expect(s.t.offer.give).toEqual([]);
+    expect(s.row(2).getAttribute("id")).toBe(id);
+    // A click later, or somewhere else, is its own pick.
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 2000 });
+    s.row(4).fire("click", { clientX: 50, clientY: y + 44, timeStamp: 2100 });
+    expect(s.t.offer.give).toHaveLength(2);
+  });
+
+  /** A phone whose pinned bar is LEGEND tall, and 30 px taller with a status in it. */
+  function phoneBar() {
+    const s = live(60);
+    Object.assign(s.a.app, { phone: () => true });
+    const app = s.a.app as unknown as { renderStatus: (rebuilt?: boolean) => void; render: () => void; status: string };
+    Reflect.deleteProperty(s.a.app, "renderStatus");
+    const base = app.render;
+    const bar = (): FakeEl => s.menu.querySelector(".key-legend") as FakeEl;
+    const words = (): FakeEl => s.menu.querySelector(".status") as FakeEl;
+    const barTop = (): number => 600 - LEGEND - (words().textContent === "" ? 0 : 30);
+    const size = (): void => void Object.assign(bar(), { getBoundingClientRect: () => ({ left: 0, right: 0, width: 0, top: barTop(), bottom: 600, height: 600 - barTop() }) });
+    const reveal = (s.a.app as unknown as { revealHighlight: () => void }).revealHighlight;
+    // renderMenu's order: the status is written into the new frame before the rows are placed.
+    Object.assign(s.a.app, {
+      revealHighlight: () => {
+        size();
+        reveal.call(s.a.app);
+        app.renderStatus(true);
+      },
+      render: base,
+    });
+    app.render();
+    return { ...s, app, bar, words, barTop };
+  }
+
+  it("on a phone the status sits in the pinned bar over the keys, the one live region; a fourth tap says why", () => {
+    const s = phoneBar();
+    expect(s.words().parentElement).toBe(s.bar());
+    expect(s.bar().elements[0]).toBe(s.words());
+    expect(s.words().getAttribute("role")).toBe("status");
+    expect(s.menu.all().filter((e) => e.getAttribute("role") === "status")).toHaveLength(1);
+    for (const i of [1, 2, 3, 4]) {
+      s.click(i, i * 1000);
+      s.a.pump();
+    }
+    expect(s.t.offer.give).toHaveLength(3);
+    expect(s.words().textContent).toBe("At most 3 players a side.");
+    expect(s.topOf(4) + ROW).toBeLessThanOrEqual(s.barTop());
+  });
+
+  it("on a phone a status that lands with no redraw moves the picked row clear of the taller bar, and not a page he scrolled", () => {
+    const s = phoneBar();
+    s.click(7);
+    s.a.pump();
+    s.app.status = "";
+    s.app.renderStatus();
+    // The row just over the empty bar.
+    s.menu.scrollTop += s.topOf(7) + ROW - s.barTop();
+    expect(s.topOf(7) + ROW).toBe(s.barTop());
+    s.app.status = "Waiting for the answer...";
+    s.app.renderStatus();
+    expect(s.barTop()).toBe(470);
+    expect(s.topOf(7) + ROW).toBeLessThanOrEqual(470);
+    s.app.status = "";
+    s.app.renderStatus();
+    s.menu.scrollTop = 0;
+    s.app.status = "Waiting for the answer...";
+    s.app.renderStatus();
+    expect(s.menu.scrollTop).toBe(0);
+  });
+
+  it("on a phone a status with no redraw leaves the page alone when the picked row is out of sight above, by press or by the slow Working mark", () => {
+    const s = phoneBar();
+    s.click(4);
+    s.a.pump();
+    s.app.status = "";
+    s.app.renderStatus();
+    s.menu.scrollTop = 900;
+    expect(s.topOf(4) + ROW).toBeLessThan(0);
+    // An off Propose's reason.
+    s.app.status = "Add a player from each side.";
+    s.app.renderStatus();
+    expect(s.words().textContent).toBe("Add a player from each side.");
+    expect(s.menu.scrollTop).toBe(900);
+    s.app.status = "";
+    s.app.renderStatus();
+    // The worker client's slow callback: no input at all.
+    Object.assign(s.a.app, { working: true });
+    s.app.renderStatus();
+    expect(s.words().textContent).toBe("Working...");
+    expect(s.menu.scrollTop).toBe(900);
+    // Half off the top edge is not in sight either.
+    Object.assign(s.a.app, { working: false });
+    s.app.renderStatus();
+    s.menu.scrollTop += s.topOf(4) + 20;
+    const at = s.menu.scrollTop;
+    s.app.status = "Waiting for the answer...";
+    s.app.renderStatus();
+    expect(s.menu.scrollTop).toBe(at);
+  });
+
+  it("on a phone a status that replaces another leaves the page alone: the bar did not grow", () => {
+    const s = phoneBar();
+    s.click(4);
+    s.a.pump();
+    s.app.status = "Add a player from each side.";
+    s.app.renderStatus();
+    for (const y of [900, s.menu.scrollTop]) {
+      s.menu.scrollTop = y;
+      s.app.status = `${s.app.status}.`;
+      s.app.renderStatus();
+      expect(s.menu.scrollTop).toBe(y);
+    }
+  });
+
+  it("a scroll by the player between two quick clicks ends the double click guard, in the page or the roster's own list; the app's own scroll does not", () => {
+    for (const where of ["page", "list"] as const) {
+      const s = live(60);
+      const y = s.topOf(2) + 10;
+      const [a, b] = [s.row(2), s.row(3)].map((r) => (r.getAttribute("id") as string).replace("tr-user-", ""));
+      s.click(2, 1000);
+      if (where === "page") s.menu.scrollTop += ROW;
+      else (s.menu.querySelector(".trade-scroll") as FakeEl).scrollTop += ROW;
+      s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1180 });
+      expect(s.t.offer.give, where).toEqual([a, b]);
+    }
+    // The hold's own scroll (60 px, for the grown offer) sits between these two clicks.
+    const s = live(60);
+    const y = s.topOf(2) + 10;
+    s.click(2, 1000);
+    expect(s.menu.scrollTop).toBe(60);
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1180 });
+    expect(s.t.offer.give).toEqual([]);
+  });
+
+  it("the phone's bar is solid, and its status takes no room while empty but stays rendered for screen readers", () => {
+    for (const { mode, env } of PHONES) {
+      const bar = part(htmlFor(mode, 100), ["div", "draft-legend", "key-legend"]);
+      expect(declaredValue(bar, "background", env)).toBe("var(--bg)");
+      expect(declaredValue(bar, "position", env)).toBe("sticky");
+      expect(lengthPx(el("p", ["status"], bar, undefined, { role: "status" }), "min-height", env)).toBe(0);
+    }
+    const css = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8");
+    expect(/\.trade-frame \.key-legend > \[role="status"\]:empty \{([^}]*)\}/.exec(css)?.[1]?.trim()).toBe("position: absolute;");
+    const desk = part({ tag: "html", classes: [], parent: null, inline: textScale(100) }, ["div", "draft-legend", "key-legend"]);
+    expect(declaredValue(desk, "background", { width: 1280, height: 720 })).toContain("85%");
+  });
+
+  it("on a phone the answer to Propose comes into view", () => {
+    const s = live(60);
+    Object.assign(s.a.app, { phone: () => true });
+    const app = s.a.app as unknown as { tradeAnswerDue: boolean; render: () => void };
+    s.menu.scrollTop = 900;
+    (s.t as { answer: unknown }).answer = { answer: { code: "valueTooLow" }, partner: s.t.offer.partner };
+    const real = FakeEl.prototype.getBoundingClientRect;
+    FakeEl.prototype.getBoundingClientRect = function (this: FakeEl) {
+      return this.has("trade-answer") || this.has("trade-answer-body") ? { left: 0, right: 0, width: 0, top: 200 - s.menu.scrollTop, bottom: 230 - s.menu.scrollTop, height: 30 } : real.call(this);
+    };
+    Object.defineProperty(FakeEl.prototype, "offsetHeight", { configurable: true, writable: true, value: 30 });
+    try {
+      app.render();
+      expect(s.menu.scrollTop).toBe(900);
+      app.tradeAnswerDue = true;
+      app.render();
+      expect(s.menu.scrollTop).toBe(200);
+    } finally {
+      FakeEl.prototype.getBoundingClientRect = real;
+      Reflect.deleteProperty(FakeEl.prototype, "offsetHeight");
+    }
   });
 });
