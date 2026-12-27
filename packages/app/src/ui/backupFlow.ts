@@ -163,7 +163,7 @@ export class BackupFlow {
     if (e.key === "Tab") return false;
     const top = this.host.top();
     const mine = isBackup(top) || isConfirm(top) || (/^[1-7 ]$|^Enter$/.test(e.key) && BACKUP_ACTIONS.has(actionOf(e.key) ?? ""));
-    if (e.repeat && !e.key.startsWith("Arrow") && (this.held || mine)) return true;
+    if (e.repeat && !/^(Arrow|Page|Home$|End$)/.test(e.key) && (this.held || mine)) return true;
     // Its repeats do nothing until another key goes down.
     if (!e.repeat) this.held = true;
     // The Esc or Enter that closed the picker. Some browsers never say that it closed.
