@@ -299,24 +299,28 @@ describe("AC 3: matchupSwatches always gives two different swatches (U4)", () =>
   const fam = (hex: string): string => FAMILY[hex.toUpperCase()] ?? `unknown ${hex}`;
   const pairs = Array.from({ length: 64 }, (_, i) => [Math.floor(i / 8), i % 8] as const);
 
-  it.each(pairs)("away %d, home %d: different families and a luminance ratio of at least 1.4", (a, h) => {
+  // docs/specs/m2-team-colors.md, section 3: neutral is not a hue, so silver may meet black.
+  it.each(pairs)("away %d, home %d: different hues and a luminance ratio of at least 1.4", (a, h) => {
     const m = matchupSwatches(a, h);
-    expect(fam(m.away)).not.toBe(fam(m.home));
+    expect(m.away.toUpperCase()).not.toBe(m.home.toUpperCase());
+    if (fam(m.away) !== "neutral") expect(fam(m.away)).not.toBe(fam(m.home));
     expect(c(m.away, m.home)).toBeGreaterThanOrEqual(1.4);
   });
 
-  it("away is SWATCHES[away mod 8] and home is the first slot from home onward that passes the rule", () => {
+  it("home is always SWATCHES[home mod 8]; away is its own slot, or the road white with its road ink in exactly the 26 clash pairs", () => {
+    // Section 3's table and section 4's inks, typed in: by home slot, the road slots that wear white.
+    const WHITE: readonly (readonly number[])[] = [[0, 3, 6, 7], [1, 2, 5], [1, 2, 5, 7], [0, 3], [4], [1, 2, 5, 6], [0, 5, 6, 7], [0, 2, 6, 7]];
+    const ROAD_INK = ["#A85018", "#C62F2F", "#3263D2", "#4A5560", "#1D1E22", "#7A4EBA", "#7656B0", "#1F6FA8"];
+    let white = 0;
     for (const [a, h] of pairs) {
-      const away = ORDER[a] as string;
-      let home: string | undefined;
-      for (let k = 0; k < 8 && home === undefined; k++) {
-        const cand = ORDER[(h + k) % 8] as string;
-        if (FAMILY[cand] !== FAMILY[away] && c(cand, away) >= 1.4) home = cand;
-      }
+      const clash = (WHITE[h] as readonly number[]).includes(a);
+      if (clash) white++;
       const m = matchupSwatches(a, h);
-      expect(m.away.toUpperCase(), `away ${a}`).toBe(away);
-      expect(m.home.toUpperCase(), `away ${a} home ${h}`).toBe(home);
+      expect(m.home.toUpperCase(), `away ${a} home ${h}`).toBe(ORDER[h]);
+      expect(m.away.toUpperCase(), `away ${a} home ${h}`).toBe(clash ? "#F4F4F0" : ORDER[a]);
+      expect(m.roadInk, `away ${a} home ${h}`).toBe(clash ? ROAD_INK[a] : undefined);
     }
+    expect(white).toBe(26);
   });
 
   it("indices past 8 wrap (mod 8), as league indices can be up to 31", () => {

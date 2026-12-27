@@ -3261,6 +3261,15 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Known limit, not fixed: the recommender also reads the clock before the run-off. Near the end of a won game it can advise a play one snap before it would advise the kneel.
 - Known gap, accepted before the scored run (2026-12-26, second review): when the defense takes a timeout after the average bot has called a spike, the spike stands with the clock stopped and wastes a down. 74 of its 481 Q4 spikes over 10,000 games (seeds 6010000 to 6019999), against 0 of the average coach's 417: about 0.007 downs a game, slightly in the recommendation bot's favor.
 
+## Team colors by name, and road whites
+
+- Date: 2026-12-26 (Joseph)
+- Decision: a team's color belongs to its nickname, the same in every league and on every screen. When two teams clash, the road team wears white with its own color on the helmet and lettering. The home team keeps its color. Before, color followed the league index and a clash moved the home team to another color.
+- Decision: the colors are in data/teams/colors.json, display only and in no hash, so earlier saves still resume. names.json is in the data hash, and a color there would have ended every save.
+- Decision: a picture of one game shows what the teams wore. A list shows each team's own color.
+- Known limit: 36 names share 8 colors. Silver at silver is the hardest pairing to tell apart; a darker road kit for silver teams is the fallback.
+- Tests: seven that held the old rule were changed to the new one, in the four files the spec lists (docs/specs/m2-team-colors.md, section 9).
+
 ## Windows checkouts (2026-12-25)
 
 - Request (Joseph, 2026-12-25): fix what stops the project from running fully on his Windows PC.

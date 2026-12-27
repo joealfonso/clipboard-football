@@ -10,13 +10,13 @@ import { fillOf, teamPlate } from "./draftDom";
 import { nameCode } from "./faceoff";
 import { teamSlot } from "./franchiseMenu";
 import { boxLines, bracketByeId, bracketLinks, pctText, streakText, winnerOf, wlt, type BracketColumn, type BracketGameText, type PicturePart, type ScheduleLine, type StandingGroup, type WeekGame } from "./season";
-import { matchupInk } from "./tokens";
+import { matchupInk, slotOf } from "./tokens";
 
 const you = (): HTMLElement => h("span", { class: "you" }, "You");
 
 /** A team cell (A2): swatch, nickname and the You tag on one line, never wrapped between them. `fill`: the team's own color unless given. */
-export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td", fill = fillOf(id)): HTMLElement {
-  return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fill), ` ${nick}`, mine ? you() : null);
+export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td", fill = fillOf(id, nick), ink?: string): HTMLElement {
+  return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fill, ink), ` ${nick}`, mine ? you() : null);
 }
 
 /**
@@ -27,8 +27,8 @@ function gameTeamCell(id: TeamId, o: PickOpts, seed?: number): HTMLElement {
   const nick = o.nick(id);
   const before = seed === undefined ? "" : `${seed} `;
   const code = o.code?.(nick);
-  if (code === undefined) return teamCell(id, `${before}${nick}`, id === o.userTeam);
-  return h("td", { class: "team" }, swatch(fillOf(id)), ` ${before}`, ...nameCode(nick, code), id === o.userTeam ? you() : null);
+  if (code === undefined) return teamCell(id, `${before}${nick}`, id === o.userTeam, "td", fillOf(id, nick));
+  return h("td", { class: "team" }, swatch(fillOf(id, nick)), ` ${before}`, ...nameCode(nick, code), id === o.userTeam ? you() : null);
 }
 
 /** A selectable table line: the select fill and gold bar when `sel` (DESIGN.md Rows), a click takes it. */
@@ -167,7 +167,7 @@ export function teamsTable(order: readonly TeamSummary[], st: Standings | null, 
 
 function bracketSlot(s: BracketGameText["top"], userTeam: TeamId, nick: (id: TeamId) => string): HTMLElement {
   if (s === null) return h("div", { class: "br-slot tbd" }, h("span", { class: "br-tbd" }, "To be decided"));
-  return h("div", { class: `br-slot${s.won ? " won" : ""}${s.score !== null && !s.won ? " lost" : ""}` }, h("span", { class: "br-seed" }, String(s.seed)), swatch(fillOf(s.teamId)), h("span", { class: "br-name" }, nick(s.teamId), s.teamId === userTeam ? you() : null, s.won ? h("span", { class: "sr-only" }, " won") : null), h("span", { class: "br-score" }, s.score === null ? "" : String(s.score)));
+  return h("div", { class: `br-slot${s.won ? " won" : ""}${s.score !== null && !s.won ? " lost" : ""}` }, h("span", { class: "br-seed" }, String(s.seed)), swatch(fillOf(s.teamId, nick(s.teamId))), h("span", { class: "br-name" }, nick(s.teamId), s.teamId === userTeam ? you() : null, s.won ? h("span", { class: "sr-only" }, " won") : null), h("span", { class: "br-score" }, s.score === null ? "" : String(s.score)));
 }
 
 function slotWords(s: BracketGameText["top"], nick: (id: TeamId) => string): string {
@@ -187,7 +187,7 @@ export function bracketView(cols: readonly BracketColumn[], o: PickOpts & { read
   const wrap = h("div", { class: "bracket-wrap" }, h("div", { class: "br-confs", "aria-hidden": "true" }, h("span", { class: "br-conf" }, left === null ? "" : o.conferenceName(left)), h("span", { class: "br-conf title" }, title), h("span", { class: "br-conf right" }, right === null ? "" : o.conferenceName(right))), grid);
   cols.forEach((c, ci) => {
     const col = h("div", { class: `br-col${c.conference === null ? " title" : ""}${ci > cols.length / 2 ? " right" : ""}`, role: "rowgroup", "aria-label": c.name }, h("p", { class: "section-label br-round" }, c.name));
-    for (const b of c.byes) col.append(h("div", { id: bracketByeId(b.teamId), class: "br-bye" }, h("span", { class: "br-seed" }, String(b.seed)), swatch(fillOf(b.teamId)), h("span", { class: "br-name" }, o.nick(b.teamId), b.teamId === o.userTeam ? you() : null), h("span", { class: "note soft" }, "bye")));
+    for (const b of c.byes) col.append(h("div", { id: bracketByeId(b.teamId), class: "br-bye" }, h("span", { class: "br-seed" }, String(b.seed)), swatch(fillOf(b.teamId, o.nick(b.teamId))), h("span", { class: "br-name" }, o.nick(b.teamId), b.teamId === o.userTeam ? you() : null), h("span", { class: "note soft" }, "bye")));
     for (const g of c.games) {
       const at = i++;
       const el = h("div", { id: `br-${at}`, class: `br-game${g.decided ? " decided" : ""}${at === o.sel ? " sel" : ""}`, role: "row", "aria-selected": at === o.sel ? "true" : "false", "aria-label": `${c.name}: ${slotWords(g.top, o.nick)} at ${slotWords(g.bottom, o.nick)}` }, bracketSlot(g.top, o.userTeam, o.nick), bracketSlot(g.bottom, o.userTeam, o.nick));
@@ -203,7 +203,7 @@ export function bracketView(cols: readonly BracketColumn[], o: PickOpts & { read
 
 /** The bracket's champion: a flat team block (inset ring, the outline color's nickname), the You tag when his. */
 function bracketChampion(id: TeamId, t: FranchiseTeam | undefined, mine: boolean): HTMLElement {
-  return teamPlate(id, "team-block br-champion", h("span", { class: "br-champion-label" }, "Champion", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
+  return teamPlate(id, t?.nickname ?? id, "team-block br-champion", h("span", { class: "br-champion-label" }, "Champion", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
 }
 
 /**
@@ -296,8 +296,8 @@ export function progressBar(done: number, total: number, words: string): HTMLEle
 export function boxView(r: SeasonResult, heads: readonly string[], nick: (id: TeamId) => string): HTMLElement[] {
   const pad = (a: readonly number[]): number[] => heads.map((_, i) => a[i] ?? 0);
   // The matchup's colors, as the chart under it and the week results hero: one sheet never shows a team in two (chart spec decision 3).
-  const inks = matchupInk(teamSlot(r.away), teamSlot(r.home));
-  const lineRow = (side: "away" | "home"): HTMLElement => h("tr", {}, teamCell(r[side], nick(r[side]), false, "th", inks[side].fill), ...pad(r.box[side].byPeriod).map((n) => num(String(n))), h("td", { class: "num total" }, String(r.score[side])));
+  const inks = matchupInk(slotOf(nick(r.away), teamSlot(r.away)), slotOf(nick(r.home), teamSlot(r.home)));
+  const lineRow = (side: "away" | "home"): HTMLElement => h("tr", {}, teamCell(r[side], nick(r[side]), false, "th", inks[side].fill, inks[side].ring), ...pad(r.box[side].byPeriod).map((n) => num(String(n))), h("td", { class: "num total" }, String(r.score[side])));
   const ls = h("table", { class: "line-score franchise-line", "aria-label": "Score by quarter" }, head([["", "team"], ...heads.map((x) => [x, "num"] as const), ["T", "num"]]), h("tbody", {}, lineRow("away"), lineRow("home")));
   const stats = h("table", { class: "box-team dense", "aria-label": "Team stats" }, head([["", ""], [nick(r.away), "num"], [nick(r.home), "num"]]), h("tbody", {}, ...boxLines(r.box).map(([label, a, b]) => h("tr", {}, h("th", { scope: "row" }, label), num(a), num(b)))));
   return [ls, stats];
@@ -305,5 +305,5 @@ export function boxView(r: SeasonResult, heads: readonly string[], nick: (id: Te
 
 /** F12's champion block: the flat team block full width, the nickname in type.faceoffName, the You tag when it is the user's. */
 export function championBlock(t: FranchiseTeam | undefined, id: TeamId, mine: boolean): HTMLElement {
-  return teamPlate(id, "team-block champion-block", h("span", { class: "fo-city" }, t?.place ?? "", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
+  return teamPlate(id, t?.nickname ?? id, "team-block champion-block", h("span", { class: "fo-city" }, t?.place ?? "", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
 }

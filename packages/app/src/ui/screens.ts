@@ -8,6 +8,7 @@ import { ordinal } from "./franchiseMenu";
 import { backupRow, loadRow } from "./backupText";
 import { DEFAULT_LABEL_CONTENT, DEFAULT_SETTINGS } from "./storage";
 import { clockText, periodText } from "./text";
+import type { MatchupSwatches } from "./tokens";
 
 export interface ScreenRow {
   /** The key that picks it: "1".."7", "T", "Esc", "Space", "Enter", "Left", "Right". */
@@ -20,7 +21,7 @@ export interface ScreenRow {
    * The two team swatches of a mini bug note (Continue on the main menu, booth spec Decision 10):
    * the note's first group takes the away fill, its second the home fill.
    */
-  readonly swatches?: { readonly away: string; readonly home: string };
+  readonly swatches?: MatchupSwatches;
   /** One team's 12 px swatch before the note (the new franchise setup's Your team row), its name always beside it. */
   readonly swatch?: string;
   readonly action: string;
@@ -95,7 +96,7 @@ export function titleScreen(o: {
   readonly storage: boolean;
   readonly checking?: boolean;
   readonly continueNote?: string;
-  readonly swatches?: { readonly away: string; readonly home: string };
+  readonly swatches?: MatchupSwatches;
   readonly franchise?: FranchiseRowState;
 }): ScreenModel {
   const reason = !o.storage ? "saves aren't available in this browser window" : o.checking === true ? "checking for a saved game" : o.unread === true ? SAVE_UNREAD : "no saved game";
