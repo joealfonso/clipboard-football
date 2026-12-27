@@ -314,6 +314,8 @@ describe("F1: the Franchise row's note", () => {
     expect(a.top().id).toBe("franchiseSaveError");
     expect(a.model().rows.map((r) => [r.key, r.label])).toEqual([
       ["1", "New franchise"],
+      ["2", "Back up to a file"],
+      ["3", "Load a backup"],
       ["Esc", "Main menu"],
     ]);
   });
@@ -348,7 +350,7 @@ describe("F1 / FR2: the opening highlight follows the save written last", () => 
 describe("F2: Franchise entry", () => {
   const stored = { seed: 2026, phase: "draft", team: HERONS };
 
-  it("rows 1 Continue (with the status note), 2 New franchise, Esc Back; the seed line reads 'Seed', not 'League seed'", () => {
+  it("rows 1 Continue (with the status note), 2 New franchise, 3 Back up, 4 Load, Esc Back; the seed line reads 'Seed', not 'League seed'", () => {
     const a = app();
     a.setRecord({ x: 1 }, stored);
     a.press("3");
@@ -356,6 +358,8 @@ describe("F2: Franchise entry", () => {
     expect(a.model().rows.map((r) => [r.key, r.label])).toEqual([
       ["1", "Continue"],
       ["2", "New franchise"],
+      ["3", "Back up to a file"],
+      ["4", "Load a backup"],
       ["Esc", "Back"],
     ]);
     expect(a.model().rows[0]?.note).toBe("Herons, draft");
@@ -397,7 +401,7 @@ describe("F2: Franchise entry", () => {
     a.press("3");
     a.press("2");
     expect(a.model().title).toBe("Replace the Herons franchise?");
-    expect(a.model().body).toEqual(["Week 5, 3-1. This can't be undone."]);
+    expect(a.model().body).toEqual(["Week 5, 3-1. Only a backup file can bring it back."]);
     expect(a.model().rows.map((r) => [r.key, r.label])).toEqual([
       ["1", "Replace and start new"],
       ["Esc", "Back"],

@@ -12,21 +12,25 @@ import { SimClient } from "../engine/client";
 import { whyHeadline } from "../engine/headline";
 import type { FranchiseGamePeek, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, Matchup, OpenDrive, RosterFacts, SavePeek, SeasonView, SimErrorInfo, TeamHealth, TeamSummary, UiData } from "../engine/protocol";
 import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, type GameState, type PlayEvent, type PlayerLine, type RatingRank, type Team } from "../engine/types";
-import { Animator, withScene } from "./animator";
+import { Animator, emptyTimeline, withScene } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay } from "./pending";
-import { bar, h, swatch } from "./dom";
+import { bar, h, markRoad, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { FIGURES } from "./sprites";
-import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, type BoardLayout, type Layout, type LayoutMode } from "./layout";
-import { NOTHING_GONE, callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type CallHold, type StackedFit, type StackedGeometry, type TileMeasure } from "./phone";
-import { firstInputMode, hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "./input";
+import { BOARD, boardCamera, boardLayout, callCardFit, callingCardBox, cameraAt, COLUMN_YARDS, fitWindow, followCamera, forcedFit, layoutFor, layoutMode, NO_INSETS, playStage, shortSideWidth, wideStage, type BoardLayout, type Layout, type LayoutMode, type PlayStage } from "./layout";
+import { paintMenuField, type BoardBox } from "./menu-field";
+import { artWindow, callingStage, displayK, heroBandHeight, playStageWide, STAGE, STAGE_CAMERA_PAD, stageCamera, stageCameraBase, stageCardWidth, stageFrameKind, windowedArt, type StageFrameKind } from "./stage";
+import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure, NOTHING_GONE, type CallHold } from "./phone";
+import { hoverAllowed, nextInputMode, type InputMode, type InputSignal, firstInputMode } from "./input";
 import { SystemBack } from "./back";
 import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnWouldPlay, type PageFit } from "./viewport";
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
-import { PHONE_GLYPH, ScrubBar } from "./scrubbar";
-import { callingPlacement, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
+import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
+import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
+import { SAVE_WONT_OPEN } from "./backupText";
+import { BackupFlow, fitBackupFoot, type BackupOverlay } from "./backupFlow";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { earlierCall } from "./recent";
 import { autoAnswer } from "./autoadvance";
@@ -184,7 +188,7 @@ import {
   turnAnnouncement,
   type CompareSort,
 } from "./draftRoom";
-import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, franchiseCard, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
+import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, franchiseCard, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
 import {
   bracketColumns,
   bracketGames,
@@ -305,7 +309,7 @@ import { shortResult, type ResultCtx } from "./resulttag";
 import { fitDenseTable, fitFranchiseTable, franchiseRule, tableOver } from "./denseTable";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, matchupInk, matchupSwatches, teamInk, type TeamInk } from "./tokens";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, isRoad, matchupInk, matchupSwatches, setTeamColors, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { fitWpChart, newWpHold, wpKeyTarget, wpSectionFor, type WpGame, type WpHold } from "./wpchart";
 import { asWpQuickPush, wpFranchiseAnswer, wpReadRequest } from "./wpWire";
@@ -384,6 +388,17 @@ const SAVE_FAILED = "Your last game couldn't be saved. Continue resumes the last
 const SAVE_NOT_KEPT = "Couldn't keep your old save, so no new game was started. It's still here.";
 
 /** A menu row as displayed: its reason already in words. */
+/** What scrolls by itself in a desktop frame: its content, or the key table in the Controls dock. */
+const FRAME_SCROLL = ".sf-body, .sf-keys";
+
+interface FrameScroll {
+  readonly screen: unknown;
+  readonly body: number;
+  readonly dock: number;
+  readonly selShown: boolean;
+  readonly focused: boolean;
+}
+
 type MenuRow = Omit<Row, "reason"> & { readonly reason?: string };
 
 type Overlay =
@@ -411,6 +426,8 @@ type Overlay =
   | { readonly id: "franchiseNew"; readonly f: NewFranchise }
   | { readonly id: "franchiseTeam"; readonly f: NewFranchise; sel: number }
   | { readonly id: "franchiseRoute"; readonly phase: "draft" | "season" }
+  // Back up and Load confirm (docs/specs/m4-save-backup-design.md; backupFlow.ts).
+  | BackupOverlay
   // Slice 2 (F5 to F6, F9): the draft room (and its Picks in beat), the draft menu, its confirm and log,
   // Compare teams, the recap, a franchise roster and its player card. The room's state is fr.room.
   | { readonly id: "draft" }
@@ -634,13 +651,15 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead";
+type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameAbandon" | "gameQuitSim" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
   /** The stored record: undefined until the save check resolves (and after a failed read, `unread`), null with none. */
   record: FranchiseRecord | null | undefined;
   stored: StoredFranchise | null;
+  /** The records whose write failed: while `record` is one of them, memory is ahead of storage. */
+  readonly unsaved: WeakSet<FranchiseRecord>;
   /** The quick game's save time (storage.quickSaveWrittenAt), for the opening highlight. */
   quickWrittenAt: string | null;
   /** The phase the worker's `opened` gave, and the replies read for the full note (F1). */
@@ -656,6 +675,8 @@ interface FranchiseFront {
   warnings: boolean;
   /** Requests sent and not yet answered, by id. */
   intents: Map<number, FrIntent>;
+  /** Who waits for a "backup" reply, by request id. */
+  readonly asks: Map<number, { readonly resolve: (r: FranchiseReply) => void; readonly reject: (e: Error) => void }>;
   /** The last request id used. */
   lastId: number;
   league: LeagueFacts | null;
@@ -800,12 +821,12 @@ function keyHint(key: string, label: string, value?: string): HTMLElement {
  * each group kept on one line (the note wraps between groups), the swatches aria-hidden. type.note in
  * chalk at rest and selected: it states facts.
  */
-function bugNote(text: string, sw: { readonly away: string; readonly home: string }): HTMLElement {
+function bugNote(text: string, sw: MatchupSwatches): HTMLElement {
   const parts = text.split(", ");
   const el = h("span", { class: "note bug-note" });
   parts.forEach((p, i) => {
     if (i > 0) el.append(" ");
-    el.append(h("span", { class: "bug-group" }, i === 0 ? swatch(sw.away) : i === 1 ? swatch(sw.home) : null, i < parts.length - 1 ? `${p},` : p));
+    el.append(h("span", { class: "bug-group" }, i === 0 ? swatch(sw.away, sw.roadInk) : i === 1 ? swatch(sw.home) : null, i < parts.length - 1 ? `${p},` : p));
   });
   return el;
 }
@@ -1151,7 +1172,7 @@ export class App {
    * The play rail's text for the play on the field (DESIGN.md Play screen): the calls, shown from
    * the snap. Text only from the committed play event.
    */
-  private railPlay: { readonly calls: readonly CallPart[]; phase: "pre" | "snap"; readonly auto?: boolean } | null = null;
+  private railPlay: { readonly calls: readonly CallPart[]; phase: "pre" | "snap"; readonly auto?: boolean; readonly possession?: Team; readonly offense?: PlayEvent["offense"]; readonly defense?: PlayEvent["defense"] } | null = null;
   /** The screen shown at the last render, so a switch fades the incoming screen in (DESIGN.md UI transitions). */
   private screenShown: GameScreen | null = null;
   private railKey = "";
@@ -1162,6 +1183,9 @@ export class App {
   private trackerShown: TrackerShown | null = null;
   private hlShown: HighlightShown | null = null;
   private slideTimer: number | undefined;
+  /** The field behind the desktop menus (ui/menu-field.ts), made on first use, and what it was last painted for. */
+  private menuField: HTMLCanvasElement | null | undefined;
+  private menuFieldKey = "";
   private barTimer: number | undefined;
   /** menu.enter: the main menu's entrance, on its first show after load only (start time; null once shown or skipped). */
   private heroEnter: number | null | undefined = undefined;
@@ -1191,6 +1215,11 @@ export class App {
   private pressed: { readonly key: string; readonly screen: unknown; readonly at: number } | null = null;
   /** Phone layout spec Decision 1: the layout mode of the window less its safe-area insets. */
   private layoutModeNow: LayoutMode = "desktop";
+  /** docs/specs/m2-game-day-ui.md GD1: the desktop skin, and the wide stage. Undefined (an App that never ran onResize) reads as false. */
+  private desk?: boolean;
+  private wide?: boolean;
+  /** GD24: when the command panel last entered with the calling screen, so a rebuild during it carries on. */
+  private stageEnterAt: number | null = null;
   /** Decision 6: touch, or keyboard and mouse, by the last input. Undefined reads as keys. */
   private inputMode: InputMode = "keys";
   /**
@@ -1494,6 +1523,7 @@ export class App {
           return;
         }
         this.ui = m.ui;
+        setTeamColors(m.ui.teamColors);
         this.leagueSeed = m.leagueSeed;
         this.labels = { ...m.ui.labels, ...catalogLabels(m.ui.catalog) };
         // The calls line and Same call read "Short pass", not "Short".
@@ -1550,6 +1580,13 @@ export class App {
         if (m.franchiseId !== undefined) {
           const intent = this.fr.intents.get(m.franchiseId);
           this.fr.intents.delete(m.franchiseId);
+          // Nobody waits for it: it was meant for a franchise replaced since.
+          if (intent === undefined) return;
+          if (intent === "backup") {
+            this.fr.asks.get(m.franchiseId)?.reject(new Error(m.error.message));
+            this.fr.asks.delete(m.franchiseId);
+            return;
+          }
           if ((intent === "create" || intent === "createSave") && this.fr.setup !== null) this.fr.setup.building = false;
         }
         this.showSimError(m.error);
@@ -1591,7 +1628,7 @@ export class App {
   /** The franchise front door's state, made on first use (the app's tests build an App without its constructor). */
   private get fr(): FranchiseFront {
     const self = this as unknown as { frState?: FranchiseFront };
-    self.frState ??= { record: undefined, stored: null, quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, unread: false, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
+    self.frState ??= { record: undefined, stored: null, unsaved: new WeakSet(), asks: new Map(), quickWrittenAt: null, phase: null, facts: {}, loadError: null, off: null, unread: false, warnings: false, intents: new Map(), lastId: 0, league: null, teamCount: null, setup: null, room: null, season: null };
     return self.frState;
   }
 
@@ -1682,6 +1719,10 @@ export class App {
     if (id !== undefined) fr.intents.delete(id);
     const f = fr.setup;
     switch (intent) {
+      case "backup":
+        fr.asks.get(id as number)?.resolve(res);
+        fr.asks.delete(id as number);
+        return;
       case "probe":
         if (res.op === "teams") {
           fr.league = res.league;
@@ -1726,19 +1767,13 @@ export class App {
         if (f !== null && res.op === "slotPicks" && res.slot === f.slot) f.picks = res.picks;
         break;
       case "continue":
-        if (res.op === "opened") {
-          fr.warnings = res.warnings.length > 0;
-          // The draft room's own view keeps the draft's note current (F1); other phases ask for theirs.
-          if (res.phase === "draft") fr.phase = "draft";
-          else this.askNoteFacts(res.phase);
-          this.openFranchiseRoute(res.phase);
-          return;
-        }
+        if (res.op === "opened") return this.openedFranchise(res);
         if (res.op === "loadError") {
           fr.loadError = { reason: res.reason, message: res.message };
-          this.stack = [{ id: "title" }, { id: "franchiseSaveError", reason: res.reason, message: res.message }];
-          this.highlight = 0;
-        } else if (res.op === "error" && !this.franchiseDataOff(res.error)) this.status = "The franchise couldn't be opened.";
+          this.stack = [{ id: "title" }];
+          return this.openOverlay({ id: "franchiseSaveError", reason: res.reason, message: res.message });
+        }
+        if (res.op === "error" && !this.franchiseDataOff(res.error)) this.status = "The franchise couldn't be opened.";
         break;
       case "create":
         if (f === null) break;
@@ -1833,6 +1868,89 @@ export class App {
     this.render();
   }
 
+  /** The worker has the franchise open (Continue, a loaded backup): it opens where it stands. */
+  private openedFranchise(res: Extract<FranchiseReply, { op: "opened" }>): void {
+    this.fr.warnings = res.warnings.length > 0;
+    // The draft room's own view keeps the draft's note current (F1); other phases ask for theirs.
+    if (res.phase === "draft") this.fr.phase = "draft";
+    else this.askNoteFacts(res.phase);
+    this.openFranchiseRoute(res.phase);
+  }
+
+  /** Back up and load (backupFlow.ts), made on first use like `fr`. */
+  private get backup(): BackupFlow {
+    const self = this as unknown as { backupState?: BackupFlow };
+    const rowOf = (action: string): number => Math.max(0, this.screenModel()?.rows.findIndex((r) => r.action === action) ?? 0);
+    self.backupState ??= new BackupFlow({
+      top: () => this.top(),
+      storage: () => this.storage,
+      memory: () => ({ record: this.fr.record ?? undefined, unsaved: this.fr.record != null && this.fr.unsaved.has(this.fr.record) }),
+      ask: (req) => new Promise((resolve, reject) => this.fr.asks.set(this.frSend(req, "backup"), { resolve, reject })),
+      open: (o, from) => {
+        this.highlight = rowOf(from);
+        this.openOverlay(o);
+      },
+      back: () => this.back(),
+      render: () => this.render(),
+      message: (text) => {
+        this.status = text;
+        this.renderStatus();
+        fitBackupFoot(this.root.menu);
+        if (text !== "") this.container().querySelector<HTMLElement>(".status")?.scrollIntoView({ block: "nearest" });
+      },
+      unsay: (text) => {
+        if (this.status === text) this.status = "";
+        this.renderStatus();
+      },
+      toRow: (action) => {
+        const i = rowOf(action);
+        if (i !== this.highlight) {
+          this.highlight = i;
+          this.render();
+        }
+        this.container().querySelector<HTMLElement>(`button[data-i="${i}"]`)?.focus({ preventScroll: true });
+      },
+      redrawn: () => {
+        this.clicks.cancel();
+        this.highlight = (this.screenModel()?.rows.length ?? 1) - 1;
+        this.revealPending = false;
+        this.root.menu.scrollTop = 0;
+        this.render();
+      },
+      dropReplies: () => {
+        this.fr.intents.clear();
+        this.fr.asks.clear();
+      },
+      loaded: (record, res, message) => {
+        const fr = this.fr;
+        this.stopBeat();
+        Object.assign(fr, { record, stored: readStoredFranchise(record.save), phase: null, facts: {}, loadError: null, unread: false, setup: null, room: null, season: null });
+        // Game ids repeat across franchises: no chart, box score, log or draft time of the old one is kept.
+        Object.assign(this.wp, { read: null, sel: null, live: null });
+        this.wp.warned.clear();
+        Object.assign(this.draftClock(), { last: null, pending: 0 });
+        this.box = null;
+        this.logCache = null;
+        this.matchup = null;
+        this.openedFranchise(res);
+        const room = this.fr.room;
+        if (room === null) this.status = message;
+        else room.note = message;
+        this.renderStatus();
+      },
+      keep: (record, unsaved) => {
+        const fr = this.fr;
+        // Another tab's save, not the one the menu's note was read from.
+        if (fr.record?.writtenAt !== record.writtenAt) Object.assign(fr, { phase: null, facts: {}, loadError: null });
+        fr.record = record;
+        fr.stored = readStoredFranchise(record.save);
+        if (unsaved) fr.unsaved.add(record);
+        else fr.unsaved.delete(record);
+      },
+    });
+    return self.backupState;
+  }
+
   /**
    * Keeps the franchise the worker handed over, in IndexedDB when storage works and in memory for this
    * page either way. `failed`: the status line when the write fails (the draft room names the last saved pick).
@@ -1841,7 +1959,8 @@ export class App {
   private storeFranchise(save: unknown, failed?: () => string, written?: () => void, held = false): void {
     const fr = this.fr;
     const now = new Date();
-    fr.record = { writtenAt: now.toISOString(), save };
+    const record = { writtenAt: now.toISOString(), save };
+    fr.record = record;
     fr.stored = readStoredFranchise(save);
     fr.loadError = null;
     // Kept in memory only: there is no write to wait for.
@@ -1849,7 +1968,9 @@ export class App {
       written?.();
       return;
     }
-    writeFranchiseSave(save, now)
+    const write = writeFranchiseSave(save, now);
+    write.catch(() => fr.unsaved.add(record));
+    write
       .then(() => {
         noteSaveStored();
         written?.();
@@ -4395,7 +4516,7 @@ export class App {
     const st = partnerId === null ? undefined : standingOf(s?.standings ?? null, partnerId);
     frame.append(
       h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, "Trade"), v === null ? null : h("span", { class: "note trade-deadline" }, tradeHeaderLine(v))),
-      partnerLine({ id: partnerId, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
+      partnerLine({ id: partnerId, nickname: pnick, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
     );
     const users = playersById(t.user);
     const theirs = playersById(t.partner);
@@ -4580,9 +4701,15 @@ export class App {
     return teamScene(m ?? null, possession, { los, firstDown, endZoneYards: this.ui?.rules.field.endZoneYards ?? 10, ...(downTag === undefined ? {} : { downTag }) });
   }
 
-  /** Each team's field colors in this matchup (the slots matchupSwatches resolves). */
+  /** Each team's own color slot, by nickname. */
+  private slots(m: Pick<Matchup, Team>): Record<Team, number> {
+    return { away: slotOf(m.away.nickname, m.away.index), home: slotOf(m.home.nickname, m.home.index) };
+  }
+
+  /** What each team wears in this matchup (matchupInk). */
   private inks(m: Matchup): { readonly away: TeamInk; readonly home: TeamInk } {
-    return matchupInk(m.away.index, m.home.index);
+    const s = this.slots(m);
+    return matchupInk(s.away, s.home);
   }
 
   /** A team's colors in the matchup on screen, or null with none. */
@@ -4595,7 +4722,12 @@ export class App {
   private fieldLayout(): Layout {
     // Stacked: the column is the width less the side insets, full bleed (Layout, Stacked).
     if (this.phone()) return this.layoutNow;
-    return { ...this.layoutNow, column: playStage(this.layoutNow, this.settings.textSize / 100).column };
+    return { ...this.layoutNow, column: this.stageNow().column };
+  }
+
+  /** The play screen's column and rail: flush left with the matchup rail on the wide stage (GD29), else playStage's. */
+  private stageNow(): PlayStage {
+    return this.wide === true ? playStageWide(this.layoutNow) : playStage(this.layoutNow, this.settings.textSize / 100);
   }
 
   // ------------------------------------------------------------ the game loop on this side
@@ -4738,8 +4870,9 @@ export class App {
           this.autoAdvancing = false;
           this.endRun(g);
           this.render();
-          await this.wait((done) => ({ id: "halftime", done }));
+          // Before the wait, or Halftime has no stats until it closes. The worker stops at the half, so it counts nothing later.
           this.requestBox();
+          await this.wait((done) => ({ id: "halftime", done }));
         }
       }
       if (pre.length > 0) g.eventLines.push(...pre);
@@ -4982,7 +5115,14 @@ export class App {
       intro.skip();
     });
     document.body.append(intro.el);
+    if (this.wide === true) intro.el.classList.add("on-toss");
     this.placeIntro(intro.el);
+    if (this.wide === true) {
+      // Measured where the halves come to rest: their wipe starts them off the window, where any name seems to fit.
+      intro.el.classList.add("measuring");
+      this.fitDesktopFaceoffs(intro.el);
+      intro.el.classList.remove("measuring");
+    }
     requestAnimationFrame(() => intro.land());
   }
 
@@ -5047,7 +5187,7 @@ export class App {
       const c = this.phone() ? g.matchup[side].code : undefined;
       return c === undefined ? {} : { code: c };
     };
-    const row = (side: Side) => ({ fill: teams[side].fill, nickname: teams[side].nickname, ...code(side), byPeriod: box[side], total: s.score[side] });
+    const row = (side: Side) => ({ fill: teams[side].fill, ring: teams[side].ring, nickname: teams[side].nickname, ...code(side), byPeriod: box[side], total: s.score[side] });
     return [band, lineScoreTable({ heads: Array.from({ length: periods }, (_, i) => periodText(i + 1, reg)), rows: { away: row("away"), home: row("home") } })];
   }
 
@@ -5186,7 +5326,7 @@ export class App {
   private async animate(g: GameView, ev: PlayEvent, runoff: number, prev: GameState | null, withMoment = true): Promise<void> {
     if (this.templates === null || this.ui === null) return;
     // The rail's calls, from this committed event only; they show from the snap.
-    this.railPlay = { calls: callsParts(ev, this.textCtx(g)), phase: "pre", auto: this.autoPlay };
+    this.railPlay = { calls: callsParts(ev, this.textCtx(g)), phase: "pre", auto: this.autoPlay, possession: ev.before.possession, offense: ev.offense, defense: ev.defense };
     const tl = this.callTimeline(g, ev, timeline(
       {
         event: ev,
@@ -5423,6 +5563,7 @@ export class App {
     const html = (document as Partial<Document>).documentElement;
     html?.classList.toggle("layout-stacked", this.phoneGeo !== null || this.shortGeo !== null);
     html?.classList.toggle("layout-short", this.shortGeo !== null);
+    this.applyStage();
     this.placeTopBar();
     this.root.small.hidden = !this.layoutNow.tooSmall;
     const words = this.root.small.querySelector("p");
@@ -5453,6 +5594,20 @@ export class App {
     this.wakeAuto();
     this.animator.redraw();
     this.render();
+  }
+
+  /**
+   * docs/specs/m2-game-day-ui.md GD1, GD4: data-stage on html, "desk" (the desktop skin) or "wide" (the skin
+   * and the docked layout), absent on phones, and the display sizes' factor. Run by onResize and by the text size setting.
+   */
+  private applyStage(): void {
+    const win = this.pageNow();
+    this.desk = this.layoutModeNow === "desktop";
+    this.wide = this.desk && wideStage(win.width, win.height, this.settings.textSize / 100);
+    const html = (document as Partial<Document>).documentElement;
+    if (this.desk) html?.setAttribute?.("data-stage", this.wide ? "wide" : "desk");
+    else html?.removeAttribute?.("data-stage");
+    html?.style?.setProperty("--display-k", this.wide ? String(displayK(win.height)) : "1");
   }
 
   /**
@@ -5530,6 +5685,10 @@ export class App {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.layoutNow.tooSmall || this.fatal !== null || this.loading !== null) return;
     const k = e.key;
+    if (this.game === null && this.backup.key(e, (key) => (key === "Enter" || key === " " ? this.screenModel()?.rows[this.highlight] : this.screenModel()?.rows.find((r) => r.key === key))?.action)) {
+      e.preventDefault();
+      return;
+    }
     // A held Space or Enter (a key repeat) never skips, continues or clicks the focused row: the
     // repeat of the Continue press reached the play and the next menu (debugger, U8).
     if (e.repeat && (k === " " || k === "Enter")) {
@@ -5556,6 +5715,8 @@ export class App {
     if (this.game === null && this.seasonKey(e)) return;
     // Q2: the focused game log scrolls natively (a line, a screen, Home newest, End oldest).
     if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k) && this.top()?.id === "box" && this.root.panel.querySelector(".game-log") === document.activeElement) return;
+    // A desktop frame's content (GD38, GD43): focused, it scrolls natively; without focus Page Up and Down still move it.
+    if (this.frameKey(e)) return;
     // Defense on Auto: A switches it on the calling screen, during a play and in a run; M does nothing in a run.
     if ((k === "a" || k === "A") && this.game !== null && this.stack.length === 1 && this.top()?.id === "game" && this.replay == null && this.markCard === null) {
       e.preventDefault();
@@ -5716,6 +5877,7 @@ export class App {
   }
 
   private pick(key: string): void {
+    if (this.game === null && this.backup.blocks(key)) return;
     this.nextTurn();
     const top = this.top();
     if (top === undefined) return;
@@ -5806,8 +5968,10 @@ export class App {
     if (o.id === "fBox") this.askWp(o.result.gameId);
     this.screenTrail.open(o, this.highlight);
     this.stack.push(o);
-    this.highlight = 0;
+    // The saved franchise error opens on Back up, Load confirm on Back.
+    this.highlight = o.id === "franchiseSaveError" ? 1 : o.id === "loadConfirm" ? (this.screenModel()?.rows.length ?? 1) - 1 : 0;
     this.render();
+    if (o.id === "franchise" || o.id === "franchiseNew" || o.id === "franchiseSaveError") this.backup.opened(o);
   }
 
   private back(): void {
@@ -5850,6 +6014,7 @@ export class App {
     const a = row.action;
     if (this.draftAct(top, a)) return;
     if (this.seasonAct(top, a)) return;
+    if (this.backup.act(a)) return;
     // A pick on the main menu ends the highlight following Continue; coming back restores his row.
     if (top.id === "title") this.autoHighlight = false;
     switch (a) {
@@ -6064,6 +6229,7 @@ export class App {
       case "textSize":
         this.settings.textSize = this.settings.textSize === 100 ? 125 : this.settings.textSize === 125 ? 150 : this.settings.textSize === 150 ? 200 : 100;
         this.applyTextSize();
+        this.applyStage();
         break;
       case "reducedMotion":
         this.settings.reducedMotion = this.settings.reducedMotion === "system" ? "on" : this.settings.reducedMotion === "on" ? "off" : "system";
@@ -6266,6 +6432,7 @@ export class App {
     // Stacked: the field never fades (it stays from call to whistle); its chrome has its own motion.
     if (geo !== null) this.screenShown = screen;
     else if (screen !== this.screenShown) {
+      this.stageEnterAt = screen === "calling" ? performance.now() : null;
       if (screen === "play") for (const el of [this.root.canvas, this.root.rail]) restartAnimation(el, "screen-in");
       else if (screen === "calling" && this.screenShown === "play") restartAnimation(this.root.panel, "screen-in");
       this.screenShown = screen;
@@ -6318,9 +6485,9 @@ export class App {
     } else if (shown["mark-card"]) {
       // The play screen places the card from the drawn stage (the centered column and rail), never
       // from layoutFor's flush-left side margin, so it never lands on the column.
-      const onCard = screen === "play" ? playCardPlacement(playStage(l, this.settings.textSize / 100)) : null;
+      const onCard = screen === "play" ? playCardPlacement(this.stageNow()) : null;
       if (onCard !== null) {
-        this.position(card, onCard.left, onCard.width, onCard.top, onCard.maxHeight, "top");
+        this.position(card, onCard.left, this.wide === true ? stageCardWidth(onCard.width) : onCard.width, onCard.top, onCard.maxHeight, "top");
       } else if (screen !== "play" && (p.where === "side" || p.where === "screen")) {
         // Over the calling screen's panel (the field isn't shown), or menu mode's side column.
         this.position(card, p.left, Math.min(360, p.width), p.top, p.maxHeight, "top");
@@ -6376,20 +6543,30 @@ export class App {
    * with no lineup (a kick, a kneel) or no call yet: the committed state stays.
    */
   private recentCallCounts(g: GameView, option: string): ReturnType<App["countsFor"]> {
-    const ui = this.ui;
     const req = g.request;
-    if (ui === null || req === null) return null;
+    if (this.ui === null || req === null) return null;
     if (req.kind === "defenseCall") {
       if (option !== "sameCall" || req.sameCall === null) return null;
-      const pkg = ui.presetPackage[req.sameCall] ?? "base";
-      return { counts: ui.personnel.packages[pkg] ?? {}, side: "defense", unit: pkg, call: req.sameCall };
+      return this.defenseCounts(req.sameCall);
     }
     if (req.kind !== "offenseCall" && req.kind !== "try") return null;
     const e = option === EARLIER_CALL && req.kind === "offenseCall" ? earlierCall(g.events, g.human, req) : null;
     const call = option === EARLIER_CALL ? (e?.on === true ? e.call : null) : req.sameCall;
-    if (call === null || call.formation === undefined) return null;
+    return call === null ? null : this.offenseCounts(call);
+  }
+
+  /** What draws an offense call (cardArt); null with no formation (a kneel, a spike, a kick). */
+  private offenseCounts(call: PlayEvent["offense"]): ReturnType<App["countsFor"]> {
+    if (this.ui === null || call.formation === undefined) return null;
     const leaf = call.call === "goForTwo" ? (call.twoPointPlay ?? null) : call.call;
-    return { counts: ui.personnel.offense[call.formation] ?? {}, side: "offense", unit: call.formation, call: leaf };
+    return { counts: this.ui.personnel.offense[call.formation] ?? {}, side: "offense", unit: call.formation, call: leaf };
+  }
+
+  /** What draws a defense call (cardArt): its package and preset. */
+  private defenseCounts(preset: string): ReturnType<App["countsFor"]> {
+    if (this.ui === null) return null;
+    const pkg = this.ui.presetPackage[preset] ?? "base";
+    return { counts: this.ui.personnel.packages[pkg] ?? {}, side: "defense", unit: pkg, call: preset };
   }
 
   /** Text rows with the personnel line as the note (the compact fallback). */
@@ -6407,6 +6584,8 @@ export class App {
     const kind = cardKind(current(m));
     const grid = h("div", { class: "cards", role: "group", "aria-label": menuTitle(m) });
     const rest: HTMLElement[] = [];
+    // The wide stage shows only the part of the art that holds something, at one scale across the screen's cards (stage.ts artWindow).
+    const drawn: { readonly el: HTMLElement; readonly art: ReturnType<typeof cardArt>; readonly side: "offense" | "defense" }[] = [];
     list.forEach((r, i) => {
       const c = r.option === undefined || r.option === "sameCall" || r.option === "timeout" ? null : this.countsFor(m, r.option);
       if (c === null || t === null || kind === null) {
@@ -6422,7 +6601,9 @@ export class App {
         h("span", { class: "play-card-label" }, h("span", { class: "key" }, r.key), " ", r.label, r.on ? "" : ` (${r.reason ?? "not now"})`),
       );
       const art = h("span", { class: "play-card-art", "aria-hidden": "true" });
-      art.innerHTML = cardSvg(cardArt(kind, c.unit, c.call, c.counts, t), c.side);
+      const plan = cardArt(kind, c.unit, c.call, c.counts, t);
+      art.innerHTML = cardSvg(plan, c.side);
+      drawn.push({ el: art, art: plan, side: c.side });
       b.append(art);
       if (personnel !== null) b.append(h("span", { class: "play-card-personnel" }, personnel));
       b.addEventListener("click", (e) => {
@@ -6453,7 +6634,12 @@ export class App {
       });
       grid.append(b);
     });
-    return h("div", {}, grid, h("div", { class: "rows" }, ...rest));
+    const first = drawn[0];
+    if (this.wide === true && first !== undefined) {
+      const win = artWindow(drawn.map((d) => d.art), first.side);
+      for (const d of drawn) d.el.innerHTML = windowedArt(cardSvg(d.art, d.side), win);
+    }
+    return h("div", { class: "card-block" }, grid, h("div", { class: "rows" }, ...rest));
   }
 
   /**
@@ -7970,7 +8156,7 @@ export class App {
         return simErrorScreen();
       case "franchise": {
         const st = this.fr.stored;
-        return franchiseEntryScreen({ ...(this.franchiseNote() === undefined ? {} : { note: this.franchiseNote() as string }), nickname: st?.team.nickname ?? "current", seed: st?.seed ?? 0 });
+        return franchiseEntryScreen({ ...(this.franchiseNote() === undefined ? {} : { note: this.franchiseNote() as string }), nickname: st?.team.nickname ?? "current", seed: st?.seed ?? 0, loadOff: this.backup.loadOff() });
       }
       case "franchiseReplace": {
         const st = this.fr.stored;
@@ -7978,16 +8164,20 @@ export class App {
         return franchiseReplaceScreen({ nickname: nick, body: replaceBody(this.franchiseNote() ?? "", nick) });
       }
       case "franchiseSaveError":
-        return franchiseSaveErrorScreen(top.reason);
+        return franchiseSaveErrorScreen(top.reason, this.backup.loadOff());
+      case "backup":
+      case "loadConfirm":
+        return this.backup.model(top);
       case "franchiseNew": {
         const t = top.f.team;
         return newFranchiseScreen({ touch: this.touchPhone(),
           team: t === null ? null : teamLine(t, this.fr.league),
-          ...(t === null ? {} : { swatch: teamInk(teamSlot(t.id)).fill }),
+          ...(t === null ? {} : { swatch: fillOf(t.id, t.nickname) }),
           slot: top.f.slot,
           seed: top.f.seed,
           ready: top.f.teams !== null && t !== null,
           building: top.f.building,
+          loadOff: this.backup.loadOff(),
         });
       }
       case "franchiseTeam":
@@ -8051,10 +8241,10 @@ export class App {
   }
 
   /** Continue's mini bug (booth spec Decision 10) from the save peek; nothing without one. */
-  private continueNote(): { continueNote?: string; swatches?: { readonly away: string; readonly home: string } } {
+  private continueNote(): { continueNote?: string; swatches?: MatchupSwatches } {
     const p = this.peek;
     if (!this.hasSave || p === undefined || p === null) return {};
-    return { continueNote: continueNote(p, PEEK_TEAMS_ONLY), swatches: matchupSwatches(p.away.index, p.home.index) };
+    return { continueNote: continueNote(p, PEEK_TEAMS_ONLY), swatches: matchupSwatches(slotOf(p.away.nickname, p.away.index), slotOf(p.home.nickname, p.home.index)) };
   }
 
   private teamOf(t: Team): TeamSummary | undefined {
@@ -8066,6 +8256,7 @@ export class App {
     const mode = uiMode(this.game);
     const hidden = regionsHidden(mode);
     this.root.menu.hidden = hidden.mainMenu;
+    if (hidden.mainMenu) this.hideMenuField();
     this.root.topBar.hidden = hidden.topBar;
     this.root.main.hidden = hidden.layout;
     // Decision 11: no pull to refresh or bounce in a game (styles.css html.in-game).
@@ -8100,6 +8291,7 @@ export class App {
     // The scrub bar keeps focus through a rebuild (PS12): it leaves the page with the old panel for a moment.
     const scrubFocus = this.scrubFocus();
     const wpFocused = this.wpFocused();
+    const scrolled = this.frameScroll(p);
     p.replaceChildren(...this.panelContent());
     fitWpChart(p);
     const newLog = p.querySelector<HTMLElement>(".game-log");
@@ -8107,6 +8299,9 @@ export class App {
     this.sheetMotion(p);
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
+    // The chart's period labels are placed in px: again once the panel has its width (a resize).
+    if (this.desk === true) fitWpChart(p);
+    this.stageEnter(p);
     this.fitPhoneTables(p);
     // Halftime and Final draw their band here, not in the menu.
     this.fitDesktopFaceoffs(p);
@@ -8114,6 +8309,7 @@ export class App {
     this.fitSheetRows(p);
     // The board first: the calling previews line up at its scale when it shows (U1).
     this.fitBoard();
+    this.fitCommands(p);
     if (scrubFocus !== null && scrubFocus.isConnected && document.activeElement !== scrubFocus) scrubFocus.focus({ preventScroll: true });
     if (this.fitCallCard()) return;
     // Stacked: the fit steps, then the one field's window for this screen (the snap and the return).
@@ -8125,13 +8321,15 @@ export class App {
     this.placeCallingCard();
     this.fitTracker();
     this.placeHighlights();
+    this.keepFrameScroll(p, scrolled);
     this.revealHighlight();
+    const onContent = this.keepFrameFocus(p, scrolled);
     this.renderRail();
     this.renderStatus();
     // Keep keyboard focus on the highlighted row or card, so screen readers follow the menu; the
     // player card keeps focus while it is open.
     const btn = p.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
-    if (btn !== null && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && !wpFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
+    if (btn !== null && !onContent && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && !wpFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
     // The chart's slider keeps focus through a rebuild (a reply arriving), as the scrub bar does.
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
     // Q2: on opening the game log, focus goes to the list (it scrolls with the arrows, Page Up and Down, Home and End).
@@ -8281,6 +8479,13 @@ export class App {
     // Most screens have no band: nothing to key or measure.
     if (this.phone() || root.querySelector(".faceoff") === null) return;
     fitFaceoffNames(root, (this.faceoffFit ??= new Map()), `${this.fitKey()}|${this.top()?.id ?? ""}|${document.fonts?.status ?? ""}|${this.box == null ? "" : "box"}`);
+    // The wide stage's face-off sets both names at one size, the longer one's: neither team outranks the other.
+    if (this.wide !== true) return;
+    for (const band of root.querySelectorAll<HTMLElement>(".sf-hero > .faceoff:not(.scored), .toss > .faceoff, .intro-band")) {
+      const names = [...band.querySelectorAll<HTMLElement>(".fo-name")];
+      const least = Math.min(...names.map((n) => parseFloat(getComputedStyle(n).fontSize) || Infinity));
+      if (Number.isFinite(least)) for (const n of names) n.style.fontSize = `${least}px`;
+    }
   }
 
   /**
@@ -8302,6 +8507,50 @@ export class App {
     if (!over()) return;
     col.classList.add("rows-over");
     col.scrollTop = col.scrollHeight;
+  }
+
+  /** GD24: on the wide stage only the command panel enters with the calling screen (the board stays put); a rebuild carries on from where it was. */
+  private stageEnter(p: HTMLElement): void {
+    const at = this.stageEnterAt ?? null;
+    if (this.wide !== true || at === null) return;
+    const elapsed = performance.now() - at;
+    const menu = p.querySelector<HTMLElement>(".ov-menu");
+    if (elapsed >= DUR.screen || this.reducedMotion()) this.stageEnterAt = null;
+    else if (menu !== null) resume(menu, "stage-in", elapsed);
+  }
+
+  /**
+   * GD9: a command is one line and never cut. One whose label and note don't fit side by side steps
+   * its label down (.step), then lets its words wrap (.wrap), and past that puts its note under its label (.stack).
+   */
+  private fitCommands(root: HTMLElement): void {
+    if (this.desk !== true) return;
+    // Past the row's side padding counts too: scrollWidth alone would let the note run to the edge.
+    const over = (row: HTMLElement): boolean => row.lastElementChild !== null && this.rectOf(row.lastElementChild).right > this.rectOf(row).right - ROW_PAD + 0.5;
+    for (const list of root.querySelectorAll<HTMLElement>(".ov-menu > .rows, .sf-dock > .rows")) {
+      const rows = [...list.querySelectorAll<HTMLElement>(".row")];
+      list.classList.toggle("few", rows.length <= 4);
+      if (rows.some(over)) list.classList.remove("few");
+    }
+    // A framed screen's commands are one list read down, so they step together: never two sizes in it.
+    for (const list of root.querySelectorAll<HTMLElement>(".sf-dock > .rows")) {
+      const rows = [...list.querySelectorAll<HTMLElement>(".row")];
+      if (rows.some(over)) for (const row of rows) row.classList.add("step");
+    }
+    for (const row of root.querySelectorAll<HTMLElement>(".rows > .row")) {
+      if (row.closest(".clip-sheet") !== null) continue;
+      for (const step of ["step", "wrap"]) {
+        if (!over(row)) break;
+        row.classList.add(step);
+      }
+    }
+    // Still over, or a word wider than what is left for it: every note of that list goes under its label, so the list reads one way.
+    const cut = (row: HTMLElement): boolean => over(row) || (row.classList.contains("wrap") && [...row.querySelectorAll<HTMLElement>(".label, .note, .reason")].some((el) => el.scrollWidth > el.clientWidth + 1));
+    for (const list of root.querySelectorAll<HTMLElement>(".rows")) {
+      if (list.closest(".clip-sheet") !== null) continue;
+      const rows = [...list.querySelectorAll<HTMLElement>(".row")];
+      if (rows.some(cut)) for (const row of rows) row.classList.add("wrap", "stack");
+    }
   }
 
   /** Sheets (pause, details, box score) rise 12 px and fade in over dur.slow when they open; hide in one frame. */
@@ -8331,15 +8580,20 @@ export class App {
     const held = legendButtonOf(was);
     const keep = kept ?? (same && this.tabFocus && held !== null && menu.contains(held) ? (held.dataset["key"] ?? held.dataset["act"] ?? null) : null);
     const wpFocused = this.wpFocused();
+    const scrolled = this.frameScroll(menu);
     // The same player card drawn again (Move up, Automatic, its save) stays where it was scrolled to.
     const cardAt = same && top?.id === "fCard" && !this.revealPending ? menu.scrollTop : null;
     const frame = this.menuFrame();
     menu.replaceChildren(frame);
     fitWpChart(frame);
+    fitBackupFoot(menu);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
     this.menuMotion(frame, top);
+    this.fitCommands(frame);
+    this.drawMenuField(frame);
     this.placeHighlights();
+    this.keepFrameScroll(menu, scrolled);
     this.revealHighlight();
     this.root.markCard.replaceChildren();
     this.renderStatus();
@@ -8356,6 +8610,7 @@ export class App {
     drawBracketLinks(menu, this.pageK());
     this.fitDesktopFaceoffs(menu);
     this.focusMenuScreen(keep);
+    this.keepFrameFocus(menu, scrolled);
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
   }
 
@@ -8494,6 +8749,13 @@ export class App {
     const draft = this.draftFrame(top);
     if (draft !== null) return draft;
     const model = this.screenModel() as ScreenModel;
+    if (top.id === "backup" || top.id === "loadConfirm") {
+      const rows = this.rowsGroup(this.backup.groupLabel(top, model.title), model.rows);
+      if (top.id === "loadConfirm") rows.querySelector(`button[data-key="Esc"]`)?.setAttribute("aria-describedby", "load-here load-file");
+      return h("div", { class: "menu-frame narrow" }, h("h1", { class: `menu-title${top.id === "loadConfirm" ? " load-title" : ""}` }, model.title), h("section", { class: "sheet backup-sheet" }, ...this.backup.body(top), h("div", { class: "backup-foot" }, rows, h("p", { class: "status", role: "status" }))), this.footer(false));
+    }
+    const kind = this.frameKind(top);
+    if (kind !== null) return this.stageFrame(kind, top, model, h("h1", {}, model.title));
     return h(
       "div",
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}` },
@@ -8571,7 +8833,7 @@ export class App {
           { class: "draft-overlay-panel", role: "dialog", "aria-modal": "true", "aria-label": model.title },
           h("h2", { class: "menu-title" }, model.title),
           ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)),
-          this.rowsGroup(model.title, model.rows),
+          this.screenRows(top, model),
           h("p", { class: `status${credit ? " slim" : ""}`, role: "status" }),
           !credit ? null : h("p", { class: "small soft data-credit" }, DATA_CREDIT),
         );
@@ -8582,10 +8844,16 @@ export class App {
     }
   }
 
+  /** What each team wears in a franchise game (matchupInk). */
+  private seasonInks(g: Readonly<Record<Side, TeamId>>): Record<Side, TeamInk> {
+    const slot = (id: TeamId): number => slotOf(this.seasonNick(id), teamSlot(id));
+    return matchupInk(slot(g.away), slot(g.home));
+  }
+
   /** A franchise team as the face-off draws it: its matchup colors, the city with the record (or the seed and record in the playoffs). */
   private seasonFaceoff(game: WeekGame, playoffs: boolean): Record<Side, FaceoffTeam> {
     const s = this.fr.season;
-    const inks = matchupInk(teamSlot(game.away), teamSlot(game.home));
+    const inks = this.seasonInks(game);
     const t = (side: Side): FaceoffTeam => {
       const id = game[side];
       const team = this.seasonTeam(id);
@@ -8608,20 +8876,12 @@ export class App {
     const me = this.userTeamId();
     const model = this.hubModel();
     const st = this.hubNow();
-    const frame = h("div", { class: `menu-frame dashboard hub-frame${this.health() === undefined ? "" : " lineups"}` });
     const nick = me === null ? "" : this.seasonNick(me);
     const mine = me === null ? undefined : standingOf(s?.standings ?? null, me);
     const place = me === null || s?.standings === null || s?.standings === undefined ? "" : divisionPlaceText(s.standings, me, this.fr.league);
-    frame.append(
-      h(
-        "div",
-        { class: "hub-head" },
-        h("h1", { class: "menu-title hub-title" }, nick, mine === undefined ? null : h("span", { class: "hub-record" }, ` ${wlt(mine)}`)),
-        place === "" ? null : h("span", { class: "note" }, place),
-        v === null ? null : h("span", { class: "hub-week" }, weekText(v, s?.bracket ?? null)),
-      ),
-    );
-    if (st !== null && v !== null && me !== null) frame.append(...this.hubBand(st, me));
+    const title = h("h1", { class: "menu-title hub-title" }, nick, mine === undefined ? null : h("span", { class: "hub-record" }, ` ${wlt(mine)}`));
+    const week = v === null ? null : weekText(v, s?.bracket ?? null);
+    const state = st !== null && v !== null && me !== null ? this.hubBand(st, me) : [];
     const side = h("div", { class: "hub-side" });
     const standings = s?.standings ?? null;
     if (standings !== null && me !== null && v !== null) {
@@ -8643,10 +8903,37 @@ export class App {
     const group = this.rowsGroup(model.title, model.rows);
     // Large text on a phone: a note beside its label leaves neither enough width, so it goes under.
     if (this.phone() && this.settings.textSize > 100) group.classList.add("notes-under");
+    const status = h("p", { class: "status", role: "status" });
+    if (this.desk === true && stageFrameKind("hub", this.wide === true) === "hero") return this.hubStage({ me, title, week, place, state, side, rows: group, status });
     const rows = h("div", { class: "hub-rows" }, group);
-    // The choices come right after the band; a sideways phone has them at the right, beside the table.
-    frame.append(h("div", { class: "hub-cols" }, ...(this.short() ? [side, rows] : [rows, side])), h("p", { class: "status", role: "status" }));
-    return frame;
+    return h(
+      "div",
+      { class: `menu-frame dashboard hub-frame${this.health() === undefined ? "" : " lineups"}` },
+      h("div", { class: "hub-head" }, title, place === "" ? null : h("span", { class: "note" }, place), week === null ? null : h("span", { class: "hub-week" }, week)),
+      ...state,
+      // The choices come right after the band; a sideways phone has them at the right, beside the table.
+      h("div", { class: "hub-cols" }, ...(this.short() ? [side, rows] : [rows, side])),
+      status,
+    );
+  }
+
+  /**
+   * GD45: the hub on the wide stage, a hero screen like Pregame: this week's face-off across the
+   * window, or with no game to show one slab in your team's color; your season on the left under it,
+   * the commands docked right.
+   */
+  private hubStage(o: { readonly me: TeamId | null; readonly title: HTMLElement; readonly week: string | null; readonly place: string; readonly state: readonly HTMLElement[]; readonly side: HTMLElement; readonly rows: HTMLElement; readonly status: HTMLElement }): HTMLElement {
+    const matchup = o.state.map((el) => el.querySelector<HTMLElement>(".faceoff")).find((el) => el != null) ?? null;
+    const slab = matchup === null ? h("div", { class: "hub-slab" }, h("p", { class: "fo-city" }, (o.me === null ? undefined : this.seasonTeam(o.me))?.place ?? ""), o.title) : null;
+    if (slab !== null && o.me !== null) this.slabInk(slab, ownInk(o.me, this.seasonNick(o.me)));
+    const band = matchup ?? slab;
+    const hero = h("div", { class: "sf-hero" }, o.week === null || o.week === "" ? null : h("p", { class: "sf-title" }, o.week), band);
+    for (const el of [hero, band]) el?.style.setProperty("--fo-h", `${heroBandHeight(this.pageNow().height, "hub")}px`);
+    // "Your season is over. 11-6, 1st in the ..." already says the place.
+    const said = matchup === null && o.state.some((el) => (el.textContent ?? "").includes(o.place));
+    const place = said ? null : h("p", { class: "hub-place" }, o.place);
+    const body = h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": "Your season" }, ...(matchup === null ? o.state : []), h("div", { class: "hub-standing" }, matchup === null ? null : o.title, place), o.side);
+    return h("div", { class: `menu-frame stage-frame hero${this.health() === undefined ? "" : " lineups"}`, "data-screen": "hub" }, hero, this.growText(body), h("section", { class: "sf-dock", "aria-label": "Franchise" }, o.rows, o.status), this.footer(false));
   }
 
   /** F7's band or its stage line, by state (F7 States). */
@@ -9384,7 +9671,7 @@ export class App {
       body.append(h("tr", { class: "group" }, h("th", { colspan: "5", scope: "colgroup" }, `Round ${r.round}`)));
       for (const e of r.picks) {
         const at = i++;
-        body.append(h("tr", { class: at === top.sel ? "sel" : "" }, h("td", { class: "num" }, String(e.overallPick)), h("td", { class: "team" }, swatch(fillOf(e.teamId)), ` ${this.nick(e.teamId)}`, e.teamId === v.userTeam ? h("span", { class: "you" }, "You") : null), h("td", {}, e.position), h("td", { class: "name" }, e.name), h("td", { class: "num" }, String(e.overall))));
+        body.append(h("tr", { class: at === top.sel ? "sel" : "" }, h("td", { class: "num" }, String(e.overallPick)), h("td", { class: "team" }, swatch(fillOf(e.teamId, this.nick(e.teamId))), ` ${this.nick(e.teamId)}`, e.teamId === v.userTeam ? h("span", { class: "you" }, "You") : null), h("td", {}, e.position), h("td", { class: "name" }, e.name), h("td", { class: "num" }, String(e.overall))));
       }
     }
     if (i === 0) return [h("p", { class: "soft" }, top.mine ? "You haven't picked yet." : "No picks yet.")];
@@ -9410,7 +9697,7 @@ export class App {
     const t = room.teams.find((x) => x.id === v.userTeam);
     const rows = recapRows(v.userTeam, summaries);
     const autos = autoDraftedCount(v);
-    const block = teamPlate(v.userTeam, "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
+    const block = teamPlate(v.userTeam, t?.nickname ?? this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
     block.setAttribute("aria-hidden", "true");
     frame.append(
       h("div", { class: "recap-head" }, block, h("p", { class: "recap-avg" }, h("span", { class: "big-num" }, mine.averages.team === null ? "none" : mine.averages.team.toFixed(1)), " ", h("span", { class: "note" }, `Team average${mine.ranks.team === null ? "" : `, ${rankOf(mine.ranks.team, teams)}`}`))),
@@ -9436,7 +9723,7 @@ export class App {
     }
     const teams = this.fr.room?.view?.summaries.length ?? this.fr.teamCount ?? 0;
     const rounds = this.fr.league?.rounds ?? this.fr.room?.view?.rounds ?? 0;
-    const block = teamPlate(top.teamId, "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
+    const block = teamPlate(top.teamId, team?.nickname ?? this.nick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
     block.setAttribute("aria-hidden", "true");
     const unitTabs = (["offense", "defense", "specialTeams"] as const).map((u, i) => ({ label: `${UNITS[i]} ${s.averages[u] === null ? "none" : (s.averages[u] as number).toFixed(1)}${s.ranks[u] === null ? "" : `, ${ordinal(s.ranks[u] as number)}`}`, name: `${UNITS[i]}${s.averages[u] === null ? ", none yet" : `, ${(s.averages[u] as number).toFixed(1)}, ${rankOf(s.ranks[u], teams)}`}` }));
     const lines = this.rosterLines(top);
@@ -9783,11 +10070,12 @@ export class App {
     const reason = this.phone() && (this.inputMode === "touch" || held || this.splashScreen()) ? "" : this.offReason();
     const top = this.top();
     const busy = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : top?.id === "trade" && top.t.waiting && top.t.offer.partner !== null ? `Waiting for the ${this.seasonNick(top.t.offer.partner)}...` : "Working...";
-    const working = { kind: "working" as const, text: this.working ? busy : "" };
+    const waiting = this.backup.waiting();
+    const working = { kind: "working" as const, text: waiting ?? (this.working ? busy : "") };
     if (top?.id === "draft") return [working, { kind: "press" as const, text: this.roomStatus() }].filter((p) => p.text !== "");
     const parts = [
       working,
-      { kind: "press" as const, text: this.status === "" ? reason : this.status },
+      { kind: "press" as const, text: this.status !== "" ? this.status : waiting === null ? reason : "" },
       { kind: "warning" as const, text: warning },
       { kind: "hurt" as const, text: this.hurtInNoteLine() },
       { kind: "note" as const, text: this.status === "" ? this.seasonNote() : "" },
@@ -9900,9 +10188,10 @@ export class App {
     return { ...s, ...r };
   }
 
-  /** The two team swatches of the matchup on screen: never the same family or value (U4). */
-  private swatches(m: Matchup): { readonly away: string; readonly home: string } {
-    return matchupSwatches(m.away.index, m.home.index);
+  /** The two team swatches of the matchup on screen, as its kits (matchupInk). */
+  private swatches(m: Matchup): MatchupSwatches {
+    const s = this.slots(m);
+    return matchupSwatches(s.away, s.home);
   }
 
   /**
@@ -9924,7 +10213,7 @@ export class App {
     const now = performance.now();
     const still = this.reducedMotion();
     // During the play the rail holds Space, S and M when it fits; otherwise they show here.
-    const railShown = playStage(this.layoutNow, this.settings.textSize / 100).rail !== null;
+    const railShown = this.stageNow().rail !== null;
     // Stacked: no key hints in the band; the strip's Menu button and the play bar do their work.
     const keys = this.phone()
       ? h("span", { class: "bar-keys" })
@@ -9946,8 +10235,10 @@ export class App {
     const plate = (t: Team): HTMLElement => {
       const ink = inks[t];
       const el = h("div", { class: darkTier(ink.fill) ? "cell plate dark" : "cell plate" });
+      if (this.desk === true && needsEdge(ink)) el.classList.add("edge");
       el.style.background = ink.fill;
       el.style.color = ink.ring;
+      markRoad(el, ink.fill, ink.ring);
       const left = s === null ? perHalf : s.timeouts[t];
       const pips = h("span", { class: "pips", "aria-label": `${left} timeouts left` });
       for (let i = 0; i < perHalf; i++) pips.append(h("span", { class: i < left ? "pip on" : "pip", "aria-hidden": "true" }));
@@ -10091,7 +10382,7 @@ export class App {
     // Off the phone play screen: the next phone play's chrome fades in from its own first frame (R11).
     this.phoneRailAt = null;
     const el = this.root.rail;
-    const stage = playStage(this.layoutNow, this.settings.textSize / 100).rail;
+    const stage = this.stageNow().rail;
     const r = this.railPlay;
     const run = this.game?.run == null ? null : this.runLines(this.game);
     const show = ((this.animating && r !== null) || run !== null) && stage !== null && uiMode(this.game) === "game" && !this.layoutNow.tooSmall;
@@ -10104,6 +10395,7 @@ export class App {
     el.style.top = `${stage.top}px`;
     el.style.width = `${stage.width}px`;
     el.style.height = `${stage.height}px`;
+    if (this.wide === true) return this.renderMatchup(el, r, run, stage);
     const key = JSON.stringify(run ?? [r?.calls, r?.phase]);
     // hud.playRail (DESIGN.md Play screen): words on the stage beside the field, no cards.
     const keys = h("div", { class: "rail-keys" }, ...(run === null ? this.playKeys() : this.runKeys()));
@@ -10118,6 +10410,84 @@ export class App {
     if (run !== null) parts.push(h("section", { class: "rail-play", "aria-label": "Their drive" }, ...run.map((l, i) => h("p", { class: i === 0 ? "section-label" : "result-short" }, l))));
     else if (r !== null && r.phase !== "pre") parts.push(h("section", { class: "rail-play", "aria-label": "This play" }, h("p", { class: "section-label" }, r.auto === true ? "This play (auto)" : "This play"), ...r.calls.map((c) => h("p", { class: "rail-calls" }, inks === null ? null : sideGlyph(c.mark, inks[c.team], SIDE_GLYPH.calls), c.text))));
     el.replaceChildren(...parts, keys);
+  }
+
+  /** GD30: the wide stage's rail, the matchup over the key strip. Rebuilt only when what it says or its size changes. */
+  private renderMatchup(el: HTMLElement, r: App["railPlay"], run: readonly string[] | null, stage: { readonly width: number; readonly height: number }): void {
+    const g = this.game;
+    if (g === null) return;
+    const keys = h("div", { class: "rail-keys" }, ...(run === null ? this.playKeys() : this.runKeys()));
+    const key = JSON.stringify(["wide", run ?? [r?.calls, r?.phase, r?.auto], stage.width, stage.height, this.settings.textSize]);
+    if (key === this.railKey) {
+      el.querySelector(".rail-keys")?.replaceWith(keys);
+      return;
+    }
+    // GD31: the calls wipe in on the build that first shows them, never on one that follows a resize.
+    const wasPre = this.railKey.includes('"pre"');
+    this.railKey = key;
+    el.replaceChildren(this.matchupRail(g, r, run), keys);
+    for (const art of el.querySelectorAll<HTMLElement>(".matchup-art")) if (art.clientHeight < STAGE.matchupArtMin) art.remove();
+    this.fitSlabNames(el);
+    if (wasPre && run === null && r?.phase === "snap" && !this.reducedMotion()) for (const c of el.querySelectorAll<HTMLElement>(".matchup-call:not(.matchup-name), .matchup-art")) c.classList.add("wipe-in");
+  }
+
+  /**
+   * GD30 to GD33: the two calls head to head, each side's slab in its team's color, the defense on top
+   * and the offense under it, as they line up on the grass (CSS order; the DOM has yours first).
+   * Before the snap a slab holds its team's nickname and nothing about the call. A side with no call of
+   * its own (a kick, a try) keeps its nickname. During an auto defense run theirs carries the run's lines.
+   */
+  private matchupRail(g: GameView, r: App["railPlay"], run: readonly string[] | null): HTMLElement {
+    const inks = this.inks(g.matchup);
+    const offense = r?.possession ?? g.framePossession ?? g.state?.possession ?? g.human;
+    const slab = (t: Team): HTMLElement => {
+      const mine = t === g.human;
+      const el = h("section", { class: `slab matchup-side ${t === offense ? "offense" : "defense"}` });
+      this.slabInk(el, inks[t]);
+      const nick = g.matchup[t].nickname;
+      const [head, result] = run ?? [];
+      if (run !== null && !mine && head !== undefined) {
+        el.classList.add("plain");
+        el.append(h("p", { class: "matchup-who" }, head), h("p", { class: "matchup-call" }, result ?? nick));
+        return el;
+      }
+      const part = run !== null || r === null || r.phase === "pre" ? undefined : r.calls.find((c) => c.team === t);
+      if (part === undefined) {
+        el.classList.add("plain");
+        el.append(h("p", { class: "matchup-call matchup-name" }, nick));
+        return el;
+      }
+      const who = mine ? "You" : "They";
+      const words = part.text.replace(/^(You|They): /, "").replace(/\.$/, "");
+      el.append(h("p", { class: "matchup-who" }, sideGlyph(part.mark, inks[t], STAGE.matchupGlyph), mine && r?.auto === true ? `${who} (auto)` : who), h("p", { class: "matchup-call" }, words));
+      const c = part.mark === "O" ? (r?.offense === undefined ? null : this.offenseCounts(r.offense)) : r?.defense == null ? null : this.defenseCounts(r.defense);
+      if (c !== null && this.templates !== null) {
+        const plan = cardArt(c.side === "offense" ? "play" : "coverage", c.unit, c.call, c.counts, this.templates);
+        const art = h("div", { class: "matchup-art", "aria-hidden": "true" });
+        art.innerHTML = windowedArt(cardSvg(plan, c.side), artWindow([plan], c.side));
+        el.append(art);
+      } else el.classList.add("plain");
+      return el;
+    };
+    return h("div", { class: "matchup", role: "group", "aria-label": run !== null ? "Their drive" : "This play" }, slab(g.human), slab(other(g.human)));
+  }
+
+  /** Before the snap a nickname is as large as its slab is wide: the style's size, or what a longer one fits at. */
+  private fitSlabNames(root: HTMLElement): void {
+    for (const name of root.querySelectorAll<HTMLElement>(".matchup-name")) {
+      name.style.fontSize = "";
+      const [wide, room] = [name.scrollWidth, name.clientWidth];
+      if (room > 0 && wide > room) name.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(name).fontSize) * room) / wide)}px`;
+    }
+  }
+
+  /** GD7: a team slab's colors, set inline; a fill that sits near the stage's own dark takes its tier's inset ring for an edge. */
+  private slabInk(el: HTMLElement, ink: TeamInk): void {
+    el.classList.add("slab");
+    el.style.setProperty("--team-fill", ink.fill);
+    el.style.setProperty("--team-ink", ink.ring);
+    if (needsEdge(ink)) el.classList.add("edge");
+    if (isRoad(ink.fill)) el.classList.add("road");
   }
 
   /**
@@ -10137,7 +10507,7 @@ export class App {
       h("span", { class: "label" }, r.label),
       ...(sub !== null
         ? [sub]
-        : [r.note === undefined ? null : r.swatches !== undefined ? bugNote(r.note, r.swatches) : r.swatch !== undefined ? h("span", { class: "note team-note" }, swatch(r.swatch), r.note) : h("span", { class: "note" }, `(${r.note})`), r.on ? null : h("span", { class: "reason" }, `(${r.reason ?? "not now"})`)]),
+        : [r.note === undefined ? null : r.swatches !== undefined ? bugNote(r.note, r.swatches) : r.swatch !== undefined ? h("span", { class: "note team-note" }, swatch(r.swatch), r.note) : bracketed("note", r.note, this.desk === true), r.on ? null : bracketed("reason", r.reason ?? "not now", this.desk === true)]),
     );
     if (sub !== null) b.classList.add("two-part");
     const pr = this.pressed;
@@ -10218,7 +10588,12 @@ export class App {
     // A phone's call sheet scrolls inside itself: the strip and the drive summary over it stay where they are.
     const call = this.phone() && this.top()?.id === "game" ? page.querySelector<HTMLElement>(".phone-call") : null;
     if (call !== null) page.scrollTop = 0;
-    const box = call ?? page;
+    // GD22: on the wide stage the command panel scrolls, never the page under it.
+    const docked = this.wide === true && this.top()?.id === "game" ? page.querySelector<HTMLElement>(".ov-menu") : null;
+    // A desktop frame (GD38, GD42): the selection is in the dock, or on a list screen in its table; the page itself never scrolls.
+    const sel = page.querySelector<HTMLElement>(".stage-frame .roster .sel");
+    const framed = this.desk === true ? (sel?.closest<HTMLElement>(".sf-body, .sf-dock") ?? page.querySelector<HTMLElement>(".sf-dock")) : null;
+    const box = call ?? docked ?? framed ?? page;
     // The sticky legend's height, measured each build (it changes with wrapped lines and the text
     // size). It also goes to scroll-padding-bottom (styles.css), so the browser's own focus scroll
     // (Tab) clears the legend too.
@@ -10257,7 +10632,8 @@ export class App {
     if (fresh || (roster === null ? this.highlight === 0 : roster.sel === 0)) box.scrollTop = 0;
     // Final opens at its top, whatever row is highlighted: the result and the win probability chart
     // sit above its rows and run taller than the window. A key that moves the highlight still reveals it.
-    if (fresh && shown?.id === "end") return;
+    // Load confirm too: its verdict comes before its rows. Halftime is the same on a desktop window.
+    if (fresh && (shown?.id === "end" || shown?.id === "loadConfirm" || (shown?.id === "halftime" && this.desk === true))) return;
     // A phone menu screen in touch mode opens at its top: touch mode shows no resting highlight to
     // scroll to, and the content (Controls' touch table, say) comes first. Not on the way back from a player's card (back):
     // the man he just moved comes into view.
@@ -10377,7 +10753,7 @@ export class App {
   /** A screen's rows; Settings on a phone has its notes under the labels (Every screen, Settings). */
   private screenRows(top: Overlay, model: ScreenModel): HTMLElement {
     const rows = this.rowsGroup(model.title, model.rows);
-    if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy")) rows.classList.add("notes-under");
+    if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy" || top.id === "franchise" || top.id === "franchiseNew" || top.id === "franchiseSaveError" || top.id === "franchiseMenu")) rows.classList.add("notes-under");
     // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
     if (this.phone() && top.id === "box") {
       rows.classList.add("tab-strip");
@@ -10411,6 +10787,8 @@ export class App {
     // placement (.panel.screen, transparent), so the section is the sheet, with its padding. Only a
     // panel placed as an overlay is itself the surface (.panel:not(.screen) > .sheet adds none).
     const title = h("h1", {}, ot ? `${model.title}, OT` : model.title);
+    const kind = this.frameKind(top);
+    if (kind !== null) return [this.stageFrame(kind, top, model, title)];
     const lines = (model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l));
     // Short, the Last play sheet (Chunk 3 rulings, R9): the content scrolls on the left, the rows sit
     // on the right in the side column's place, pinned at the bottom; one sheet (placeOverlays).
@@ -10421,6 +10799,144 @@ export class App {
         this.footer(false),
       ];
     return [title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })), this.footer(false)];
+  }
+
+  /** The desktop frame this screen takes (ui/stage.ts stageFrameKind), or null for its older one. Phones: always null. */
+  private frameKind(top: Overlay): StageFrameKind | null {
+    return this.desk === true ? stageFrameKind(top.id, this.wide === true) : null;
+  }
+
+  /**
+   * GD35 to GD44: a desktop screen as docked parts: what it is on the left (or across the top), its
+   * commands in a panel on the right, the legend strip under both. One element, the menu frame in menu
+   * mode and the panel's only child in a game. The DOM keeps one order: title, content, commands,
+   * status, legend.
+   */
+  private stageFrame(kind: StageFrameKind, top: Overlay, model: ScreenModel, heading: HTMLElement): HTMLElement {
+    const title = heading.textContent ?? "";
+    const g = uiMode(this.game) === "game" ? this.game : null;
+    heading.classList.add("sf-title");
+    const lines = (model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l));
+    const status = h("p", { class: "status", role: "status" });
+    const rows = (): HTMLElement => this.screenRows(top, model);
+    const dock = (...parts: HTMLElement[]): HTMLElement => h("section", { class: "sf-dock", "aria-label": title }, ...parts);
+    // The content scrolls by itself, so it takes focus: the arrows and Page Up and Down then move it.
+    const scroller = (...parts: HTMLElement[]): HTMLElement => h("div", { class: "sf-body", tabindex: "0", role: "region", "aria-label": `${title}, details` }, ...parts);
+    const grow = (el: HTMLElement): HTMLElement => this.growText(el);
+    const parts = ((): HTMLElement[] => {
+      if (kind === "pick" && top.id === "franchiseTeam") return this.pickTeamFrame(top, model, heading, status, grow);
+      const body = this.screenBody(top);
+      if (kind === "split") {
+        // GD42: the key table belongs with the commands; Back stays under it.
+        const inDock = top.id === "controls" ? [grow(h("div", { class: "sf-keys", tabindex: "0", role: "region", "aria-label": `${title}, keys` }, ...body))] : [];
+        const head = h("section", { class: "sf-head" }, h("div", { class: "sf-block" }, heading, ...lines, ...(inDock.length > 0 ? [] : body), ...this.afterRows(top)));
+        if (g !== null) this.slabInk(head, this.inks(g.matchup)[g.human]);
+        return [head, dock(...inDock, rows(), status), this.footer(false)];
+      }
+      const band = kind === "hero" ? body.find((el) => el.classList.contains("faceoff")) : undefined;
+      const hero = band === undefined ? null : h("div", { class: "sf-hero" }, heading, band);
+      for (const el of [hero, band]) el?.style.setProperty("--fo-h", `${heroBandHeight(this.pageNow().height, top.id)}px`);
+      const rest = grow(scroller(...lines, ...body.filter((el) => el !== band), ...this.afterRows(top)));
+      return [hero ?? heading, rest, dock(rows(), status), this.footer(false)];
+    })();
+    return h("div", { class: `${g === null ? "menu-frame " : ""}stage-frame ${kind}`, "data-screen": top.id }, ...parts);
+  }
+
+  /** Read from as far off as the tallest windows are, every size in a frame's content grows as the display type does. */
+  private growText(el: HTMLElement): HTMLElement {
+    if (this.wide === true) el.style.setProperty("--text-scale", String((this.settings.textSize / 100) * displayK(this.pageNow().height)));
+    return el;
+  }
+
+  /** GD44: the highlighted team as one slab of its color, the list docked beside it. */
+  private pickTeamFrame(top: Extract<Overlay, { id: "franchiseTeam" }>, model: ScreenModel, heading: HTMLElement, status: HTMLElement, grow: (el: HTMLElement) => HTMLElement): HTMLElement[] {
+    const wrap = this.pickTeamBody(top)[0] as HTMLElement;
+    const table = wrap.querySelector<HTMLElement>(".team-list") ?? wrap;
+    const aside = wrap.querySelector<HTMLElement>(".team-side") ?? h("div", { class: "team-side" });
+    const t = (top.f.teams ?? [])[top.sel];
+    aside.prepend(heading);
+    if (t !== undefined) {
+      this.slabInk(aside, ownInk(t.id, t.nickname));
+      const where = divisionGroups([t], this.fr.league)[0]?.heading ?? "";
+      aside.querySelector(".team-block")?.after(h("p", { class: "team-where" }, where));
+    }
+    return [aside, h("section", { class: "sf-dock", "aria-label": model.title }, grow(table), status), this.keyLegend(model, model.title)];
+  }
+
+  /** Where a frame's scrolling parts are before a rebuild, whether its selected line shows, and whether Tab brought focus to its content. */
+  private frameScroll(root: HTMLElement): FrameScroll | null {
+    if (this.desk !== true) return null;
+    const body = root.querySelector<HTMLElement>(FRAME_SCROLL);
+    const dock = root.querySelector<HTMLElement>(".sf-dock");
+    if (body === null && dock === null) return null;
+    return { screen: this.revealedScreen, body: body?.scrollTop ?? 0, dock: dock?.scrollTop ?? 0, selShown: this.frameSelShown(root), focused: this.onFrameScroll(body) };
+  }
+
+  /** Whether the selected line of a frame's list is inside the part that scrolls it. */
+  private frameSelShown(root: HTMLElement): boolean {
+    const sel = root.querySelector<HTMLElement>(".stage-frame .roster .sel");
+    const box = sel?.closest<HTMLElement>(".sf-body, .sf-dock") ?? null;
+    if (sel === null || box === null) return false;
+    const [r, b] = [this.rectOf(sel), this.rectOf(box)];
+    return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+  }
+
+  /** After a rebuild of the same screen its parts stay where they were scrolled. Before revealHighlight, which moves them only as far as a new selection, or a new window, needs. */
+  private keepFrameScroll(root: HTMLElement, was: FrameScroll | null): void {
+    if (was === null || was.screen !== this.clickScreen()) return;
+    const body = root.querySelector<HTMLElement>(FRAME_SCROLL);
+    const dock = root.querySelector<HTMLElement>(".sf-dock");
+    if (body !== null) body.scrollTop = was.body;
+    if (dock !== null) dock.scrollTop = was.dock;
+    if (was.selShown && !this.frameSelShown(root)) this.revealPending = true;
+  }
+
+  /** The content keeps the focus Tab gave it through a rebuild of the same screen. True when it has it. */
+  private keepFrameFocus(root: HTMLElement, was: FrameScroll | null): boolean {
+    const body = was?.focused === true && was.screen === this.clickScreen() ? root.querySelector<HTMLElement>(FRAME_SCROLL) : null;
+    body?.focus({ preventScroll: true });
+    return body !== null;
+  }
+
+  /** GD47 to GD50: the field under the clipboard and the split frames on a desktop window; hidden on every other screen. */
+  private drawMenuField(frame: HTMLElement): void {
+    const menu = this.root.menu;
+    const board = this.splashScreen() ? frame.querySelector<HTMLElement>(".clip-board") : null;
+    if (this.desk !== true || (board === null && !frame.classList.contains("split"))) return this.hideMenuField();
+    if (this.menuField === undefined) {
+      const c = document.createElement("canvas");
+      c.className = "menu-field";
+      c.ariaHidden = "true";
+      menu.parentElement?.insertBefore(c, menu);
+      this.menuField = c;
+    }
+    const canvas = this.menuField;
+    if (canvas == null) return;
+    canvas.hidden = false;
+    menu.classList.add("on-field");
+    const win = this.pageNow();
+    const dpr = window.devicePixelRatio || 1;
+    // The field stays put when the menu scrolls (large text in a small window), so the board then casts no shadow on it.
+    const box = board === null || menu.scrollHeight > menu.clientHeight + 1 ? null : this.layoutBox(board, menu);
+    const key = JSON.stringify([win.width, win.height, dpr, box, document.fonts?.status ?? ""]);
+    if (key === this.menuFieldKey) return;
+    this.menuFieldKey = key;
+    if (this.canvas2d) paintMenuField(canvas, win.width, win.height, dpr, box);
+  }
+
+  private hideMenuField(): void {
+    this.root.menu.classList.remove("on-field");
+    if (this.menuField != null) this.menuField.hidden = true;
+  }
+
+  /** The clipboard's laid-out box in `within`, whatever its entrance is doing to it on screen. */
+  private layoutBox(el: HTMLElement, within: HTMLElement): BoardBox {
+    let [left, top] = [0, 0];
+    for (let e: HTMLElement | null = el; e != null && e !== within; e = e.offsetParent as HTMLElement | null) {
+      left += e.offsetLeft;
+      top += e.offsetTop;
+    }
+    return { left, top, width: el.offsetWidth, height: el.offsetHeight, radius: CLIPBOARD.chrome.regular.radius };
   }
 
   private gamePanel(): HTMLElement[] {
@@ -10452,7 +10968,11 @@ export class App {
     // The last play sits on the stage as words, with no surface; the call sheet is the one sheet on the screen (DESIGN.md Calling screen).
     const drive = g.driveSummary == null ? null : this.driveSummaryBlock(g, g.driveSummary);
     const left = h("div", { class: "call-left" }, drive, h("section", { class: "ov-report", "aria-label": "Last play" }, playText));
-    return [this.situationPlate(g, s), left, h("section", { class: "ov-menu sheet", "aria-label": "Your call" }, ...out), this.footer(true)];
+    const call = h("section", { class: "ov-menu sheet", "aria-label": "Your call" }, ...out);
+    // GD39: before there is a game state the wide stage is the matchup itself, the coin toss in a block on it.
+    if (this.wide === true && s === null)
+      return [h("div", { class: "toss" }, faceoffBand(this.faceoffTeams(g.matchup), { you: g.human }), h("div", { class: "toss-block" }, this.situationPlate(g, s), call)), this.footer(true)];
+    return [this.situationPlate(g, s), left, call, this.footer(true)];
   }
 
   /** The drive summary (docs/specs/m2-auto-defense.md): the label and the text in the Last play block's own type, above it. */
@@ -10523,6 +11043,7 @@ export class App {
     this.boardView = null;
     const win = this.pageNow();
     const ts = this.settings.textSize / 100;
+    if (this.wide === true) return this.fitStageBoard(panel, left, g);
     const possible = boardLayout(win, ts, 0, { top: 0, legendTop: Number.MAX_SAFE_INTEGER });
     if (left === null || g === null || g.state === null || this.animating || this.autoAdvancing || panel.hidden || !panel.classList.contains("wide") || !this.canvas2d || possible === null || this.templates === null) {
       this.board.remove();
@@ -10588,6 +11109,54 @@ export class App {
   }
 
   /**
+   * GD16 to GD18, GD23: the wide stage's board, docked to the window's left edge. Its strips are
+   * measured (a wrapped result, a drive summary and the scrub strip take their height from it).
+   */
+  private fitStageBoard(panel: HTMLElement, left: HTMLElement | null, g: GameView | null): void {
+    const foot = panel.querySelector<HTMLElement>(".panel-foot");
+    const report = left?.querySelector<HTMLElement>(".ov-report") ?? null;
+    if (left === null || g === null || report === null || foot === null || panel.hidden || !panel.classList.contains("wide") || this.animating || this.autoAdvancing) {
+      this.board.remove();
+      this.hideScrub();
+      return;
+    }
+    const rec = this.canvas2d && this.templates !== null && g.state !== null ? this.scrubRecord(g) : null;
+    const st = callingStage(this.layoutNow, rec !== null);
+    panel.style.gridTemplateColumns = `${st.boardW}px minmax(0, 1fr)`;
+    if (!this.canvas2d || this.templates === null) {
+      this.board.remove();
+      this.hideScrub();
+      return;
+    }
+    const bar = rec === null ? null : this.scrubDom();
+    if (bar === null) this.hideScrub();
+    else if (rec !== null) {
+      bar.setRecord(rec);
+      bar.el.style.width = "";
+      if (bar.el.parentElement !== left) left.append(bar.el);
+      this.scrubOn = true;
+      this.recapture(bar);
+    }
+    // What the strips take over their one-line heights comes off the board.
+    const summary = left.querySelector<HTMLElement>(".drive-summary");
+    const over = Math.max(0, this.rectOf(report).height - STAGE.report) + (summary === null ? 0 : this.rectOf(summary).height) + Math.max(0, this.rectOf(foot).height - STAGE.legend);
+    const boardH = Math.max(0, Math.floor(st.boardH - over));
+    const dpr = (window.devicePixelRatio || 1) * this.pageK();
+    if (this.board.width !== Math.round(st.boardW * dpr) || this.board.height !== Math.round(boardH * dpr)) {
+      this.board.width = Math.round(st.boardW * dpr);
+      this.board.height = Math.round(boardH * dpr);
+    }
+    this.board.style.width = `${st.boardW}px`;
+    this.board.style.height = `${boardH}px`;
+    if (this.board.parentElement !== left) left.append(this.board);
+    const pr = this.rectOf(panel);
+    this.cardsRow = { top: pr.top, legendTop: pr.bottom - this.rectOf(foot).height };
+    this.boardShown = { boardW: st.boardW, sB: st.sB, boardH, callW: st.panelW, content: this.layoutNow.field.width, top: pr.top };
+    this.drawBoard();
+    this.syncScrub();
+  }
+
+  /**
    * Calling spec K5: no call screen scrolls. When the call card runs past the legend's top, its card
    * art shrinks so it fits (`--card-art-max`); when even the smallest art doesn't, this screen shows
    * the text rows instead and the panel is built again (returns true: that render has done the rest).
@@ -10600,6 +11169,7 @@ export class App {
     const foot = panel.querySelector<HTMLElement>(".panel-foot");
     const g = this.game;
     if (menu === null || foot === null || g === null || g.menu === null || panel.hidden || this.top()?.id !== "game") return false;
+    if (this.wide === true) return this.fitCommandPanel(menu, g.menu);
     const limit = (): number => this.rectOf(panel).bottom - this.rectOf(foot).height - BOARD.rowGap;
     const over = (): number => this.rectOf(menu).bottom - limit();
     const cards = [...menu.querySelectorAll<HTMLElement>(".play-card")];
@@ -10623,23 +11193,39 @@ export class App {
     return true;
   }
 
+  /** GD15, GD22: the wide command panel's fit. Cards whose art falls under its least height, or that run past the panel, give way to the text rows; rows that still run past scroll inside the panel. */
+  private fitCommandPanel(menu: HTMLElement, m: MenuState): boolean {
+    const over = menu.scrollHeight > menu.clientHeight + 1;
+    if (menu.querySelector(".play-card") === null || this.textRowsFor === m) {
+      menu.classList.toggle("over", over);
+      return false;
+    }
+    if (!over && this.artHeight(menu) >= STAGE.cardArtMin) return false;
+    this.textRowsFor = m;
+    this.render();
+    return true;
+  }
+
   /** Draws the frame the field shows now on the board, at the board's scale and camera (U1). */
   private drawBoard(): void {
     const lay = this.boardShown;
-    const f = this.animator.shown();
     const g = this.game;
     const t = this.templates;
-    if (lay === null || f === null || g === null || t === null || !this.board.isConnected) return;
-    const c = this.board.getContext("2d");
-    if (c === null) return;
+    if (lay === null || g === null || t === null || !this.board.isConnected) return;
+    // The wide board always stands: before the toss, with nothing on the field yet, it is the empty field at the 50.
+    const f = this.animator.shown() ?? (this.wide === true ? { tl: emptyTimeline(50), scene: { ...this.sceneFor(g.human, 50, null), lines: false }, t: 0 } : null);
+    const c = f === null ? null : this.board.getContext("2d");
+    if (f === null || c === null) return;
     const dpr = (window.devicePixelRatio || 1) * this.pageK();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, lay.boardW, lay.boardH);
     // The last play's frame (at rest on the whistle or scrubbed) follows the ball as the live play did,
     // at the board's own visible length (scrub spec decision 4, PS7); previews and lineups keep boardCamera.
     const rec = this.animator.replayRecord?.() ?? null;
-    const cam = rec !== null && f.tl === rec.tl ? followCamera(f.tl, f.t, lay.boardH / lay.sB, t.field.losFromTop, t.field.panEdgeYards, { ms: DUR.snap, reduced: this.reducedMotion() }) : undefined;
-    const view = boardViewOf(lay, f, g.framePossession === null || g.framePossession === g.human ? "O" : "X", t, cam);
+    const own = g.framePossession === null || g.framePossession === g.human ? "O" : "X";
+    const onRecord = rec !== null && f.tl === rec.tl;
+    const pan = { ms: DUR.snap, reduced: this.reducedMotion() };
+    const view = this.wide === true ? this.stageView(lay, f, own, t, onRecord, pan) : boardViewOf(lay, f, own, t, onRecord ? followCamera(f.tl, f.t, lay.boardH / lay.sB, t.field.losFromTop, t.field.panEdgeYards, pan) : undefined);
     this.boardView = view;
     drawField(c, view, f.scene, this.settings.textSize / 100);
     // The carrier trail only while a replay runs, as it did live; never on a still (PS8).
@@ -10650,6 +11236,18 @@ export class App {
     // Your call's art at full strength on the board (DESIGN.md Field, Preview strength).
     const drawn = drawFrame(c, view, f.tl, f.t, { ...withScene(this.frameOpts(), f.scene), routeAlpha: BOARD_ROUTE_ALPHA, pixelRatio: dpr, paths, ...(live === null ? {} : { live: { speed: live } }) }) as FrameDrawn | undefined;
     this.boardPlate = drawn?.plate ?? null;
+  }
+
+  /**
+   * GD16, GD18: the wide board's view: 55.3 yards across and the play screen's own camera, so neither
+   * the snap nor the whistle moves the grass. The board shows less of the field's length than the play
+   * screen does, so the camera moves up or down only when your lineup, or the ball, would leave it.
+   */
+  private stageView(lay: BoardLayout, f: { readonly tl: Timeline; readonly t: number }, own: "O" | "X", t: Templates, onRecord: boolean, pan: { readonly ms: number; readonly reduced: boolean }): View {
+    const yards = this.layoutNow.field.height / lay.sB;
+    const base = onRecord ? followCamera(f.tl, f.t, yards, t.field.losFromTop, t.field.panEdgeYards, pan) : stageCameraBase(this.layoutNow, lay.sB, f.tl.los, t.field.losFromTop);
+    const keep = onRecord ? [atKeys(f.tl.ball, f.t).y] : ownLinedUpYs(f.tl, f.t, own);
+    return boardViewOf(lay, f, own, t, stageCamera(base, lay.boardH / lay.sB, keep, onRecord ? STAGE_CAMERA_PAD.ball : STAGE_CAMERA_PAD.lineup), COLUMN_YARDS);
   }
 
   // ------------------------------------------------------------ the scrub bar (docs/specs/m2-play-scrubber.md)
@@ -10991,7 +11589,7 @@ export class App {
     const legendTop = foot === null ? pr.bottom : pr.bottom - this.rectOf(foot).height;
     const r = this.rectOf(menu);
     const box = callingCardBox({ left: r.left, top: r.top, width: r.width }, legendTop, this.pageNow().height);
-    this.position(this.root.markCard, box.left, box.width, box.top, box.maxHeight, "top");
+    this.position(this.root.markCard, box.left, this.wide === true ? stageCardWidth(r.width) : box.width, box.top, box.maxHeight, "top");
   }
 
   /**
@@ -11009,7 +11607,7 @@ export class App {
     // Your mark for this play, in your team's colors: a disc when your unit is drawn as discs on the
     // board (your team has the ball, as the board's frame does), an X when it is drawn as X's.
     const ownMark = (g.framePossession ?? s.possession) === g.human ? "O" : "X";
-    const glyph = sideGlyph(ownMark, this.inks(g.matchup)[g.human], SIDE_GLYPH.situation);
+    const glyph = sideGlyph(ownMark, this.inks(g.matchup)[g.human], this.wide === true ? STAGE.slabGlyph : SIDE_GLYPH.situation);
     // The same string the bug's down segment shows.
     const sit = situationText(s, g.human);
     const at = sit.indexOf(" at ");
@@ -11028,21 +11626,29 @@ export class App {
         h("div", { class: "sit-spot" }, h("span", { class: "sit-yard" }, yardLineText(s.spot, s.possession, g.human)), side === "" ? null : h("span", { class: "sit-side" }, side)),
         g.periodEnd != null ? this.lineScorePlate(g, now, still) : this.driveTracker(g, s, now, still),
       );
+    if (this.wide === true) {
+      this.slabInk(plate, this.inks(g.matchup)[g.human]);
+      // GD19: a long situation ("Safety kick") at a smaller size, and it may wrap.
+      if (dd.length > 10) plate.classList.add("long");
+      // GD20: the tracker gives its strip up on a short window's card screens, and to large text.
+      const tracker = plate.querySelector<HTMLElement>(".tracker-wrap");
+      if (tracker !== null && (this.settings.textSize > 100 || (this.pageNow().height < STAGE.trackerFrom && this.onCardScreen()))) tracker.hidden = true;
+    }
     return plate;
   }
 
   /**
    * The drive tracker (DESIGN.md hud.driveTracker): a track, not a field (nothing in it is green),
    * in the field's frame on its side, so the team with the ball attacks right. Back to front: the
-   * color.track bar, the end caps in end zone colors, ticks every 10 yards, the drive band in the
-   * solid team fill, the first-down marker, the ball. The ball, the marker and the band slide from
+   * color.track bar, the end caps in each team's own end zone color, ticks every 10 yards, the drive band in the
+   * solid team fill (the road ink for a team in road white), the first-down marker, the ball. The ball, the marker and the band slide from
    * their last spots after a play; a change of possession redraws it with a fade. The drive line
    * comes from the worker's drive count (the box score's), and is hidden when there is none or no play yet.
    */
   private driveTracker(g: GameView, s: GameState, now: number, still: boolean): HTMLElement {
     const inks = this.inks(g.matchup);
     const own = inks[s.possession];
-    const opp = inks[other(s.possession)];
+    const slots = this.slots(g.matchup);
     const los = s.spot;
     const fd = s.phase === "scrimmage" && !s.goalToGo ? Math.min(100, s.spot + s.distance) : null;
     const drive = s.phase === "scrimmage" && g.drive !== null && g.drive.team === s.possession ? g.drive : null;
@@ -11071,22 +11677,24 @@ export class App {
       }
       return el;
     };
-    // End caps with the tier's inset ring (an end zone color takes its slot's tier).
+    // End caps with the tier's inset ring (an end zone color takes its own slot's tier, whatever the team wears).
     const cap = (side: "left" | "right", ink: TeamInk): HTMLElement => {
       const el = h("span", { class: `tk-ez ${side}${darkTier(ink.fill) ? " dark" : ""}` });
       el.style.background = ink.endZone;
       return el;
     };
-    const ezLeft = cap("left", own);
+    const ezLeft = cap("left", teamInk(slots[s.possession]));
     ezLeft.style.left = "0";
-    tk.append(h("span", { class: "tk-track" }), ezLeft, cap("right", opp));
+    tk.append(h("span", { class: "tk-track" }), ezLeft, cap("right", teamInk(slots[other(s.possession)])));
     for (let y = 0; y <= 100; y += 10) tk.append(at(y === 50 ? "tk-yl mid" : "tk-yl", y));
     if (band !== null) {
       const el = at("tk-band", band[0]);
       el.style.width = pct((band[1] / 120) * 100);
-      // color.driveBand: the fill of the team with the ball, solid, with the tier's inset ring.
-      el.style.background = own.fill;
-      if (darkTier(own.fill)) el.classList.add("dark");
+      // color.driveBand: the fill of the team with the ball, solid, with the tier's inset ring; the road
+      // ink for a road white team, so the ball's white outline shows on it.
+      const road = isRoad(own.fill);
+      el.style.background = road ? own.ring : own.fill;
+      if (road || darkTier(own.fill)) el.classList.add("dark");
       const fromW = f?.data["bandWidth"];
       if (f?.data["mode"] === "slide" && fromW !== undefined && fromW !== "") {
         el.classList.add("from");
@@ -11117,7 +11725,7 @@ export class App {
       h(
         "tr",
         {},
-        h("th", { scope: "row" }, swatch(sw[t]), ` ${g.matchup[t].nickname}`),
+        h("th", { scope: "row" }, swatch(sw[t], sw.roadInk), ` ${g.matchup[t].nickname}`),
         ...box[t].map((n, i) => h("td", { class: "ls-q" }, i < (g.periodEnd ?? 0) ? String(n) : "")),
         h("td", { class: "ls-total" }, String(g.state?.score[t] ?? 0)),
       );
@@ -11143,7 +11751,7 @@ export class App {
       return h(
         "tr",
         {},
-        h("th", { scope: "row" }, swatch(sw[t]), " ", name),
+        h("th", { scope: "row" }, swatch(sw[t], sw.roadInk), " ", name),
         ...box[t].map((n, i) => h("td", { class: "ls-q" }, i < (g.periodEnd ?? 0) ? String(n) : "")),
         h("td", { class: "ls-total" }, String(g.state?.score[t] ?? 0)),
       );
@@ -11168,8 +11776,8 @@ export class App {
     const chip = (key: string, label: string): HTMLElement => keyHint(key, label);
     const keys = game
       ? [chip("Arrows", "Move"), chip("Enter", "Pick"), chip("D", "Details"), chip("L", "Log"), chip("M", "Player cards"), chip("A", "Defense"), ...this.scrubKeys()]
-      : this.top()?.id === "title" || (this.top()?.id === "end" && this.game?.franchise !== undefined)
-        ? // The main menu, and a franchise's Final, which takes no Esc (F13): key hints only for what works now.
+      : this.top()?.id === "title" || this.top()?.id === "hub" || this.top()?.id === "franchiseMenu" || (this.top()?.id === "end" && this.game?.franchise !== undefined)
+        ? // The main menu, the franchise hub (Esc is a row there, not Back; also under its menu), and a franchise's Final, which takes no Esc (F13): key hints only for what works now.
           [chip("Arrows", "Move"), chip("Enter", "Pick")]
         : [chip("Esc", "Back"), chip("Enter", "Pick")];
     const legend = game || this.top()?.id === "settings" ? h("p", { class: "legend" }, LABEL_LEGEND[this.settings.labelContent]) : null;
@@ -11214,7 +11822,7 @@ export class App {
       case "saveError":
         return [h("p", {}, top.reason === "older" ? "This save is from an older version and can't be resumed." : "This save is damaged and can't be resumed.")];
       case "franchiseSaveError":
-        return [h("p", {}, top.reason === "unknownVersion" ? "This franchise was saved by another version and can't be continued." : "This franchise save is damaged and can't be continued.")];
+        return [h("p", {}, SAVE_WONT_OPEN)];
       case "franchiseNew":
         return this.storage ? [] : [h("p", {}, FRANCHISE_STORAGE_BLOCKED)];
       case "franchiseTeam":
@@ -11251,7 +11859,7 @@ export class App {
       return s === undefined ? this.unitAverage(m[side].pool, u) : Math.round(s.averages[TRADE_UNITS[i] ?? "offense"] ?? 0);
     };
     const rows = UNITS.map((u, i) => ({ label: u, away: value("away", u, i), home: value("home", u, i) }));
-    return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill })];
+    return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill }, teams.away.ring)];
   }
 
   /**
@@ -11269,7 +11877,7 @@ export class App {
       table.append(h("tr", { class: "group" }, h("th", { colspan: "2", scope: "colgroup" }, g.heading)));
       for (const t of g.teams) {
         const idx = i++;
-        const fill = teamInk(teamSlot(t.id)).fill;
+        const fill = fillOf(t.id, t.nickname);
         const tr = h("tr", { class: idx === top.sel ? "sel" : "", "aria-selected": idx === top.sel ? "true" : "false" }, h("td", {}, swatch(fill)), h("td", { class: "team-name" }, `${t.place} ${t.nickname}`));
         tr.addEventListener("click", () => {
           top.sel = idx;
@@ -11280,7 +11888,7 @@ export class App {
     }
     const t = teams[top.sel];
     if (t === undefined || this.settings.textSize >= 150 || this.phone()) return [h("div", { class: "team-pick" }, table)];
-    const ink = teamInk(teamSlot(t.id));
+    const ink = ownInk(t.id, t.nickname);
     const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname));
     block.style.setProperty("--team-fill", ink.fill);
     block.style.color = ink.ring;
@@ -11388,7 +11996,7 @@ export class App {
 
   /** The franchise box score's sheet: the line score, the chart, then the team stats (chart spec decision 3). */
   private withWp(parts: readonly HTMLElement[], r: SeasonResult): HTMLElement[] {
-    const inks = matchupInk(teamSlot(r.away), teamSlot(r.home));
+    const inks = this.seasonInks(r);
     const me = this.userTeamId();
     const side = (t: Team) => ({ nickname: this.seasonNick(r[t]), fill: inks[t].fill, ring: inks[t].ring, you: r[t] === me });
     const game: WpGame = { away: side("away"), home: side("home"), regulation: this.ui?.rules.game.regulationPeriods ?? 4, score: r.score, seed: r.seed };
@@ -11419,6 +12027,29 @@ export class App {
     return true;
   }
 
+  /** True when the browser is to scroll a frame's focused content itself, or this scrolled it a page. */
+  private frameKey(e: KeyboardEvent): boolean {
+    const k = e.key;
+    const body = this.desk === true ? this.container().querySelector<HTMLElement>(FRAME_SCROLL) : null;
+    if (body === null) return false;
+    const scrolls = body.scrollHeight > body.clientHeight + 1;
+    if (this.onFrameScroll(body) && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(k)) {
+      if (scrolls) return true;
+      // Nothing to scroll: the key moves the menu's highlight, and focus goes back with it.
+      this.tabFocus = false;
+    }
+    // The Final's chart owns these two keys (chart spec, Accessibility).
+    if (!scrolls || (k !== "PageUp" && k !== "PageDown") || this.wp.live?.plot.isConnected === true) return false;
+    e.preventDefault();
+    body.scrollTop += (k === "PageDown" ? 0.9 : -0.9) * body.clientHeight;
+    return true;
+  }
+
+  /** Whether Tab brought focus to the frame's scrolling content. A click there takes no keys from the menu. */
+  private onFrameScroll(el: HTMLElement | null): boolean {
+    return el !== null && this.tabFocus && document.activeElement === el;
+  }
+
   private endBody(): HTMLElement[] {
     const g = this.game;
     if (g === null || g.state === null) return [];
@@ -11443,7 +12074,7 @@ export class App {
     if (g === null) return [h("p", { class: "soft" }, "No game.")];
     const t = g.matchup;
     const sw = this.swatches(t);
-    const teams = h("p", {}, swatch(sw.away), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
+    const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
     if (this.box === null) return [teams, h("p", { class: "soft" }, "Loading...")];
     const { box, players } = this.box;
     const reg = this.ui?.rules.game.regulationPeriods ?? 4;
@@ -11451,7 +12082,7 @@ export class App {
       "table",
       { class: "box" },
       h("tr", {}, h("th", {}, ""), ...Array.from({ length: box.periods }, (_, i) => h("th", {}, periodText(i + 1, reg))), h("th", {}, "Final")),
-      ...(["away", "home"] as const).map((side) => h("tr", {}, h("th", {}, swatch(sw[side]), " ", ...this.teamWord(t[side])), ...box[side].byPeriod.map((x) => h("td", { class: "mono" }, String(x))), h("td", { class: "mono" }, String(g.state?.score[side] ?? 0)))),
+      ...(["away", "home"] as const).map((side) => h("tr", {}, h("th", {}, swatch(sw[side], sw.roadInk), " ", ...this.teamWord(t[side])), ...box[side].byPeriod.map((x) => h("td", { class: "mono" }, String(x))), h("td", { class: "mono" }, String(g.state?.score[side] ?? 0)))),
     );
     const out: HTMLElement[] = [teams, byQ];
     if (!g.events.some((e) => e.t === "play")) return [...out, h("p", { class: "soft" }, "No plays yet.")];
@@ -11568,7 +12199,7 @@ export class App {
             : inProgress
               ? `drive in progress, started ${where}: ${plays ?? 0} play${plays === 1 ? "" : "s"}, ${(g.state?.possession === span.team ? (g.state?.spot ?? start.before.spot) : start.before.spot) - start.before.spot} yds.`
               : `drive, started ${where}: ${d?.plays ?? 0} play${d?.plays === 1 ? "" : "s"}, ${d?.yards ?? 0} yds, ${clockText(d?.seconds ?? 0)}. ${DRIVE_RESULT[d?.result ?? ""] ?? d?.result ?? ""}.`;
-        group = h("section", { class: "log-drive", role: "group", "aria-label": `${g.matchup[span.team].nickname} ${line}` }, h("p", { class: "log-head" }, swatch(sw[span.team]), ` ${g.matchup[span.team].nickname} ${line}`));
+        group = h("section", { class: "log-drive", role: "group", "aria-label": `${g.matchup[span.team].nickname} ${line}` }, h("p", { class: "log-head" }, swatch(sw[span.team], sw.roadInk), ` ${g.matchup[span.team].nickname} ${line}`));
         list.append(group);
         continue;
       }
@@ -11600,6 +12231,21 @@ const REPLAY_OFF_TOUCH = "Replay is off with reduced motion.";
 /** Side glyph sizes (DESIGN.md Marks, hud.sideGlyph): 24 px in the situation line, 14 px in the calls line and the rail. */
 const SIDE_GLYPH = { situation: 24, calls: 14 } as const;
 
+/** GD7: a slab whose fill is under this contrast with the stage takes the tier's inset ring (the black slot; every other fill is its own edge). */
+const SLAB_EDGE_RATIO = 1.6;
+function needsEdge(ink: TeamInk): boolean {
+  return contrast(rgbOf(ink.fill), rgbOf(COLOR.bg)) < SLAB_EDGE_RATIO;
+}
+
+/** GD10: a desktop command's side padding, px (game-day.css). */
+const ROW_PAD = 20;
+
+/** GD12: a row's note or reason, "(3 left)": the brackets in their own spans, so the desktop rows can hide them and keep the text and the accessible name. */
+function bracketed(cls: "note" | "reason", text: string, desk: boolean): HTMLElement {
+  if (!desk) return h("span", { class: cls }, `(${text})`);
+  return h("span", { class: cls }, h("span", { class: "paren" }, "("), text, h("span", { class: "paren" }, ")"));
+}
+
 /** hud.sideGlyph: a mark off the field, exactly as on it, in a team's colors (marks.ts sideGlyphSvg). */
 function sideGlyph(mark: "O" | "X", ink: TeamInk, px: number): HTMLElement {
   const el = h("span", { class: `side-glyph ${mark === "O" ? "disc" : "x"}`, "aria-hidden": "true" });
@@ -11624,6 +12270,7 @@ function teamChips(t: RefText, inks: { readonly away: TeamInk; readonly home: Te
     const el = h("span", { class: darkTier(ink.fill) ? "team-chip dark" : "team-chip" }, s.text);
     el.style.background = ink.fill;
     el.style.color = ink.ring;
+    markRoad(el, ink.fill, ink.ring);
     return el;
   });
 }
@@ -11634,6 +12281,7 @@ function teamHead(ink: TeamInk | null, ...children: HTMLElement[]): HTMLElement 
   if (ink !== null) {
     el.style.background = ink.fill;
     el.style.color = ink.ring;
+    markRoad(el, ink.fill, ink.ring);
   }
   return el;
 }

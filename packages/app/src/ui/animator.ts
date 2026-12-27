@@ -828,7 +828,7 @@ function viewYards(l: Layout): number {
   return l.view === undefined || l.s <= 0 ? l.visibleYards : l.view.height / l.s;
 }
 
-function emptyTimeline(los: number): Timeline {
+export function emptyTimeline(los: number): Timeline {
   return {
     los,
     firstDown: null,
