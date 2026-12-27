@@ -42,7 +42,9 @@ function play(plain: FranchiseData, seed: number, tilt: number | null): Season {
   if (plain.rosterPlay === undefined) throw new Error("no roster-play.json");
   const used = tilt ?? plain.rosterPlay.credit.sackerTilt;
   const data: FranchiseData = { ...plain, rosterPlay: { ...plain.rosterPlay, credit: { sackerTilt: used } } };
-  const s = must(simFranchiseTo(league(data, seed, "on"), data, data.schedule.weeks + 1), `seed ${seed}`).state;
+  const run = must(simFranchiseTo(league(data, seed, "on"), data, data.schedule.weeks + 1), `seed ${seed}`);
+  if (run.failed !== null) throw new Error(`seed ${seed}: ${run.failed.gameId} threw: ${run.failed.message}`);
+  const s = run.state;
   const team = new Map(Object.entries(s.rosters).flatMap(([t, ids]) => ids.map((id) => [id, t] as const)));
   const men = Object.entries(s.lines ?? {}).map(([id, stored]) => ({ team: team.get(id), line: namedSeasonLine(stored).defense }));
   const byTeam = new Map<string | undefined, number>();

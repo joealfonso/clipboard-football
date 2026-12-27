@@ -134,8 +134,14 @@ describe("the project", () => {
       const s = value(r);
       expect(currentProject(s)).toBe(id);
       for (const rating of CHOICES[position] ?? []) expect(now(value(trainProject(s, data, rating)), id, rating), `${position} ${rating}`).toBe(Math.min(99, now(base, id, rating) + 1));
-      expect(trainingView(s, data).project?.choices.map((c) => c.rating)).toEqual(CHOICES[position]);
-      expect(trainingView(s, data).project?.choices.filter((c) => c.star).map((c) => c.rating)).toEqual(STAR_RATINGS[position]);
+      // Every drill of the position, in the design's order (m5-your-guy-design.md, 3): star ratings under 90 from the
+      // highest, star ratings at 90 or more, then the others as listed.
+      const high = (rs: readonly string[]): string[] => [...rs].sort((a, b) => now(base, id, b) - now(base, id, a));
+      const stars = STAR_RATINGS[position] ?? [];
+      const ordered = [...high(stars.filter((r) => now(base, id, r) < 90)), ...high(stars.filter((r) => now(base, id, r) >= 90)), ...(CHOICES[position] ?? []).filter((r) => !stars.includes(r))];
+      expect(trainingView(s, data).project?.choices.map((c) => c.rating), position).toEqual(ordered);
+      expect([...ordered].sort()).toEqual([...(CHOICES[position] ?? [])].sort());
+      expect(trainingView(s, data).project?.choices.filter((c) => c.star).map((c) => c.rating).sort()).toEqual([...stars].sort());
     }
   });
 
