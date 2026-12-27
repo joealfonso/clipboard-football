@@ -123,7 +123,11 @@ describe("T1.6: an old save", () => {
   };
 
   it("loads, and with no project named plays to the champion exactly as the code before training did", () => {
-    const off = withoutClockSense(data);
+    // That code had no deep ball for quarterbacks (docs/specs/m5-qb-star-play.md). A game's digest reads the
+    // hashes of its data files, so the two files the deep ball changed keep the hashes they had.
+    const shipped = shippedData();
+    const { standouts } = shipped.game.engine;
+    const off = withoutClockSense({ ...shipped, game: { ...shipped.game, dataHashes: { ...shipped.game.dataHashes, "data/engine/standouts.json": "12f2b2c27c467dafe68f7fb06524e8538fcda8f065f81dfa69362fbdc1372d79", "data/engine/why.json": "59454bc0d8f1d1c251fc02953d6aa13fff1b3b789a457a22cf1b220834fdfd27" }, engine: { ...shipped.game.engine, standouts: { ...standouts, kinds: standouts.kinds.filter((k) => k.id !== "deepBall") } } } });
     let s = value(runDraft(value(setAutoDraft(value(createFranchise(off, { seed: 8801, userTeam: "T03", draftSlot: 5, standouts: true, closeCalls: true })), true)), off)).state;
     expect(sha(s)).toBe(BEFORE.drafted);
     s = load(s, off, OTHER_BUILDS.franchiseDataHash).state;

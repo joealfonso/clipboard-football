@@ -345,3 +345,22 @@ def test_a_name_collision_fails_the_build_with_only_a_count() -> None:
 def test_no_collision_passes_and_counts_combinations() -> None:
     roster = pl.DataFrame({"first_name": ["Some"], "last_name": ["One"]})
     assert names.check({"first": ["Abel", "Bram"], "last": ["Ashgrove", "Quill"]}, [roster]) == 4
+
+
+def test_keep_tables_skips_every_table_write() -> None:
+    """--keep-tables validates the shipped tables: every table write in build() sits under `if not keep_tables`."""
+    import ast
+    import inspect
+
+    from pipeline.engine import build as build_mod
+
+    tree = ast.parse(inspect.getsource(build_mod.build))
+
+    def writes(node: ast.AST) -> list[str]:
+        calls = [n for n in ast.walk(node) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "write_atomic"]
+        return [ast.unparse(c.args[0]) for c in calls]
+
+    guarded = [w for n in ast.walk(tree) if isinstance(n, ast.If) and ast.unparse(n.test) == "not keep_tables" for w in writes(n)]
+    assert sorted(guarded) == ["root / DISTRIBUTIONS_PATH", "root / ENGINE_DIR / name", "root / MATCHUP_CENTERED_PATH"]
+    others = set(writes(tree)) - set(guarded)
+    assert others == {"root / REPORT_PATH", "root / VALIDATION_PATH"}

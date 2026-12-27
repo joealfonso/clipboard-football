@@ -279,7 +279,7 @@ describe("a switch that is off draws nothing of its part", () => {
 
   it("depth only: M and A and 1st, 2nd; no snaps, stamina or injuries", async () => {
     const v = await visit("depth");
-    expect(v.keys).toEqual(["1", "Enter", "M", "A", "Esc"]);
+    expect(v.keys).toEqual(["1", "V", "Enter", "M", "A", "Esc"]);
     expect(v.depth).toBe("1st");
     expect(v.hubNote).toBeUndefined();
     for (const text of [v.roster, v.card, v.other]) expect(text).not.toMatch(/Snaps|Stamina|Plays about|Out \d+ game|Plays hurt/);
@@ -287,7 +287,7 @@ describe("a switch that is off draws nothing of its part", () => {
 
   it("rotation only: snaps and stamina; no keys and no injuries", async () => {
     const v = await visit("rotation");
-    expect(v.keys).toEqual(["1", "Enter", "Esc"]);
+    expect(v.keys).toEqual(["1", "V", "Enter", "Esc"]);
     expect(v.roster).toContain("Snaps: about how much he'll play.");
     expect(v.card).toContain("Stamina");
     expect(v.hubNote).toBeUndefined();
@@ -296,7 +296,7 @@ describe("a switch that is off draws nothing of its part", () => {
 
   it("injuries only: games out; no keys, snaps or stamina, and Depth as it was before", async () => {
     const v = await visit("injuries");
-    expect(v.keys).toEqual(["1", "Enter", "Esc"]);
+    expect(v.keys).toEqual(["1", "V", "Enter", "Esc"]);
     expect(v.depth).toBe("Out 3 games");
     expect(v.hubNote).toBe("1 out, 1 starter");
     for (const text of [v.roster, v.card, v.other]) expect(text).not.toMatch(/Snaps|Stamina|Plays about|Your order|Move up|Automatic/);

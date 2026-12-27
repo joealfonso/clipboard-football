@@ -67,7 +67,7 @@ export const rosterSchema = z
     }
   });
 
-const STANDOUT_KINDS: Readonly<Record<StandoutKindId, true>> = { breakawayRun: true, bigCatch: true, sack: true, pick: true, longKick: true };
+const STANDOUT_KINDS: Readonly<Record<StandoutKindId, true>> = { breakawayRun: true, bigCatch: true, deepBall: true, sack: true, pick: true, longKick: true };
 
 export const poolSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -309,7 +309,7 @@ export const injuryRatesSchema = z.object({
   positions: z.object(Object.fromEntries(INJURY_POSITIONS.map((p) => [p, injuryRates])) as Record<InjuryPosition, typeof injuryRates>),
 });
 
-const standoutKinds = z.strictObject({ breakawayRun: z.number().positive(), bigCatch: z.number().positive(), sack: z.number().positive(), pick: z.number().positive(), longKick: z.number().positive() } satisfies Record<StandoutKindId, z.ZodNumber>);
+const standoutKinds = z.strictObject({ breakawayRun: z.number().positive(), bigCatch: z.number().positive(), deepBall: z.number().positive(), sack: z.number().positive(), pick: z.number().positive(), longKick: z.number().positive() } satisfies Record<StandoutKindId, z.ZodNumber>);
 
 /** Points for every rating the position has, no more and no fewer. */
 const levelOf = (p: RotatingPosition) => {

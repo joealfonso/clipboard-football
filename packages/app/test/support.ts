@@ -3,6 +3,8 @@
 
 import { loadClockSense } from "../../../scripts/game/clock-sense-layer";
 import { loadGameData } from "../../../scripts/game/data";
+import { prepareGame } from "../../sim/src/loop/play";
+import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../src/engine/playSettings";
 import type { FromWorker } from "../src/engine/protocol";
 import { Session, prepare, type Prepared } from "../src/engine/session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, Team } from "../src/engine/types";
@@ -16,10 +18,18 @@ export function prepared(): Prepared {
 
 let recorded: Prepared | null = null;
 
-/** The same, with a human defense asked after the run-off (GameKit.lateDefense) and no clock sense (docs/specs/m2-ai-coach-clock.md). */
+/**
+ * The same as the games were recorded: a human defense asked after the run-off (GameKit.lateDefense),
+ * no clock sense (docs/specs/m2-ai-coach-clock.md) and no deep ball (docs/specs/m5-qb-star-play.md).
+ */
 function preparedRecorded(): Prepared {
-  const p = prepared();
-  recorded ??= { ...p, clockSense: "off", kit: { ...p.kit, lateDefense: true } };
+  if (recorded === null) {
+    const p = prepared();
+    const { data } = p.kit;
+    const { standouts } = data.engine;
+    const before = { ...data, engine: { ...data.engine, standouts: { ...standouts, kinds: standouts.kinds.filter((k) => k.id !== "deepBall") } } };
+    recorded = { ...p, clockSense: "off", kit: { ...prepareGame(before, { standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }), lateDefense: true } };
+  }
   return recorded;
 }
 
@@ -67,9 +77,10 @@ export interface Played {
 
 /**
  * The games as they were before the player's defense was asked ahead of the run-off
- * (docs/specs/m2-defensive-timeouts.md) and before the AI coaches had clock sense
- * (docs/specs/m2-ai-coach-clock.md). The drawing tests name plays by seed and number and compare them
- * with drawings captured from older trees, so they keep these games; everything else plays playGame's.
+ * (docs/specs/m2-defensive-timeouts.md), before the AI coaches had clock sense
+ * (docs/specs/m2-ai-coach-clock.md) and before a quarterback's deep ball (docs/specs/m5-qb-star-play.md).
+ * The drawing tests name plays by seed and number and compare them with drawings captured from older
+ * trees, so they keep these games; everything else plays playGame's.
  */
 export function playRecordedGame(seed: number, human: Team, salt = 0): Played {
   return playGame(seed, human, salt, preparedRecorded());
