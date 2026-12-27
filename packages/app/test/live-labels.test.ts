@@ -12,11 +12,12 @@ import { scrubMarkers } from "../src/ui/scrub";
 import { at } from "../src/ui/timeline";
 import { liveHost } from "./live-support";
 
-const plays = WATCH_LIST.map((q) => {
+const played = (q: (typeof WATCH_LIST)[number]) => {
   const r = liveHost().handle(q);
   if (!r.ok) throw new Error(r.message);
   return { rec: r.record, tl: recordToTimeline(r.record) };
-});
+};
+const plays = WATCH_LIST.map(played);
 const scale = (s: number): LabelPx => ({ s, markPx: Math.max(14, 1.4 * s), h: 18, width: (t) => t.length * 7.6 + 12 });
 const DEFENDERS_OWN = ["live.blockBeaten", "live.missedTackle", "live.brokenTackle", "live.bigHit"];
 
@@ -56,13 +57,15 @@ describe.each([["desktop", 11], ["phone", 6.2]])("which words show, %s", (_, s) 
 });
 
 it("a word left off the field keeps its tick on the scrub bar", () => {
+  // The 20 plays can all have room for every word, so the same 20 calls are played on nine more seeds each.
+  const more = Array.from({ length: 9 }, (_, n) => WATCH_LIST.map((q) => played({ ...q, seed: q.seed + 1000 * (n + 1) }))).flat();
   let left = 0;
-  for (const { rec, tl } of plays) {
+  for (const { rec, tl } of [...plays, ...more]) {
     left += tl.labels.length - placeLabels(tl, scale(6.2)).length;
     const ticks = new Set(scrubMarkers(tl).map((m) => m.t));
     for (const e of rec.ticks.flatMap((t) => t.events)) expect(ticks.has(tl.snapAt + e.tick * rec.tickMs)).toBe(true);
   }
-  expect(left).toBeGreaterThan(0);
+  expect(left, "words left off").toBeGreaterThan(0);
 });
 
 it("both sides keep the same two colors on every play, far apart in lightness, with opposite rings", () => {
