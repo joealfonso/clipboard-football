@@ -14,6 +14,7 @@ import { parseMotion } from "../src/ui/templates";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as T from "../src/ui/trade";
+import { declaredValue, el, htmlFor, lengthPx } from "./css-cascade";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 
@@ -817,5 +818,101 @@ describe("F10: a picked row stays put while the offer above it changes", () => {
     Object.assign(s.a.app, { tradeAnswerDue: true });
     s.a.hh.call("revealTradeAnswer");
     expect(s.t.hold).toBeUndefined();
+  });
+
+  describe("on a phone the status shows without scrolling to the roster's end", () => {
+    const words = (s: ReturnType<typeof live>): FakeEl => s.menu.querySelector(".status") as FakeEl;
+    /** The screen on a phone at a text size, the status written into each redraw as renderMenu does. */
+    function phone(textSize: number, stacked = true) {
+      const s = live(60);
+      Reflect.deleteProperty(s.a.app, "renderStatus");
+      const app = s.a.app as unknown as { render: () => void; renderStatus: () => void; settings: Record<string, unknown> };
+      const base = app.render;
+      Object.assign(s.a.app, {
+        phone: () => true,
+        stacked: () => stacked,
+        settings: { ...app.settings, textSize },
+        render: () => {
+          base();
+          app.renderStatus();
+        },
+      });
+      app.render();
+      return s;
+    }
+
+    it("a fourth pick says why, first in the keys' bar, and it is the one live region", () => {
+      for (const [size, stacked] of [[100, true], [125, true], [100, false], [125, false]] as const) {
+        const s = phone(size, stacked);
+        const bar = (): FakeEl => s.menu.querySelector(".key-legend") as FakeEl;
+        expect(bar().elements[0]).toBe(words(s));
+        for (const i of [1, 2, 3, 4]) {
+          s.click(i, i * 1000);
+          s.a.pump();
+        }
+        expect(s.t.offer.give).toHaveLength(3);
+        expect(words(s).textContent).toBe("At most 3 players a side.");
+        expect(bar().elements[0]).toBe(words(s));
+        expect(s.menu.all().filter((e) => e.getAttribute("role") === "status")).toHaveLength(1);
+      }
+    });
+
+    it("at 150% text and up, upright and sideways, where the bar follows the roster, the status is the screen's own and pins alone", () => {
+      const css = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8");
+      for (const [size, scale, stacked] of [[150, "1.5", true], [200, "2", true], [150, "1.5", false], [200, "2", false]] as const) {
+        const s = phone(size, stacked);
+        const frame = s.menu.querySelector(".trade-frame") as FakeEl;
+        expect(frame.has("lineups")).toBe(true);
+        expect(words(s).parentElement).toBe(frame);
+        const at = css.indexOf(`html.layout-stacked[style*="--text-scale: ${scale}"] .menu-frame.trade-frame.lineups > .status:not(:empty)`);
+        expect(at).toBeGreaterThan(0);
+        const rule = css.slice(css.indexOf("{", at), css.indexOf("}", at));
+        for (const d of ["position: sticky;", "bottom: 0;", "background: var(--bg);"]) expect(rule).toContain(d);
+      }
+    });
+
+    it("a picked row at the bottom comes clear of the status that pins alone", () => {
+      const s = phone(150);
+      const LINE = 48;
+      const base = (s.a.app as unknown as { render: () => void }).render;
+      // The legend follows the roster here; the status, with words, covers the window's last 48 px.
+      const lay = (): void => {
+        (s.menu.querySelector(".key-legend") as FakeEl).style["position"] = "static";
+        const st = words(s);
+        st.style["position"] = "sticky";
+        Object.assign(st, { offsetHeight: LINE, getBoundingClientRect: () => ({ left: 0, right: 0, width: 0, top: 600 - LINE, bottom: 600, height: LINE }) });
+      };
+      const reveal = (s.a.app as unknown as { revealTradeLine: () => void }).revealTradeLine;
+      Object.assign(s.a.app, {
+        render: base,
+        revealTradeLine: () => {
+          lay();
+          reveal.call(s.a.app);
+        },
+      });
+      s.click(10);
+      s.a.pump();
+      expect(s.topOf(10) + ROW).toBeLessThanOrEqual(600 - LINE);
+      expect(s.topOf(10) + ROW).toBeGreaterThan(600 - LINE - 2);
+    });
+
+    it("the bar holds the line's height with no words, so the keys never move; an older franchise's too", () => {
+      const env = { width: 390, height: 844 };
+      for (const extra of [[], ["lineups"]]) {
+        const menu = el("div", ["main-menu"], el("body", [], htmlFor("stacked", 100, ["input-touch"])));
+        const bar = el("div", ["draft-legend", "key-legend"], el("div", ["menu-frame", "dashboard", "trade-frame", ...extra], menu));
+        expect(declaredValue(bar, "position", env)).toBe("sticky");
+        const line = el("p", ["status"], bar, undefined, { role: "status" });
+        expect(lengthPx(line, "min-height", env)).toBe(21);
+        expect(declaredValue(line, "color", env)).toBe("var(--chalk)");
+      }
+    });
+
+    it("on a desktop window the status stays between the rosters and the keys", () => {
+      const s = live(60);
+      const kids = (s.menu.querySelector(".trade-frame") as FakeEl).elements.map((e) => e.classes);
+      expect(kids.findIndex((k) => k.includes("status"))).toBe(kids.findIndex((k) => k.includes("trade-sheet")) + 1);
+      expect(kids.findIndex((k) => k.includes("key-legend"))).toBe(kids.length - 1);
+    });
   });
 });

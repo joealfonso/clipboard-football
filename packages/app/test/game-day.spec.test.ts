@@ -48,7 +48,7 @@ class GdEl extends FakeEl {
   removeAttribute(k: string): void {
     this.attrs.delete(k);
   }
-  prepend(...nodes: FakeEl[]): void {
+  override prepend(...nodes: FakeEl[]): void {
     const rest = this.children;
     this.replaceChildren(...nodes);
     this.children.push(...rest);

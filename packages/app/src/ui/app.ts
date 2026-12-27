@@ -4598,18 +4598,19 @@ export class App {
     }
   }
 
-  /** Scrolls the page by the least amount, at once, until the selected line is on screen and clear of the sticky legend. */
+  /** Scrolls the page by the least amount, at once, until the selected line is on screen and clear of the pinned bar. */
   private scrollTradeLineClear(): void {
     const box = this.container();
     const line = box.querySelector<HTMLElement>(".trade-table .sel");
     if (line === null || line.offsetHeight === 0) return;
-    const foot = [...box.querySelectorAll<HTMLElement>(".key-legend")].find((k) => k.closest("[inert]") === null) ?? null;
+    // The key legend, or the status that pins alone where large text unpins the legend.
+    const pinned = (e: HTMLElement): boolean => e.closest("[inert]") === null && window.getComputedStyle(e).position === "sticky";
+    const foot = [...box.querySelectorAll<HTMLElement>(".key-legend"), ...box.querySelectorAll<HTMLElement>(".status")].find(pinned) ?? null;
     // Boxes in layout px (rectOf, Decision 15), to meet clientHeight and scrollTop under a page scale.
     const port = this.rectOf(box).top + box.clientTop;
     const r = this.rectOf(line);
-    // Where the legend starts in the viewport when sticky (its own top), else the scroller's bottom.
-    const sticky = foot !== null && window.getComputedStyle(foot).position === "sticky";
-    const bottom = sticky ? Math.min(port + box.clientHeight - this.rectOf(foot).height, port + box.clientHeight) : port + box.clientHeight;
+    // Where the pinned bar starts in the viewport (its own top), else the scroller's bottom.
+    const bottom = foot !== null ? Math.min(port + box.clientHeight - this.rectOf(foot).height, port + box.clientHeight) : port + box.clientHeight;
     const d = r.top < port ? r.top - port : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - port) : 0;
     if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
   }
@@ -4733,7 +4734,12 @@ export class App {
     const help = h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
     // On a phone the bar is pinned: the help scrolls with the screen, not in the bar.
     if (!this.phone()) legend.append(help);
-    frame.append(sheet, ...(this.phone() ? [help] : []), h("p", { class: live ? "status" : "trade-status", role: "status" }), legend);
+    // There the status sits over the keys in that bar, as the depth chart's does: after a roster as long as the
+    // screen it would be out of sight. Large text unpins the bar (styles.css): the status then pins alone.
+    const status = h("p", { class: live ? "status" : "trade-status", role: "status" });
+    const inBar = this.phone() && !(this.settings.textSize >= 150 && frame.classList.contains("lineups"));
+    if (inBar) legend.prepend(status);
+    frame.append(sheet, ...(this.phone() ? [help] : []), ...(inBar ? [] : [status]), legend);
     if (!live) return inertBelow(frame);
     return frame;
   }
