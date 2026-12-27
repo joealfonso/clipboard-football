@@ -342,3 +342,4 @@ These go past S3 or touch another approved spec. None blocks slices A to C.
 
 - **Did rotation fix the rushing numbers?** S3 was held because the median rushing leader had 2,136.5 yards over 20 seasons, past the real record of 2,105. That report predates the M5 merge. Rerun `scripts/franchise/stats-report.ts --report` on the merged code before slice A. If the median is still past the record, tell Joseph before building, because that was the reason for the hold. Don't tune from it.
 - **Final here:** places, keys, columns, words, states. **Likely to change after the playtest:** the V label on Roster and the hub note.
+- Known: at 800x536 and 200% text Roster runs 14 to 36 px wide, by the length of its tabs, because its unit tabs stay on one line on desktop. Ratings did this before the stats screens. Left as it is (2026-12-27).
