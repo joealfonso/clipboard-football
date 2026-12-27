@@ -1045,6 +1045,57 @@ html[data-stage="wide"] .home-picks > .play-card .key {
   left: 20px;
 }
 
+/* A tall panel stacks the cards: number, words, and the art at the right end. */
+html[data-stage="wide"] .stacked .home-picks.cards-row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--seam);
+}
+html[data-stage="wide"] .stacked .home-slot {
+  grid-row: auto;
+}
+html[data-stage="wide"] .panel.screen .stacked .home-picks > .play-card {
+  --side: 20px;
+  grid-row: auto;
+  /* The art is 36% of the card, its padding included. */
+  grid-template-columns: calc(24px * var(--display-k)) minmax(0, 1fr) calc(36% + 0.72 * var(--side));
+  grid-template-rows: 1fr repeat(3, auto) 1fr;
+  gap: 0 12px;
+  padding: 8px var(--side);
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card .key {
+  position: static;
+  grid-area: 1 / 1 / -1 / 2;
+  align-self: center;
+}
+html[data-stage="wide"] .stacked .home-picks .play-card-art {
+  grid-area: 1 / 3 / -1 / 4;
+  margin: 0;
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card > :is(.play-card-label, .home-sub, .home-conf) {
+  grid-column: 2;
+}
+html[data-stage="wide"] .stacked .home-picks .play-card-label {
+  grid-row: 2;
+  font-size: calc(28px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .stacked .home-picks.small .play-card-label {
+  font-size: calc(22px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card > :is(.home-sub, .home-conf) {
+  margin-top: 4px;
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card > .home-sub {
+  grid-row: 3;
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card > .home-conf {
+  grid-row: 4;
+}
+html[data-stage="wide"] .stacked .home-why > :is(.home-say, .home-cand) {
+  font-size: calc(17px * var(--text-scale) * var(--display-k));
+  line-height: 1.45;
+}
+
 /* ---------------------------------------------------------------- the play screen, wide */
 /* GD30: the matchup, two slabs and the key strip, beside the field. */
 html[data-stage="wide"] .play-rail {

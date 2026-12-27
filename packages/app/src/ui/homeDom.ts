@@ -19,8 +19,9 @@ const PICK_SLOTS = 3;
  * (its least height, its words, its seam). Cards need their least art, `px` of padding and seams, and `words`
  * at 100% text: titles of two lines, where, how sure, and three lines of reason. The desk's narrow columns
  * take a line more of each. Tight spacing saves `tight`.
+ * From `stack` of advice at 100% text, the wide stage lays its cards one under another.
  */
-const FORM = { row: { least: 48, padding: 8, words: 39, seam: 2 }, cards: { px: 68, words: { wide: 144, desk: 185 } }, tight: 12 } as const;
+const FORM = { row: { least: 48, padding: 8, words: 39, seam: 2 }, cards: { px: 68, words: { wide: 144, desk: 185 } }, tight: 12, stack: 400 } as const;
 
 export interface HomeSpace {
   /** The card under its heading, less the warning's strip. */
@@ -34,10 +35,11 @@ export interface HomeSpace {
 }
 
 /** In the order the spec gives: the art to its floor, tight rows, then text rows. */
-export function homeForm({ height, lines, text, leastArt, stage }: HomeSpace): { readonly tight: boolean; readonly cards: boolean } {
+export function homeForm({ height, lines, text, leastArt, stage }: HomeSpace): { readonly tight: boolean; readonly cards: boolean; readonly stacked: boolean } {
   const row = Math.max(FORM.row.least, FORM.row.padding + FORM.row.words * text) + FORM.row.seam;
-  const spare = height - lines * row - FORM.row.seam - (leastArt + FORM.cards.px + FORM.cards.words[stage] * text);
-  return { tight: spare < 0, cards: spare + FORM.tight >= 0 };
+  const advice = height - lines * row - FORM.row.seam;
+  const spare = advice - (leastArt + FORM.cards.px + FORM.cards.words[stage] * text);
+  return { tight: spare < 0, cards: spare + FORM.tight >= 0, stacked: stage === "wide" && advice >= FORM.stack * text };
 }
 
 const JUDGED_BY: Readonly<Record<RecommendCoach["judgedBy"], string>> = { playCalling: "Play calling", scouting: "Scouting", gameManagement: "Game management" };

@@ -5237,6 +5237,7 @@ export class App {
       stage: this.wide === true ? "wide" : "desk",
     });
     if (form.tight) menu.classList.add("tight");
+    if (form.stacked) menu.classList.add("stacked");
     if (area.classList.contains("cards-row")) {
       const cards = [...area.querySelectorAll<HTMLElement>(".play-card")];
       // Three titles of one size, on one line when they can be.

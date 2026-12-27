@@ -120,6 +120,8 @@ When it doesn't fit, in this order: shrink the art to its floor; use tight rows;
 
 Cards or text rows go by the window and the text size, not by the snap (ruling, 2026-12-27). The choice comes from a fixed reserve: three slots, the art's floor and the usual height of the reason. So words longer than the reserve take their room from the art, which can then go under its floor. A pick with no card art, such as a kick, makes its screen text rows. On the wide stage the slab above Home can also grow, for the score by quarter on a quarter's first call or for "& GOAL" on two lines, and Home goes by the height that is left.
 
+Tall windows on the wide stage (awaiting Joseph): from 400 px of height for the picks and the reason, times the text scale, the three cards stand one under another at full width, with the number at the left, then the words, and the art at the right. That is so at 1280x900, 1440x900 and 1920x1080; 1280x720 keeps its columns.
+
 Home counts as the first Pre-snap state: the board shows the last play until the first highlight change, hover or press. The scrub bar works there as it does on today's first screen.
 
 What differs in draft PR 76. Joseph asked for it to be merged so this screen can build on it (2026-12-26), so step 3 waits for the merge. Only these items change, and none changes a key, a row, a word or the order:

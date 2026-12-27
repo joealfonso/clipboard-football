@@ -380,8 +380,9 @@ describe("Home on desktop: the rest", () => {
   });
 
   it("cards or text rows go by the window and the text size: the same call card gives the same form", () => {
-    const wide = (height: number, text = 1): string => JSON.stringify(homeForm({ height, lines: 2, text, leastArt: 64, stage: "wide" }));
-    const desk = (height: number, lines = 2): string => JSON.stringify(homeForm({ height, lines, text: 1, leastArt: 56, stage: "desk" }));
+    const form = ({ tight, cards }: ReturnType<typeof homeForm>): string => JSON.stringify({ tight, cards });
+    const wide = (height: number, text = 1): string => form(homeForm({ height, lines: 2, text, leastArt: 64, stage: "wide" }));
+    const desk = (height: number, lines = 2): string => form(homeForm({ height, lines, text: 1, leastArt: 56, stage: "desk" }));
     // The card under its heading at 1200x700, 1280x720, 1280x720 at 125%, 1024x600 and 1024x700.
     expect([wide(380), wide(400)]).toEqual(Array(2).fill('{"tight":false,"cards":true}'));
     expect([wide(416, 1.25), desk(350)]).toEqual(Array(2).fill('{"tight":true,"cards":false}'));
@@ -393,6 +394,13 @@ describe("Home on desktop: the rest", () => {
     const fit = readFileSync(join(import.meta.dirname, "../src/ui/app.ts"), "utf8").split("private fitHome(")[1]?.split("\n  }\n")[0] ?? "";
     expect(fit).toContain("homeForm(");
     expect(fit).not.toContain("artHeight");
+  });
+
+  it("a tall wide panel stacks the cards, by its own height alone; a desk card never does", () => {
+    const stacked = (height: number, text = 1, stage: "wide" | "desk" = "wide"): boolean => homeForm({ height, lines: 2, text, leastArt: 64, stage }).stacked;
+    // Under the heading at 1280x720, 1440x900 and 1920x1080, then 1440x900 at 125%.
+    expect([stacked(400), stacked(564), stacked(720, 1.15), stacked(586, 1.25)]).toEqual([false, true, true, false]);
+    expect([stacked(501), stacked(502), stacked(900, 1, "desk")]).toEqual([false, true, false]);
   });
 
   it("a narrow heading hides the rating whole, never its label alone, then the name, and neither from a screen reader", async () => {
