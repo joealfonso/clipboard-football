@@ -2711,6 +2711,42 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
 
+## M4: build season stats, news feed moves to M8 (Joseph, 2026-12-25)
+
+- Season player stats and league leaders are built in M4. The spec is docs/specs/m4-season-stats.md, approved the same day.
+- The save gains two optional fields, `lines` and `linesFrom`, and `schemaVersion` stays 1. A franchise already started counts from its open week, or the next one if some of that week is final. Nothing is re-simmed.
+- Totals are saved now, because games already played can't be counted later. The leader screens wait until M5's player rotation merges: with starters on every snap, a back beat the real rushing record in 3 of 3 seasons measured.
+- The news feed, with the newspaper articles and AI-written summaries, moves to M8 with the history work. It no longer holds up M4.
+
+### S1, totals in the save (engineer, 2026-12-26)
+
+- The totals are added in season.ts `commit`, the one step that makes a regular-season game final (packages/sim/src/franchise/season-stats.ts). playoffs.ts only wraps its results in the shared `PlayedGame` shape.
+- No game changed. The soak digests hash the whole save, so the regular-season and final ones moved when `lines` was added. The fixture now also holds `withoutStats`, the hashes with `lines` and `linesFrom` taken out, and those are the old committed values for all three seeds. CI checks both.
+- `sackYards` may be negative in a save, like the other yards columns: the box score doesn't clamp it at 0, and a franchise shouldn't be refused over one odd play.
+- When the fields are first set they go before `lastBuild`, so saving mid-week or not gives the same bytes (S1.4).
+
+### S2, leaders, worker messages and the report (engineer, 2026-12-26)
+
+- An older franchise's `from` is right before its next game is final too: the reply says the week its stats will start from, so the label doesn't change under the player.
+- `teamStats` leaves out a player with no start and no stat. He has nothing stored, and a zero would mislead in a season with no stats. The screen shows 0 starts for him when `kept` is true.
+- The passer minimum uses the counted games of the team he is on now, as the lists show that team.
+- `SeasonLine` carries the passer rating and the punting average, so no screen works one out.
+- scripts/franchise/stats-report.ts writes its own section of docs/FRANCHISE_REPORT.md, and the soak's `--report` now keeps sections it didn't write.
+- The report over seeds 1 to 20: the median rushing leader has 2,136.5 yards, past the real record of 2,105 the spec cites. The missing rotation causes it: each formation fields one back, always the first on the depth chart. That is what the screens are held for. Nothing is tuned from it.
+
+### After review (engineer, 2026-12-26)
+
+- A save is also refused when `linesFrom` is more than one past the last week, and when a player has more starts than weeks played since counting began. A player can't start twice in a week, because trades close at the week's first final game.
+- `lines` that lost their `linesFrom` still load, labelled as the whole season. Telling them apart means counting starts, and a wrong refusal would lock the player out of a good franchise.
+- The passer rating is worked out in whole numbers, so an exact half rounds up (71.25 is 71.3). The lists show, sort and rank by that one value.
+
+### Joined with M5's rosters and training (engineer, 2026-12-26)
+
+- A start is still the first men in the depth order at kickoff. A man out injured is passed over: he stays in the setup's pool, so counting the pool alone would have given him starts. Rotation's turns don't count, because a turn is drawn for every dead ball and says nothing about who started.
+- `training.lines` (the user's team, game by game, playoffs included) and `lines` (every player, regular season totals) are two fields at different places in the save. Both are filled once, in season.ts `commit`.
+- Two functions were called `seasonLine`. The stats one is now `namedSeasonLine`.
+- The 20-season report now plays with rosters on, and shows the old medians beside them. The median rushing leader goes from 2,136.5 to 1,389 yards. Nothing was tuned from it.
+
 ## M5: rosters
 
 ### M5 plan approved (Joseph, 2026-12-25)
@@ -3256,6 +3292,8 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: the advice's two opponent factors follow the setting of the game being played, not the file (CR8).
 - Consequence: with Auto on, your own defense calls through your own coordinator's blitz lean, because Auto asks your team's coach.
 - Saves: `SAVE_SCHEMA_VERSION` 6 to 7. A quick play game in progress from before reads "This save is from an older version and can't be resumed.", as after any update to the sim. A franchise loads and keeps average coaches. Its game in progress starts again from kickoff, also as after any update. A backup is the same data and behaves the same.
+- Playtest (2026-12-27, seeds in the 700000s and 800000s, league 2026 and three others): nothing blocks H. A style is hard to notice from the calls alone. Against the same roster and seed, a +2 coach passes 71.4% of the time instead of 68.0%, goes for it 2.44 times a game instead of 2.05, and blitzes 10.5 times instead of 8.0. Only the blitz shows within a few games.
+- Playtest, the rest: no silly call comes from styles (the ones found, the average coach makes at nearly the same rate). 56 franchise seasons, 28 with styles and 28 without, ran cleanly with believable totals: 21.99 against 22.07 points a team, 10.7% against 10.0% of games decided by 22 or more. No style clearly wins or loses.
 - Tests that disagreed: settled by the test-writer, 2026-12-26. None had caught a bug. The week 5 injured cornerback was the approved "plays hurt" rule, and the old test only passed on its own seed.
 - Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on.
 - Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.
