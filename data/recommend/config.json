@@ -30,7 +30,7 @@
   "minShare": 0.01,
   "weights": {
     "play": { "situation": 1, "value": 8 },
-    "decision": { "situation": 0.5, "value": 8 }
+    "decision": { "situation": 2, "value": 8 }
   },
   "timeScale": { "H1": 1, "H1F": 0.5, "H2": 1, "G5": 0.5, "GF": 0.25 },
   "error": { "at0": 1, "at99": 0 },

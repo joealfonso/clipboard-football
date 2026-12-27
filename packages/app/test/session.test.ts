@@ -114,7 +114,7 @@ describe("answers and saves", () => {
     }
   });
 
-  const good: SaveData = { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: "test-data-hash", codeHash: "test-code-hash", standouts: true, closeCalls: true, leagueSeed: 2026, seed: 36, human: "home", gameType: "regularSeason", log: [] };
+  const good: SaveData = { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: "test-data-hash", codeHash: "test-code-hash", standouts: true, closeCalls: true, coachStyles: false, leagueSeed: 2026, seed: 36, human: "home", gameType: "regularSeason", log: [] };
 
   it("reads a save from other data, other engine code or an earlier version as older", () => {
     const sent: FromWorker[] = [];
@@ -154,7 +154,8 @@ describe("answers and saves", () => {
   });
 
   it("checkSave says why", () => {
-    expect(checkSave(good, "test-data-hash", "test-code-hash")).toEqual({ ok: true, save: good });
+    // prepared() has no staff data, so its games have average coaches. The app always has it.
+    expect(checkSave(good, "test-data-hash", "test-code-hash", false)).toEqual({ ok: true, save: good });
     expect(checkSave(good, "test-data-hash", "new-code")).toEqual({ ok: false, reason: "older" });
     expect(checkSave("save", "test-data-hash", "test-code-hash")).toEqual({ ok: false, reason: "damaged" });
   });

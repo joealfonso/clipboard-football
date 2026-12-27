@@ -161,7 +161,9 @@ describe("RD5: every notice shows on the next screen that waits and leaves at th
   ] as const) {
     it(name, async () => {
       const tally = empty();
-      for (const seed of [51, 52]) {
+      // Two games, then on through the seeds until the rarest case has come up: a line cleared by a ruling, or a man hurt on a play Auto took. Every game is checked in full.
+      const rare = (): number => (settings.defense === "auto" ? tally.afterSkip : tally.clearedAtRuling);
+      for (let seed = 51; seed <= 52 || (rare() === 0 && seed <= 60); seed++) {
         const r = new Rig(prep);
         Object.assign(r.hh.app["settings"] as object, settings);
         await r.load(drafted(prep, seed));

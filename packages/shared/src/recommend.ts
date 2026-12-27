@@ -46,6 +46,12 @@ export interface StyleAxis {
 /** An axis that moves call shares: log odds per step. */
 export type TiltedAxis = StyleAxis & { readonly tiltPerStep: number };
 
+/** The axes that move call shares. */
+export const TILTED_AXES = ["passLean", "fourthDown", "blitzLean"] as const;
+export type TiltedAxisId = (typeof TILTED_AXES)[number];
+/** Log odds added to every style but the neutral one, so a league with styles calls as often as one without. */
+export type StyleCentering = Readonly<Record<TiltedAxisId, number>>;
+
 /** data/coach/staff.json (designed). */
 export interface StaffConfig {
   readonly schemaVersion: number;
@@ -62,6 +68,16 @@ export interface StaffConfig {
     readonly tempo: StyleAxis;
     readonly blitzLean: TiltedAxis;
   };
+  /** From data/coach/centering.json, put here by the loaders. Without it nothing is centered. */
+  readonly centering?: StyleCentering;
+}
+
+/** data/coach/centering.json, written by scripts/recommend/center-styles.ts (designed). */
+export interface StyleCenteringFile {
+  readonly schemaVersion: 1;
+  readonly designed: true;
+  readonly note: string;
+  readonly centering: StyleCentering;
 }
 
 /** What the coordinator generator reads: its config, the players' rating curve and the name lists. */
@@ -87,6 +103,24 @@ export interface RecommendCheck {
   readonly ratingArms: { readonly leagueSeed: number; readonly firstSeed: number; readonly games: number; readonly ratings: readonly number[]; readonly slack: number };
   /** G7: the least number of requests timed and the most their median may take. */
   readonly perf: { readonly leagueSeed: number; readonly firstSeed: number; readonly requests: number; readonly budgetMs: number };
+}
+
+/**
+ * data/recommend/style-check.json (designed, pre-registered): milestone H's checks. A file of its own,
+ * since check.json's hash is part of milestone G's result.
+ */
+export interface StyleCheck {
+  readonly schemaVersion: number;
+  readonly designed: true;
+  /** H2: games per in-sample league to fit the centering on, as many others to check it on, and how far each rate may move, in percentage points. */
+  readonly centering: { readonly fitSeed: number; readonly checkSeed: number; readonly gamesPerLeague: number; readonly tolerance: number; readonly rounds: number };
+  /** H4: games for each end of an axis, on the same seeds, and the least difference in percentage points between a +2 and a -2 team. */
+  readonly visible: { readonly leagueSeed: number; readonly games: number; readonly axes: Readonly<Record<TiltedAxisId, { readonly firstSeed: number; readonly minimum: number }>> };
+  /** H6: games against each opponent, on the same seeds for +2 and -2, the Scouting ratings, and the one that is gated. */
+  readonly belief: { readonly leagueSeed: number; readonly games: number; readonly ratings: readonly number[]; readonly gated: number; readonly axes: Readonly<Record<"passLean" | "blitzLean", { readonly firstSeed: number }>> };
+  /** H7: milestone G's games again with styles on. The band, the ratings and the slack are check.json's. */
+  readonly pairedGames: { readonly leagueSeed: number; readonly firstSeed: number; readonly games: number };
+  readonly ratingArms: { readonly leagueSeed: number; readonly firstSeed: number; readonly games: number };
 }
 
 // ---------------------------------------------------------------- designed: the recommender (milestone C)

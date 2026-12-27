@@ -32,7 +32,7 @@
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Player, Position, TeamPool } from "../../../shared/src/engine";
 import { ROTATING_POSITIONS } from "../../../shared/src/franchise";
-import type { FranchiseData, FranchiseError, FranchiseResult, FranchiseState, PoolPlayer, RosterPlayConfig, RosterSettings, RotatingPosition, SnapSharesConfig, TeamId } from "../../../shared/src/franchise";
+import type { FranchiseData, FranchiseError, FranchiseResult, FranchiseSettings, FranchiseState, PoolPlayer, RosterPlayConfig, RotatingPosition, SnapSharesConfig, TeamId } from "../../../shared/src/franchise";
 import { byPosition } from "../engine/players";
 import type { Players } from "../engine/resolve";
 import type { Team } from "../game/types";
@@ -59,8 +59,9 @@ export function rotationData(data: FranchiseData): FranchiseResult<RotationData>
 }
 
 /** What a franchise with these switches lacks in this data to be created or played, or null. */
-export function missingRosterData(roster: RosterSettings | undefined, data: FranchiseData): FranchiseError | null {
+export function missingRosterData({ roster, coachStyles }: Partial<Pick<FranchiseSettings, "roster" | "coachStyles">>, data: FranchiseData): FranchiseError | null {
   const files = new Set<string>();
+  if (coachStyles === true && data.staff === undefined) files.add("data/coach/staff.json");
   for (const r of [roster?.rotation === true ? rotationData(data) : null, roster?.injuries === true ? injuryData(data) : null]) {
     if (r !== null && !r.ok && r.error.code === "rosterDataMissing") for (const f of r.error.files) files.add(f);
   }

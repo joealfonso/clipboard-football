@@ -44,6 +44,15 @@ function until(s: Step, salt: number, done: (r: DecisionRequest) => boolean): St
   if (s.request === null) throw new Error("the game ended first");
   return s;
 }
+/** The first seed whose scripted home team scores a touchdown and is asked for its try. Found by playing, so a change to the sim can't leave a pinned seed without one. */
+function seedWithTry(): number {
+  for (let seed = 1; seed <= 40; seed++) {
+    let s = start(seed, "home");
+    while (s.request !== null && s.request.kind !== "try") s = answer(s, seed);
+    if (s.request !== null) return seed;
+  }
+  throw new Error("no try in 40 games");
+}
 const nth = (kind: DecisionRequest["kind"], n: number) => {
   let seen = 0;
   return (r: DecisionRequest): boolean => r.kind === kind && ++seen === n;
@@ -119,7 +128,7 @@ describe("F3: a resume in a second sim, with its own data and caches", () => {
     vi.stubGlobal("fetch", repoFetch());
     const l = await loadData(() => {});
     const sent: FromWorker[] = [];
-    const other = new Session(prepare(l.data, l.dataHash, save.codeHash, l.teamCodes, l.wp, l.recommend), (m) => void sent.push(structuredClone(m)));
+    const other = new Session(prepare(l.data, l.dataHash, save.codeHash, l.teamCodes, l.wp, l.recommend, l.staff), (m) => void sent.push(structuredClone(m)));
     const send = (m: ToWorker): FromWorker[] => {
       other.handle(m);
       return sent.splice(0);
@@ -282,7 +291,7 @@ describe("staffs belong to the game's league seed", () => {
 
 describe("advice reads nothing of the coming snap", () => {
   it.each(["offenseCall", "defenseCall", "try", "continue"] as const)("on a %s, other dice and no opposing coach give the same reply", (kind) => {
-    const seed = kind === "try" ? 1 : 64;
+    const seed = kind === "try" ? seedWithTry() : 64;
     let s = start(seed, "home");
     const wanted = kind === "try" ? 1 : 5;
     for (let n = 1; n <= wanted; n++) {
