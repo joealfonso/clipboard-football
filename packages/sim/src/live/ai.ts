@@ -219,6 +219,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     let forward = c.minForward;
     let dx: number;
     let dy: number;
+    // Outside the box there is no hole to press: there, and on his way there, he runs.
+    let outside = Math.abs(s.myX) >= L.bounceX;
     if (s.myY < 0) {
       // Behind the line: at his lane, just past the line. He reads after his reaction to the handoff.
       const ho = s.handoffTick ?? s.tick;
@@ -226,7 +228,10 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
       const lane = s.myPosition === "RB" ? chooseLane(s, read) : s.myX;
       // Bouncing it outside he runs flatter than anywhere else, until he is as wide as the bounce goes:
       // there he turns up. A lineman running along with him must not string him out to the sideline.
-      if (Math.abs(lane) === L.bounceAimX && Math.abs(s.myX) < L.bounceAimX) forward = L.commitHeadingY;
+      if (Math.abs(lane) === L.bounceAimX && Math.abs(s.myX) < L.bounceAimX) {
+        forward = L.commitHeadingY;
+        outside = true;
+      }
       const lx = read && L.readY - s.myY <= L.creaseFromYards ? crease(s, lane) : lane;
       dx = lx - s.myX;
       dy = Math.max(L.readY - s.myY, c.minForward);
@@ -256,8 +261,8 @@ export function createAi(data: LiveData): (s: Sight) => Intent {
     if (l === 0) return { move: { x: 0, y: 1 }, action: null, target: null };
     let ux = dx / l;
     let uy = dy / l;
-    // He presses the hole: short of pressUntilY, at pressEffort.
-    const press = s.myY < c.pressUntilY ? c.pressEffort : 1;
+    // He presses the hole: short of pressUntilY, at pressEffort. A bounce is no hole.
+    const press = s.myY < c.pressUntilY && !outside ? c.pressEffort : 1;
     if (uy < forward) {
       // Turned as far across as he goes: he keeps the side he is running to (only a cut changes it).
       // Within one tick's turn of straight ahead he is running to neither, and goes the way he wants.
