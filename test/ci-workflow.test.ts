@@ -37,3 +37,47 @@ describe("CI action refs", () => {
     }
   });
 });
+
+// One run per push, and no run on a long-lived branch is ever cancelled. See docs/DECISIONS.md,
+// "One CI run per push".
+describe("CI triggers and concurrency", () => {
+  const LONG_LIVED = ["main", "m1/full-game", "m2/playable"];
+
+  it("runs push only on the long-lived branches, and pull_request on every PR", () => {
+    const block = /^on:\n((?: {2}.*\n)+)/m.exec(workflow)?.[1] ?? "";
+    const on = block.replace(/^ *#.*\n/gm, "");
+    expect(on).toBe(
+      `  push:\n    branches: [${LONG_LIVED.join(", ")}]\n` +
+        "  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n",
+    );
+  });
+
+  // See docs/DECISIONS.md, "Heavy tests skip drafts".
+  it("skips only the heavy jobs on a draft PR", () => {
+    const jobs = workflow.slice(workflow.indexOf("\njobs:\n")).split(/\n(?= {2}[a-z][\w-]*:\n)/).slice(1);
+    const names = (list: string[]) => list.map((j) => /^ {2}([\w-]+):/.exec(j)?.[1]);
+    expect(names(jobs)).toEqual(["lint", "typecheck", "test", "test-heavy-shard", "test-heavy", "pipeline-tests", "gitleaks"]);
+    const conditional = jobs.filter((j) => /\n {4}if: /.test(j));
+    expect(names(conditional)).toEqual(["test-heavy-shard", "test-heavy"]);
+    for (const j of conditional) expect(j).toMatch(/\n {4}if: \$\{\{ .*!github\.event\.pull_request\.draft \}\}\n/);
+  });
+
+  it("groups by PR, except on or from a long-lived branch, where each run is its own group", () => {
+    const block = /^concurrency:\n((?: {2}.*\n)+)/m.exec(workflow)?.[1] ?? "";
+    const folded = block.replace(/\s+/g, " ").trim();
+    expect(folded).toBe(
+      "group: >- ci-${{ github.event_name == 'pull_request' " +
+        `&& !contains(fromJSON('${JSON.stringify(LONG_LIVED).replaceAll(",", ", ")}'), github.head_ref) ` +
+        "&& format('pr-{0}', github.event.pull_request.number) " +
+        "|| format('run-{0}', github.run_id) }} cancel-in-progress: true",
+    );
+  });
+
+  it("scans every commit of a PR with gitleaks, not only the action's first 30", () => {
+    const job = workflow.slice(workflow.indexOf("\n  gitleaks:\n"));
+    expect(job).toMatch(/fetch-depth: 0/);
+    expect(job).toMatch(/BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+    expect(job).toMatch(/HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+    expect(job).toMatch(/run: gitleaks detect .*--exit-code=2 --log-opts="\$BASE_SHA\.\.\$HEAD_SHA"/);
+  });
+});

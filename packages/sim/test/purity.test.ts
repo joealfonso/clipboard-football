@@ -68,7 +68,7 @@ describe("no DOM in the sim", () => {
   });
 
   it("rejects a sim source file that references window or document", () => {
-    // TypeScript hands its host paths with forward slashes on every platform.
+    // TypeScript names files with forward slashes on every OS.
     const fixturePath = join(simDir, "src", "uses-dom.ts").split(sep).join("/");
     const fixtureText = "export const w = window;\nexport const d = document;\n";
     const host = ts.createCompilerHost(parsed.options);

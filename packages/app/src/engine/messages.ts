@@ -102,7 +102,17 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "startUserGame":
     case "abandonUserGame":
     case "peekUserGame":
+    case "leaders":
+    case "trainingView":
       return true;
+    case "setProject":
+      return v["playerId"] === null || isStr(v["playerId"]);
+    case "trainProject":
+      return isStr(v["rating"]);
+    case "moveUpDepth":
+      return isStr(v["position"]) && isStr(v["playerId"]);
+    case "automaticDepth":
+      return isStr(v["position"]);
     case "slotPicks":
       // Any finite number: one that isn't a slot (0, 33, 1.5) is the sim's to refuse (badDraftSlot).
       return isNum(v["slot"]);
@@ -111,6 +121,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "create":
       return isInt(v["seed"]) && isStr(v["userTeam"]) && (v["draftSlot"] === "random" || isInt(v["draftSlot"])) && isBool(v["standouts"]) && isBool(v["closeCalls"]);
     case "load":
+    case "checkSave":
       return "save" in v;
     case "pick":
       return isStr(v["playerId"]);
@@ -121,7 +132,10 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "runDraft":
       return (v["through"] === undefined || v["through"] === "end" || v["through"] === "nextUserPick") && (v["maxPicks"] === undefined || (isInt(v["maxPicks"]) && v["maxPicks"] >= 0));
     case "teamSummary":
+    case "teamStats":
       return isStr(v["teamId"]);
+    case "autoAnswerUserGame":
+      return isInt(v["seq"]) && v["seq"] > 0;
     case "answerUserGame":
       return isAnswerShape(v["answer"]);
     case "simGame":
@@ -158,6 +172,9 @@ export function isToWorker(v: unknown): v is ToWorker {
       return "save" in v;
     case "answer":
       return isAnswerShape(v["answer"]);
+    case "autoAnswer":
+    case "recommend":
+      return isInt(v["seq"]) && v["seq"] > 0;
     case "ranks":
       return isStr(v["playerId"]) && isInt(v["leagueSeed"]);
     case "franchise":
@@ -166,6 +183,13 @@ export function isToWorker(v: unknown): v is ToWorker {
       return false;
   }
 }
+
+/** A box score drive (`endedDrive`), as the drive summary reads it. */
+const isDrive = (v: unknown): boolean => isObj(v) && isTeam(v["team"]) && isInt(v["plays"]) && isInt(v["yards"]) && isInt(v["seconds"]) && isStr(v["result"]);
+
+/** The coordinator's advice (shared Recommendation): its outline. The worker has already checked it in full against the shared zod schema (advice.ts). */
+const isRecommendation = (v: unknown): boolean =>
+  isObj(v) && Array.isArray(v["plays"]) && v["plays"].every(isObj) && (v["decision"] === null || (isObj(v["decision"]) && Array.isArray(v["decision"]["options"]))) && (v["clock"] === null || isObj(v["clock"])) && isBool(v["closeCall"]) && isObj(v["coach"]) && isStr(v["coach"]["name"]);
 
 /** A message the UI thread accepts from the worker; anything else becomes a sim error. */
 export function isFromWorker(v: unknown): v is FromWorker {
@@ -188,7 +212,8 @@ export function isFromWorker(v: unknown): v is FromWorker {
         (v["state"] === null || isObj(v["state"])) &&
         isObj(v["save"]) &&
         typeof v["resumed"] === "boolean" &&
-        (v["drive"] === undefined || v["drive"] === null || (isObj(v["drive"]) && isTeam(v["drive"]["team"]) && isInt(v["drive"]["start"]) && isInt(v["drive"]["plays"])))
+        (v["drive"] === undefined || v["drive"] === null || (isObj(v["drive"]) && isTeam(v["drive"]["team"]) && isInt(v["drive"]["start"]) && isInt(v["drive"]["plays"]))) &&
+        (v["endedDrive"] === undefined || v["endedDrive"] === null || isDrive(v["endedDrive"]))
       );
     case "answerError":
       return isStr(v["code"]) && isStr(v["message"]);
@@ -206,6 +231,8 @@ export function isFromWorker(v: unknown): v is FromWorker {
       return (v["id"] === undefined || isInt(v["id"])) && isObj(v["res"]) && isStr(v["res"]["op"]);
     case "winProbability":
       return isInt(v["seed"]) && isWpReply(v["reply"]);
+    case "recommendation":
+      return isInt(v["seq"]) && (v["recommendation"] === null || isRecommendation(v["recommendation"]));
     default:
       return false;
   }

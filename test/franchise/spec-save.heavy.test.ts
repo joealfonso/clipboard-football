@@ -90,11 +90,16 @@ describe("H5: save size after a full season", () => {
   it("the complete franchise's JSON is at most 5 MB, and PERF.md records the measurement", () => {
     const regular = ref.find((s) => s.phase === "playoffs") as FranchiseState;
     const bytes = { draftDone: Buffer.byteLength(JSON.stringify(ref.find((s) => s.phase === "regularSeason"))), regularSeason: Buffer.byteLength(JSON.stringify(regular)), complete: Buffer.byteLength(JSON.stringify(end)) };
-    console.log(`H5 save size (seed ${end.seed}): ${JSON.stringify(bytes)} bytes`);
+    const lines = Buffer.byteLength(JSON.stringify(end.lines ?? {}));
+    console.log(`H5 save size (seed ${end.seed}): ${JSON.stringify(bytes)} bytes, season stats ${lines}`);
+    // Season stats S1.9 (docs/specs/m4-season-stats.md): the budget holds with win probability and stats both in the save.
+    expect(Object.keys(end.lines ?? {}).length).toBeGreaterThan(1000);
+    expect(end.season.results.every((r) => r.wp !== undefined)).toBe(true);
     expect(end.season.results).toHaveLength(272);
     expect(end.season.playoffs.results).toHaveLength(13);
     expect(bytes.complete).toBeLessThanOrEqual(H5_MAX_BYTES);
     const perf = readFileSync(join(import.meta.dirname, "../../docs/PERF.md"), "utf8");
     expect(perf).toMatch(/franchise save size[^\n]*H5/i);
+    expect(perf).toContain(`\`lines\` is ${lines.toLocaleString("en-US")} bytes`);
   });
 });

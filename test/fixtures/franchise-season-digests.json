@@ -1,23 +1,35 @@
 {
-  "note": "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts). Regenerate with --count 3 --digests; a change means the franchise plays differently.",
+  "note": "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts); withoutStats leaves out the season stats (lines, linesFrom). Regenerate with --count 3 --digests; a change means the franchise plays differently.",
   "franchises": [
     {
       "seed": 1,
       "drafted": "8aa669634627f4ae1541180d106bbe4e96eaf98c14d45289f305aa6e35988770",
-      "regularSeason": "8dde21f9f919596a21692966bc5c3e5a82ab40fe5894e9db3faac3c5ab19ee10",
-      "final": "7f7d1e255a8c363b3deb40b66c57baa29390e887a4edf6d3637ea4dc54896959"
+      "regularSeason": "669ebdcd9c7582728c86a515fdb34840e59641772398d76179fcf37b286ca44a",
+      "final": "ef2c175bb753c2f255f3217938d4d83d1b9fe98c74bcbe5676d4fd04a83c795f",
+      "withoutStats": {
+        "regularSeason": "8dde21f9f919596a21692966bc5c3e5a82ab40fe5894e9db3faac3c5ab19ee10",
+        "final": "7f7d1e255a8c363b3deb40b66c57baa29390e887a4edf6d3637ea4dc54896959"
+      }
     },
     {
       "seed": 2,
       "drafted": "c9d02e88d89ef49294ed8c918733af85398da8e6a83eba38bf759aca9d99af53",
-      "regularSeason": "74b0dc30464931889935b68f4622847f4c3b72839b811e8d3ae64d3fa2d2c971",
-      "final": "963323b9161528f14335a59cea7d84da0cc6ceb221f886368ca4b6a827853706"
+      "regularSeason": "b8a002e85404da15ca54c357a6454a4e23f31687657309746ecc406f46201c64",
+      "final": "148ec9b24beb41e67fb88c3ccf04e70b967e39e8e6af073632b524c1a96681b1",
+      "withoutStats": {
+        "regularSeason": "74b0dc30464931889935b68f4622847f4c3b72839b811e8d3ae64d3fa2d2c971",
+        "final": "963323b9161528f14335a59cea7d84da0cc6ceb221f886368ca4b6a827853706"
+      }
     },
     {
       "seed": 3,
       "drafted": "1e2df24b285955fe378a822ce6ab911ac14c3db62bafe79cf9522305a2038e48",
-      "regularSeason": "c2e3a91217f53ac45ee3588f0a1eb5c93ad0ecb8e570b7e9e04a89ce8186dc6d",
-      "final": "9a0de66331cf3aa26f46dd36d3544e07edde23c6acd4bea3ca35fa541629ec16"
+      "regularSeason": "c727347ac1bf8d9ed3b57b64da9e6c11bda0c60bdbc0b6bc45d370b121c2a79b",
+      "final": "1afcecc5da5e62f01183586df5639abb769347de8e1c0efdcb84e4aee693948f",
+      "withoutStats": {
+        "regularSeason": "c2e3a91217f53ac45ee3588f0a1eb5c93ad0ecb8e570b7e9e04a89ce8186dc6d",
+        "final": "9a0de66331cf3aa26f46dd36d3544e07edde23c6acd4bea3ca35fa541629ec16"
+      }
     }
   ]
 }

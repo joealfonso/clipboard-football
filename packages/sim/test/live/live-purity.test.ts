@@ -13,12 +13,13 @@ const simSrc = resolve(dirname(fileURLToPath(import.meta.url)), "../../src");
 const liveDir = join(simSrc, "live");
 const repoRoot = resolve(simSrc, "../../..");
 const sharedSrc = join(repoRoot, "packages/shared/src");
-/** `to` relative to `from`, with forward slashes on every platform. */
-const rel = (from: string, to: string): string => relative(from, to).split(sep).join("/");
 /** The type-only shared files the sim may import (packages/sim/test/imports.test.ts). */
 const SHARED_TYPES = new Set(["types.ts", "situation.ts", "catalog.ts", "caller.ts", "rules.ts", "play.ts", "engine.ts", "game.ts", "franchise.ts", "playbook.ts"]);
 /** The only Math members the sim step may use (spec, Locked decision 4). */
 const ALLOWED_MATH = new Set(["abs", "min", "max", "floor", "imul"]);
+
+/** A path relative to `from`, with forward slashes on every OS. */
+const rel = (from: string, to: string): string => relative(from, to).split(sep).join("/");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {

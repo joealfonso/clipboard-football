@@ -16,7 +16,7 @@ import { Animator } from "../src/ui/animator";
 import { layoutFor } from "../src/ui/layout";
 import { EARLIER_CALL, openMenu, rows } from "../src/ui/menu";
 import { earlierCall } from "../src/ui/recent";
-import { SETTINGS_DESCRIPTION, settingsScreen } from "../src/ui/screens";
+import { SETTINGS_DESCRIPTION, gamePaceScreen } from "../src/ui/screens";
 import { callsLine, clockText, nextText, periodText, playerRef, playResultText, resultLine, situationText, yardLineText, type TextCtx } from "../src/ui/text";
 import { at, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { appHarness, appLabels, FakeEl, installFakeDom, MOTION, TEMPLATES } from "./fake-dom";
@@ -362,8 +362,8 @@ describe("Q1 Copy: the Settings description", () => {
     expect(SETTINGS_DESCRIPTION["autoAdvance"]).toBe(
       "Plays with nothing for you to choose (their kickoffs, punts, field goals, extra points, kneels and spikes) run without waiting for Space. Off by default. The middle setting still stops when you could call a timeout.",
     );
-    // Off is the first value of the cycle (the row notes the value).
-    expect(settingsScreen({ textSize: 100, reducedMotion: "system", markLabels: "involved" }).rows[5]).toMatchObject({ key: "6", note: "Off" });
+    // Off is the first value of the cycle (the row notes the value). The row is on Game pace (docs/specs/m2-auto-defense.md).
+    expect(gamePaceScreen({}).rows[1]).toMatchObject({ key: "2", note: "Off" });
   });
 });
 

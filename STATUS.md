@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-25 (PRs 40 and 50 merged into `m2/playable`). Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
+Last updated 2026-12-26 (M5 rosters). Read this first in every session. Update it before ending a session where work happened: what's done, what's in progress, what's next, open questions.
 
 Details live elsewhere: docs/ROADMAP.md for where every feature sits, docs/DECISIONS.md for every ruling, the PRs for what is in flight.
 
@@ -18,7 +18,7 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## Done
 
-- M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. The calibration gate is not yet passed (docs/GAME_REPORT.md).
+- M1 steps 1 to 5: data pipelines, the play caller, the rules machine, the play engine, the full-game loop with its headless CLI, and the 10,000-game calibration. Joseph marked the M1 gate passed on 2026-12-25, with 14 accepted holdout misses (docs/DECISIONS.md, "M1 gate passed").
 - M2 playable app (`packages/app`): Vite, Canvas 2D, the sim in a Web Worker, saves in IndexedDB.
 - M2 play scrubber: merged into `m2/playable` (PR 4).
 - M4 franchise core, headless (league, draft, season, playoffs, trades, save and worker API): merged into `m2/playable` (PR 2).
@@ -56,9 +56,22 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
   - [PR 40](https://github.com/joealfonso/clipboard-football/pull/40) (merged 2026-12-25 as 4a94fc0): the Controls screen lists the replay keys (R, comma and period, the angle brackets, P for Paths) at the end of its key table (docs/specs/m2-hide-paths-replay-toggle.md, decision 9).
   - [PR 50](https://github.com/joealfonso/clipboard-football/pull/50) (merged 2026-12-25 as 6703c2a): desktop Final and Halftime face-off (branch `alf/funny-dubinsky-26c73f`): a long nickname ran into its score, and a two-digit score ran under the VS disc. The band on those two screens is drawn in the game panel, and only the menu's render called `fitFaceoffNames`, so the names were never fitted; the panel now fits them too. The score's box no longer shrinks, and a scored half's room ends 8 px short of the disc. Measured in the browser at 1024x768, 1280x800 and 1440x900 with the longest nicknames: no overlap on Final, Halftime, Pregame, the hub or week results; phones unchanged. Final and Halftime measured again 2026-12-21 with the win probability chart merged in: still clear. Tests: packages/app/test/faceoff-fit.test.ts. Checked again 2026-12-25 in Chromium on linux, all 36 nicknames with two-digit scores at 100 to 150% text: clear at all three sizes. 200% text in a 1024 px window still overlaps (Open questions).
 - How the phone work and the franchise screens were joined (merge commits on PRs 14 and 13, details in their messages): the phone's row handlers carry the franchise steps; the franchise status wording moved into the phone's status parts; face-off names are fitted by the phone fitter on phones and by `fitFaceoffNames` on desktop; the franchise `:hover` outline sits under `@media (hover: hover)`; chunk 8's page scale now covers the franchise window reads, rect reads, bracket connectors and `vw`/`vh` sizes. One test line changed: phone-fit.spec's splash call-shape check accepts the page scale followed by chunk 5's portrait argument.
-- CI: tracked-failure lists (test/known-failures.json and test/known-failures.heavy.json), with heavy tests in 4 shards.
+- CI: tracked-failure lists (test/known-failures.json and test/known-failures.heavy.json), with heavy tests in 4 shards. Heavy tests skip draft PRs (docs/DECISIONS.md, "Heavy tests skip drafts").
 
 ## In progress
+
+- Game Day UI (branch `alf/kind-fermi-jil3ff`, 2026-12-26), from Joseph's "make it seem more like a AAA studio made it". Spec docs/specs/m2-game-day-ui.md, rulings in its section 15, shots in docs/screens/2026-12-26-game-day-*.jpg. Desktop only: every rule sits in packages/app/src/game-day.css under `html[data-stage]`, layout math in ui/stage.ts; phones are unchanged. Halftime now asks for its box score as it opens (it asked on leaving, so stats were old or "Loading", on phones too). Waits on Joseph's look.
+  - Team colors (docs/specs/m2-team-colors.md): a color belongs to the team's name (data/teams/colors.json), and in a clash the road team wears white. Phones too. Four or five teams still share each of the 8 colors.
+  - Known and left: at 800x536 and 200% text, Continue's note runs past the clipboard's paper. The hub's season column scrolls at 1200x700.
+- M5 rosters (branch `ace/m5-rosters`, [PR 57](https://github.com/joealfonso/clipboard-football/pull/57), merges into `m2/playable`): depth chart, rotation and stamina, injuries, trade values and their screens, on for new franchises only. docs/specs/m5-rosters-systems.md, docs/specs/m5-rosters-design.md; results in docs/DECISIONS.md, "M5". The balance gate passed on seeds 1 to 20, and 100 franchises ran without an error.
+  - Owed: Joseph's playtest (RD11), and a simmed week timed in the worker on his machine (budget 500 ms p95; the cloud VM took about 0.7 s, 0.5 s with M5 off).
+  - Known and left: with no signings, a team short at a position plays men who are out, even for the season (M6 replaces this). An AI star out for the season sells for a man of 57 to 60, which the second season's spec must value first.
+  - Found by the M5 art check, there before M5, not fixed: week results' score table runs off the right at 375 px; the Franchise menu's title breaks at 375 px with 200% text; the calling screen's down overlaps the call sheet at 1280 px with 200% text; "Same call" and "Timeout" show "0 DL, 0 LB, 0 DB"; Roster's unit tabs are 28 px tall on touch; the drive line is cut at 375 px.
+- Shorter games and player training (branch `ace/shorter-games-fun-pass`):
+  - [PR 53](https://github.com/joealfonso/clipboard-football/pull/53), merged into `m2/playable` 2026-12-25: defense can be Auto or Played (A, Take over, Pause). Spec docs/specs/m2-auto-defense.md. Joseph hasn't played it yet: is 0.4 s a snap enough time to take over?
+  - [PR 61](https://github.com/joealfonso/clipboard-football/pull/61), merged into `m2/playable` 2026-12-26: train one player to 90 in a franchise, with his name on the field (docs/specs/m5-your-guy-design.md, m5-your-guy-systems.md), and defensive timeouts that save clock (docs/specs/m2-defensive-timeouts.md). It changes the sim: a quick game in progress can't be resumed after it, and a franchise game in progress restarts from kickoff.
+  - Next: a real star play for quarterbacks (Joseph, 2026-12-25). Spec first. QBs can't be trained until it's in.
+  - Known and left: his first star play can show again if he quits the game he saw it in; after a defense call, a flag or review shows the clock without its countdown.
 
 - Live play sim spike (docs/specs/spike-live-play-sim.md; decisions in docs/DECISIONS.md, "Live play sim spike" and the "Milestone 3" entries). Joseph wants plays procedural and live, so a manual mode is possible later, and fun prioritized. Milestones 1 and 2 are merged into `m1/full-game` (PR 23, 2026-12-13). Milestone 3 is merged into `m2/playable` ([PR 48](https://github.com/joealfonso/clipboard-football/pull/48), 2026-12-19); milestone 4 is next:
   - Blocks, carrier reads, tackle contests and fumbles, with every event emitted (3.1). LiveRun converts to a PlayResult that applyPlay accepts (3.6).
@@ -80,21 +93,21 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 - 8-bit figures: Joseph's phone look (name the facing of 8 figures, the team of 6 in grayscale, sort 9 by build; the ball is the first small thing found on a deep pass; the hands at the set on red, cobalt and purple, now fill on fill). The elite pip is designed but not built; gate its pass line when it is.
 - Clipboard menu: art-director screenshot review (CL46) and Joseph's playtest on a real phone (CL47).
 - Phone layout, carried from the older STATUS.md (2026-12-09):
-  - Chunk 6 (franchise and team select) and chunk 7 (install as an app; needs the app.icon art).
+  - Chunk 6 (franchise screens and F4, Pick your team) is built on `local/m2-phone` (2026-12-25), not reviewed or merged: docs/specs/m2-phone-layout.md, "Chunk 6 as built". Quick play's team select isn't built, so its phone form waits for it.
+  - Chunk 7 (install as an app, PH34) is open: the manifest and its link are in with no icons. It needs Joseph's five icon files and the small edit in docs/ASSETS.md (`app.icon`), then a check on his phone.
   - Replay mode on desktop windows with no board (the chunk 4 follow-up). It needs a way in without the R key.
   - Pregame is styled for phones but no code opens it yet; art-director reviews its screenshots before Joseph sees it.
   - On the pregame and face-off bands, the side label and You tag may wrap at 200% text so nothing meets the VS disc (engineer's addition, not yet ruled by art-director).
   - The phone gate: Joseph plays a full game on his Android phone in Chrome (PH33, PH34).
 - Playtest the phone layout with the franchise screens together on a real phone; until now they were built apart.
-- Pass the M1 calibration gate.
 - Finish the M4 screens' playtest, then M3 in the build order in docs/ROADMAP.md.
 - Added to docs/ROADMAP.md on 2026-12-13 at Joseph's request, none of it specced yet:
   - Trade answers with variation (coach level, scouts, ratings, needs and other factors), M6. Reverses M4's no-randomness trade rule.
   - Sim through part of a game and more speed steps, M3. Sim-through reverses the franchise default that a half-played game can't be simmed.
-  - Newspaper articles, real and funny, as the M4 news feed.
+  - Newspaper articles, real and funny, as the news feed (M8 since 2026-12-25).
   - Not scheduled: 3D 8-bit player models for a camera that moves, cheerleaders, funny halftime events.
 - Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, not scheduled or specced: describe a play in words and have AI, or something like it, make it on the fly. Waits on playbook C to E.
-- Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, M4, not specced: AI-generated news and summaries (game, week, season). Shares one open question with describe a play: which AI writes it, and what it costs.
+- Added to docs/ROADMAP.md on 2026-12-14 at Joseph's request, M8 since 2026-12-25, not specced: AI-generated news and summaries (game, week, season). Shares one open question with describe a play: which AI writes it, and what it costs.
 
 ## Open questions for Joseph
 

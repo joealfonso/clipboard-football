@@ -1,5 +1,5 @@
 // Calling screen pass Q1 (docs/specs/m2-calling-screen-pass.md): the Auto-advance setting. Settings
-// gains row 6 and the value persists (AA1); Off shows every continue (AA2); the middle value skips
+// gains row 6 (row 2 of Game pace since docs/specs/m2-auto-defense.md) and the value persists (AA1); Off shows every continue (AA2); the middle value skips
 // exactly the qualifying dead balls with no legal timeout (AA3); the last skips them whatever the
 // timeout row says, never the two-minute warning, toss, reviews or the post-toss kickoff (AA4); the
 // setting changes only who presses Continue (AA5); the play log counts skips (AA6).
@@ -10,7 +10,7 @@ import { Session } from "../src/engine/session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, Team } from "../src/engine/types";
 import { autoAnswer } from "../src/ui/autoadvance";
 import { gameScreen } from "../src/ui/overlay";
-import { settingsScreen, type AutoAdvance } from "../src/ui/screens";
+import { gamePaceScreen, type AutoAdvance } from "../src/ui/screens";
 import { DEFAULT_SETTINGS, loadSettings, readLog, saveSettings } from "../src/ui/storage";
 import { appHarness, installFakeDom } from "./fake-dom";
 import { prepared, scriptedAnswer } from "./support";
@@ -77,12 +77,12 @@ beforeAll(() => {
   for (let i = 0; i < GAMES; i++) games.push(walk(900 + i, i % 2 === 0 ? "home" : "away", (a) => scriptedAnswer(a.req, i)));
 }, 600_000);
 
-describe("AA1: Settings row 6, the value persists, an older setting loads as Off", () => {
-  it("settingsScreen has 7 choices with 6 Auto-advance, noting the value", () => {
+describe("AA1: Game pace row 2, the value persists, an older setting loads as Off", () => {
+  it("gamePaceScreen has 4 choices with 2 Auto-advance, noting the value", () => {
     for (const [v, note] of [["off", "Off"], ["noDecision", "When there's nothing to decide"], ["all", "Also skip my timeout chances"]] as const) {
-      const s = settingsScreen({ textSize: 100, reducedMotion: "system", markLabels: "involved", autoAdvance: v });
-      expect(s.rows).toHaveLength(7);
-      expect(s.rows[5]).toMatchObject({ key: "6", label: "Auto-advance", note, action: "autoAdvance" });
+      const s = gamePaceScreen({ autoAdvance: v });
+      expect(s.rows).toHaveLength(4);
+      expect(s.rows[1]).toMatchObject({ key: "2", label: "Auto-advance", note, action: "autoAdvance" });
     }
   });
 
