@@ -12105,7 +12105,7 @@ export class App {
       return s === undefined ? this.unitAverage(m[side].pool, u) : Math.round(s.averages[TRADE_UNITS[i] ?? "offense"] ?? 0);
     };
     const rows = UNITS.map((u, i) => ({ label: u, away: value("away", u, i), home: value("home", u, i) }));
-    return [faceoffBand(teams, { you: this.human }), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill }, teams.away.ring), ...(play === null ? [] : this.restartLine())];
+    return [faceoffBand(teams, { you: this.human }), ...(play === null ? [] : this.restartLine()), taleOfTape(rows, { away: teams.away.fill, home: teams.home.fill }, teams.away.ring)];
   }
 
   /**
