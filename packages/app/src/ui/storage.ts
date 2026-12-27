@@ -231,7 +231,10 @@ export interface FranchiseRecord {
  * handed on as the save, for the worker to refuse as damaged; the record itself is left as it was.
  */
 export async function readFranchiseSave(): Promise<FranchiseRecord | undefined> {
-  const r = (await tx("readonly", (s) => s.get(FRANCHISE_KEY))) as unknown;
+  return asRecord(await tx("readonly", (s) => s.get(FRANCHISE_KEY)));
+}
+
+function asRecord(r: unknown): FranchiseRecord | undefined {
   if (r === undefined) return undefined;
   const rec = r as Partial<FranchiseRecord> | null;
   return typeof rec === "object" && rec !== null && typeof rec.writtenAt === "string" && "save" in rec ? { writtenAt: rec.writtenAt, save: rec.save } : { writtenAt: "", save: r };
@@ -240,6 +243,27 @@ export async function readFranchiseSave(): Promise<FranchiseRecord | undefined> 
 export async function writeFranchiseSave(save: unknown, now: Date = new Date()): Promise<void> {
   const record: FranchiseRecord = { writtenAt: now.toISOString(), save };
   await tx("readwrite", (s) => s.put(record, FRANCHISE_KEY));
+}
+
+/**
+ * Puts `next` in place of `expected` (undefined: none) in one transaction, so no other tab can write
+ * between the compare and the write. When something else is stored now, nothing is written and `now`
+ * is what that is. Rejects, with the old record kept, when the read or the write fails.
+ */
+export async function swapFranchiseSave(expected: FranchiseRecord | undefined, next: FranchiseRecord | undefined): Promise<{ readonly written: true } | { readonly written: false; readonly now: FranchiseRecord | undefined }> {
+  let same = false;
+  const found = await tx("readwrite", (s) => {
+    const read = s.get(FRANCHISE_KEY) as IDBRequest<unknown>;
+    // An exception in here aborts the transaction.
+    read.onsuccess = () => {
+      same = JSON.stringify(asRecord(read.result)) === JSON.stringify(expected);
+      if (!same) return;
+      if (next === undefined) s.delete(FRANCHISE_KEY);
+      else s.put(next, FRANCHISE_KEY);
+    };
+    return read;
+  });
+  return same ? { written: true } : { written: false, now: asRecord(found) };
 }
 
 export async function deleteFranchiseSave(): Promise<void> {

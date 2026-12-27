@@ -5,9 +5,11 @@
 import type { OrderKeys } from "./lineup";
 import type { SavePeek } from "../engine/protocol";
 import { ordinal } from "./franchiseMenu";
+import { backupRow, loadRow } from "./backupText";
 import { DEFAULT_LABEL_CONTENT, DEFAULT_SETTINGS } from "./storage";
 import type { StretchKind } from "./stretch";
 import { clockText, periodText } from "./text";
+import type { MatchupSwatches } from "./tokens";
 
 export interface ScreenRow {
   /** The key that picks it: "1".."7", "T", "Esc", "Space", "Enter", "Left", "Right". */
@@ -20,7 +22,7 @@ export interface ScreenRow {
    * The two team swatches of a mini bug note (Continue on the main menu, booth spec Decision 10):
    * the note's first group takes the away fill, its second the home fill.
    */
-  readonly swatches?: { readonly away: string; readonly home: string };
+  readonly swatches?: MatchupSwatches;
   /** One team's 12 px swatch before the note (the new franchise setup's Your team row), its name always beside it. */
   readonly swatch?: string;
   readonly action: string;
@@ -95,7 +97,7 @@ export function titleScreen(o: {
   readonly storage: boolean;
   readonly checking?: boolean;
   readonly continueNote?: string;
-  readonly swatches?: { readonly away: string; readonly home: string };
+  readonly swatches?: MatchupSwatches;
   readonly franchise?: FranchiseRowState;
 }): ScreenModel {
   const reason = !o.storage ? "saves aren't available in this browser window" : o.checking === true ? "checking for a saved game" : o.unread === true ? SAVE_UNREAD : "no saved game";
@@ -132,14 +134,16 @@ export function openingHighlight(m: ScreenModel, prefer?: "continue" | "franchis
 
 // ---------------------------------------------------------------- Franchise mode, slice 1 (F2 to F4)
 
-/** F2. Franchise entry, shown only when a franchise exists: Continue, New franchise (via F2c), Esc. */
-export function franchiseEntryScreen(o: { readonly note?: string; readonly nickname: string; readonly seed: number }): ScreenModel {
+/** F2. Franchise entry, shown only when a franchise exists: Continue, New franchise (via F2c), Back up, Load, Esc. `loadOff`: why Load is off. */
+export function franchiseEntryScreen(o: { readonly note?: string; readonly nickname: string; readonly seed: number; readonly loadOff?: string | null }): ScreenModel {
   return {
     id: "franchise",
     title: "Franchise",
     rows: [
       row("1", "Continue", "franchiseContinue", o.note === undefined || o.note === "" ? {} : { note: o.note }),
       row("2", "New franchise", "franchiseReplace", { note: `replaces the ${o.nickname} franchise` }),
+      backupRow("3"),
+      loadRow("4", o.loadOff),
       row("Esc", "Back", "back"),
     ],
   };
@@ -155,18 +159,18 @@ export function franchiseReplaceScreen(o: { readonly nickname: string; readonly 
   return { id: "franchiseReplace", title: `Replace the ${o.nickname} franchise?`, body: [o.body], rows: [row("1", "Replace and start new", "franchiseNew"), row("Esc", "Back", "back")] };
 }
 
-/** F2's damaged or older franchise save (the worker's loadError): the save error screen with New franchise and Esc Main menu. */
-export function franchiseSaveErrorScreen(reason: "unknownVersion" | "damaged"): ScreenModel {
-  return { id: `franchiseSave-${reason}`, title: "Saved franchise", rows: [row("1", "New franchise", "franchiseNew"), row("Esc", "Main menu", "title")] };
+/** A stored franchise that won't open (the worker's loadError): New franchise, Back up, Load, Esc Main menu. It opens on Back up. */
+export function franchiseSaveErrorScreen(reason: "unknownVersion" | "damaged", loadOff?: string | null): ScreenModel {
+  return { id: `franchiseSave-${reason}`, title: "Saved franchise", rows: [row("1", "New franchise", "franchiseNew"), backupRow("2"), loadRow("3", loadOff), row("Esc", "Main menu", "title")] };
 }
 
 export type DraftSlotChoice = number | "random";
 
 /**
- * F3. New franchise setup: Your team, Draft position, Seed, Start the draft, Esc. Only Start changes
+ * F3. New franchise setup: Your team, Draft position, Seed, Start the draft, Load a backup, Esc. Only Start changes
  * a save. Start is off until the league for the seed has arrived (or while it is being built).
  */
-export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean; readonly touch?: boolean }): ScreenModel {
+export function newFranchiseScreen(o: { readonly team: string | null; readonly swatch?: string; readonly slot: DraftSlotChoice; readonly seed: number; readonly ready: boolean; readonly building?: boolean; readonly loadOff?: string | null; readonly touch?: boolean }): ScreenModel {
   const teamNote = o.team === null ? {} : { note: o.team, ...(o.swatch === undefined ? {} : { swatch: o.swatch }) };
   return {
     id: "franchiseNew",
@@ -180,6 +184,7 @@ export function newFranchiseScreen(o: { readonly team: string | null; readonly s
         : o.ready
           ? row("4", "Start the draft", "startDraft")
           : row("4", "Start the draft", "startDraft", { on: false, reason: "loading the league" }),
+      loadRow("5", o.building === true ? "building the league" : o.loadOff, "from another browser or device"),
       row("Esc", "Back", "back"),
     ],
   };
@@ -452,13 +457,13 @@ export function guyScreen(o: { readonly title: string; readonly rows: readonly S
   return { id: "guy", title: o.title, rows: [...o.rows, row("Esc", "Back", "back")] };
 }
 
-/** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Esc Back. */
+/** F7m. The Franchise menu (Esc from the hub, the recap and week results): Settings, Controls, Save and exit, Back up, Esc Back. */
 export function franchiseMenuScreen(o: { readonly seed: number }): ScreenModel {
   return {
     id: "franchiseMenu",
     title: "Franchise menu",
     lines: [franchiseSeedLine(o.seed)],
-    rows: [row("1", "Settings", "settings"), row("2", "Controls", "controls"), row("3", "Save and exit to main menu", "franchiseExit", { note: "saved after every change" }), row("Esc", "Back", "back")],
+    rows: [row("1", "Settings", "settings"), row("2", "Controls", "controls"), row("3", "Save and exit to main menu", "franchiseExit", { note: "saved after every change" }), backupRow("4"), row("Esc", "Back", "back")],
   };
 }
 

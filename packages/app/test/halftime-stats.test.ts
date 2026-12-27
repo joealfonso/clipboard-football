@@ -1,18 +1,20 @@
-// The stats on Halftime and Final are that moment's: the first half's while Halftime waits, the whole
-// game's on Final, and never an older box score while the new one is on its way. The App runs over the
+// The stats on Halftime, Final and a player's card are that moment's: the first half's while Halftime
+// waits, the whole game's on Final, and never an older box score while the new one is on its way. The App runs over the
 // real worker sessions, quick play's and a franchise's, and replies are held until the test lets them go.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseState } from "@clipboard-football/shared";
-import { boxScore } from "@clipboard-football/sim";
+import { boxScore, playerBoxScore } from "@clipboard-football/sim";
 import { loadFranchise } from "../../../scripts/franchise/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseReply, FranchiseRequest, FromWorker, ToWorker } from "../src/engine/protocol";
 import { Session, type SaveData } from "../src/engine/session";
-import type { DecisionAnswer, DecisionRequest, GameEvent } from "../src/engine/types";
+import type { DecisionAnswer, DecisionRequest, GameEvent, PlayerLine } from "../src/engine/types";
 import { drawingStubs, flush, installBrowser, isStep, type GameNow } from "./auto-defense-support";
 import { appHarness, type AppHarness, type FakeEl } from "./fake-dom";
 import { prepared, scriptedAnswer } from "./support";
+import { statLine } from "../src/ui/app";
+import { FocusTrail } from "../src/ui/overlay";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 const rules = prepared().data.engine.rules;
@@ -123,7 +125,14 @@ async function franchise(save: FranchiseState): Promise<Rig> {
   if (quickStep === undefined) throw new Error("no step");
   const r = rigOver(appHarness({ matchup: quickStep.matchup, human: quickStep.human, settings: { defense: "played", autoAdvance: "off" } }), f.w);
   const fr = (r.h.app as unknown as { fr: Record<string, unknown> }).fr;
-  fr["season"] = { play: { game: { id: view.userGame?.gameId }, human: view.userGame?.side, resume: true, result: null, matchup: { ...quickStep.matchup, seed: -1 } }, view, week: null };
+  const id = view.userGame?.gameId;
+  const game = view.schedule.find((g) => g.id === id);
+  if (game === undefined) throw new Error("no game");
+  const summary = (teamId: string) => (f.ask({ op: "teamSummary", teamId }) as Extract<FranchiseReply, { op: "teamSummary" }>).summary;
+  const play = { game, human: view.userGame?.side, resume: true, result: null, summaries: new Map([game.home, game.away].map((t) => [t, summary(t)])), matchup: null };
+  const { teams } = f.ask({ op: "teams", seed: save.seed }) as Extract<FranchiseReply, { op: "teams" }>;
+  fr["season"] = { play, view, week: null, teams };
+  r.h.call("buildFranchiseMatchup", play);
   fr["record"] = { writtenAt: "", save };
   (r.h.app as unknown as { frSend(r: FranchiseRequest, i: string): void }).frSend({ op: "startUserGame" }, "gameStart");
   await r.deliver();
@@ -234,6 +243,45 @@ describe.each(modes as unknown as { name: string; salt: number; open(s: unknown)
 
   it("a reload anywhere else goes to his call", async () => {
     for (const s of [saves.early, saves.before]) expect((await m.open(s)).top()).toBe("game");
+  });
+
+  it("a player's card opened from the field has the game so far each time it opens, not the first time's line", async () => {
+    const r = await m.open(saves.early);
+    const app = r.h.app as unknown as { animating: boolean };
+    Object.assign(r.h.app, { cardTrail: new FocusTrail<"markCard", unknown>(), ranks: new Map() });
+    const wants = (): PlayerLine[] => Object.values(playerBoxScore({ events: r.events(), final: { period: HALF, score: { home: 0, away: 0 } } } as unknown as Parameters<typeof playerBoxScore>[0], rules).players);
+    const card = (): string => r.h.call<FakeEl[]>("markCardContent").map((e) => e.textContent).join(" ");
+    const open = (id: string): void => void r.h.call("openMarkCard", id);
+    const first = wants().find((l) => (l.passing?.attempts ?? 0) > 0) as PlayerLine;
+    open(first.id);
+    expect(r.boxes()).toBe(1);
+    expect(card()).toContain(`This game${statLine(first)}`);
+    r.h.call("closeMarkCard");
+    open(first.id);
+    expect(r.boxes(), "nothing new to ask for").toBe(0);
+    r.h.call("closeMarkCard");
+    const line = (): PlayerLine => wants().find((l) => l.id === first.id) as PlayerLine;
+    for (let i = 0; i < 60 && statLine(line()) === statLine(first); i++) await next(r);
+    expect(r.top()).toBe("game");
+    open(first.id);
+    expect(card()).toContain("This gameLoading...");
+    expect(card()).not.toContain(statLine(first));
+    expect(r.boxes()).toBe(1);
+    expect(card()).toContain(`This game${statLine(line())}`);
+    // The roster's card says the same.
+    expect(r.h.call<FakeEl[]>("cardBody", first.id).map((e) => e.textContent).join(" ")).toContain(`Today: ${statLine(line())}`);
+    // Open while a play runs: the worker has counted that play, so nothing is asked until it is over.
+    r.h.call("closeMarkCard");
+    r.events().push(r.events().at(-1) as GameEvent);
+    app.animating = true;
+    open(first.id);
+    expect(r.boxes()).toBe(0);
+    expect(card()).toContain("This gameShown after the play");
+    r.events().pop();
+    app.animating = false;
+    await next(r);
+    expect(r.boxes(), "asked once the play is over").toBe(1);
+    expect(card()).toContain(`This game${statLine(line())}`);
   });
 
   it("Final and its box score wait for the whole game's numbers", async () => {

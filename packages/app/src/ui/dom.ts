@@ -1,6 +1,6 @@
 // A tiny element builder: the panel is rebuilt from state on every change.
 
-import { darkTier } from "./tokens";
+import { darkTier, isRoad } from "./tokens";
 
 type Child = Node | string | null | undefined | false;
 
@@ -18,10 +18,19 @@ export function h(tag: string, attrs: Readonly<Record<string, string | boolean |
   return el;
 }
 
-export function swatch(color: string): HTMLElement {
+/** A road white block's ring is its road ink (styles.css .road, currentColor): the class, and the ink as its color. Any other fill: nothing. */
+export function markRoad(el: HTMLElement, fill: string, ink: string | undefined): void {
+  if (!isRoad(fill)) return;
+  el.classList.add("road");
+  if (ink !== undefined) el.style.color = ink;
+}
+
+/** `ink`: the road ink, read only when `color` is the road white. */
+export function swatch(color: string, ink?: string): HTMLElement {
   // Dark-tier fills take the stronger inset ring (DESIGN.md hud.teamSwatch).
   const s = h("span", { class: darkTier(color) ? "swatch dark" : "swatch", "aria-hidden": "true" });
   s.style.background = color;
+  markRoad(s, color, ink);
   return s;
 }
 

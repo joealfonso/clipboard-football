@@ -4456,6 +4456,28 @@ hr.hairline {
 .card-head.team-band.dark {
   box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
 }
+/* The road team's white (docs/specs/m2-team-colors.md, section 6): the tier's white ring would vanish on
+   it, so every white block's ring is its road ink, currentColor. 2 px on the small blocks with no
+   words, on the stage and on the clipboard's paper: there the ring is the only team color. */
+.plate.road,
+.fo-half.road,
+.team-chip.road,
+.wp-plate.road,
+.card-head.team-band.road {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.swatch.road,
+.tape-fill.road {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+/* White meets a light home half at 1.05 to 1.5: a 2 px seam of the stage's own dark down the diagonal
+   (2.05 px across is 2 px square to a 12-degree edge). The road team is always the away half. */
+.faceoff:has(.fo-half.road) {
+  background: var(--bg);
+}
+.fo-half.away.road {
+  clip-path: polygon(0 0, calc(100% - 2.05px) 0, calc(100% - 2 * var(--seam) - 2.05px) 100%, 0 100%);
+}
 /* A1: the choices beside a table's cursor are key hints in a legend line, each a 32 px pointer button. */
 .key-legend {
   margin-top: 12px;
@@ -6176,6 +6198,35 @@ html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
   flex-wrap: wrap;
 }
 
+/* Back up and Load confirm (docs/specs/m4-save-backup-design.md; ui/backupFlow.ts). The two franchises
+   sit side by side where both fit, else one over the other (always at 200% text). */
+.backup-sheet p {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.backup-sheet .strong {
+  font-weight: 600;
+}
+.load-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5em), 1fr));
+  gap: 0 24px;
+}
+.main-menu .load-sides h3,
+.main-menu .load-sides h3 + p {
+  display: inline;
+  font-size: inherit;
+}
+.load-sides > section {
+  margin-bottom: 12px;
+}
+.backup-sheet .load-unsaved {
+  margin: 4px 0 0;
+}
+.backup-sheet .status {
+  margin: 0;
+}
+
 /* ================================================================ phone menu screens (chunk 5)
    Phone layout spec (docs/specs/m2-phone-layout.md), Every screen: the main menu, pregame, the intro,
    halftime and final, the box score and game log, settings and controls. html.layout-stacked is on in
@@ -6577,6 +6628,30 @@ html.layout-stacked .rows.tab-strip > .row > .note {
   clip-path: inset(50%);
 }
 
+/* Back up and Load confirm: the rows and the status line stay at the bottom while the text scrolls. */
+/* Load confirm's verdict has to show before he scrolls, so its title grows less than the others. */
+html.layout-stacked .menu-title.load-title {
+  font-size: calc(44px * min(var(--text-scale), 1.1));
+}
+html.layout-stacked .backup-foot {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+html.layout-stacked .backup-foot.follow {
+  position: static;
+}
+
+/* At 200% text on a narrow phone one long word ("franchise", a nickname) is wider than its row. */
+html.layout-stacked .rows.notes-under > .row > .label,
+html.layout-stacked .rows.notes-under > .row > .note,
+html.layout-stacked .rows.notes-under > .row > .reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* A phone sheet's rows that would take more than half the sheet follow the content (app.ts fitSheetRows). */
 html.layout-stacked .panel.phone-sheet > section > .rows.follow {
   position: static;
@@ -6804,6 +6879,30 @@ html.layout-stacked .main-menu table.week-table.lines.game tr > :nth-child(3)::b
 html.layout-stacked .main-menu table.bracket-table.lines.game tr:not(.bye):not(.champion):not(.group) > :nth-child(4)::before {
   content: "at ";
   color: var(--chalk-soft);
+}
+/* At 200% text the status goes under its game and "at" goes, so a nickname has the line and never breaks
+   mid-word; on the narrowest phones it also gives up a little size. */
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > :nth-child(5) {
+  grid-area: 3 / 1 / auto / 3;
+  text-align: left;
+}
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > :nth-child(3)::before {
+  content: none;
+}
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > .team {
+  font-size: min(calc(17px * var(--text-scale)), calc(var(--layout-w) * 0.075));
+}
+@media (max-width: 359px) {
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > :nth-child(5) {
+    grid-area: 3 / 1 / auto / 3;
+    text-align: left;
+  }
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > :nth-child(3)::before {
+    content: none;
+  }
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > .team {
+    font-size: min(calc(17px * var(--text-scale)), calc(var(--layout-w) * 0.075));
+  }
 }
 
 /* Overlays (the draft and Franchise menus, the log, Compare teams, Trade with): sheets from the bottom,
