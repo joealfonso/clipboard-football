@@ -4176,8 +4176,8 @@ export class App {
     if (document.hidden) this.onVisibility(true);
     intro.el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      this.taps?.spend();
       intro.skip();
+      this.taps?.spend();
     });
     document.body.append(intro.el);
     this.placeIntro(intro.el);
