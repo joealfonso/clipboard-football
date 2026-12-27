@@ -146,7 +146,7 @@ describe("a runner who stops", () => {
 });
 
 describe("AI plays", () => {
-  const plays = Array.from({ length: 5200 }, (_, k) => {
+  const plays = Array.from({ length: 10400 }, (_, k) => {
     const input = fixedInput(k, 831000);
     return { input, r: run(input) };
   });

@@ -374,13 +374,15 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
   });
   // The second level's stagger (designed): each linebacker and defensive back, in index order, draws
   // his own depth off the front's spot, and a defensive back his own reaction too, so they do not
-  // arrive as one wave. Never in front of the line, never past the end line's inset, and the box is the
-  // one the call shows: a man called in it stays in it, whatever his position, and a man called deeper
-  // than it, inside its width, lines up a body behind it at least. Nor on top of another man: a spot
+  // arrive as one wave. Never in front of their own line, where they would be offside, never past the
+  // end line's inset, and the box is the one the call shows: a man called in it stays in it, whatever
+  // his position, and a man called deeper than it, inside its width, lines up a body behind it at
+  // least. Nor on top of another man: a spot
   // within two body radii of one is not taken, and he stands where the front puts him. The assignments
   // read the front's spots, as called.
   const deepY = endLineY - ir.defense.deepInsetYards;
   const apart2 = 4 * ir.body.radiusYards * ir.body.radiusYards;
+  const lineY = Math.min(...placed.filter((p) => p.side === "X" && p.player.position === "DL").map((p) => p.at.y));
   placed.forEach((p, i) => {
     const pos = p.player.position;
     const db = pos === "CB" || pos === "S";
@@ -391,7 +393,7 @@ export function createWorld(input: LiveInput, rng: Rng, data: LiveData): World {
     const called = over && p.at.y <= box.depthYards;
     // Near the goal line a man kept behind the box may already stand deeper than deepY: he drifts no deeper.
     const deepest = Math.max(p.at.y, called ? Math.min(deepY, box.depthYards) : deepY);
-    const nearest = over && !called ? box.depthYards + ir.body.radiusYards : 0;
+    const nearest = over && !called ? box.depthYards + ir.body.radiusYards : lineY;
     const spotY = Math.min(deepest, Math.max(nearest, (y[i] as number) + depthNoise * (db ? ir.defense.dbDepthSpreadYards : ir.defense.lbDepthSpreadYards)));
     if (placed.every((_, j) => j === i || ((x[j] as number) - (x[i] as number)) * ((x[j] as number) - (x[i] as number)) + ((y[j] as number) - spotY) * ((y[j] as number) - spotY) >= apart2)) y[i] = spotY;
     if (db) reactionMs[i] = Math.max(0, (reactionMs[i] as number) + noise(rng, r.noiseDraws) * ir.defense.dbReactionSpreadMs);

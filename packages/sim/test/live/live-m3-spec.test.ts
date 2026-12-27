@@ -16,7 +16,7 @@ import { Rng } from "../../src/rng";
 import { repoRoot } from "../caller/load-data";
 import { scrimmage } from "../game/helpers";
 import { loadRules } from "../support/rules";
-import { deepLimit, FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
+import { deepLimit, FORMATIONS, fixedInput, lineDepth, loadLiveData, PRESETS, team } from "./support";
 
 const data = loadLiveData();
 const text = (p: string): string => readFileSync(join(repoRoot, p), "utf8");
@@ -201,7 +201,7 @@ describe("the second level's stagger stays legal and deterministic", () => {
           const w = createWorld(input, Rng.fromSeed(input.seed), data);
           w.players.forEach((p, i) => {
             if (p.position !== "CB" && p.position !== "S") return;
-            expect(w.y[i], `${formation} ${preset} yl ${yl}`).toBeGreaterThanOrEqual(0);
+            expect(w.y[i], `${formation} ${preset} yl ${yl}`).toBeGreaterThanOrEqual(lineDepth(data, preset));
             expect(w.y[i], `${formation} ${preset} yl ${yl}`).toBeLessThanOrEqual(deepLimit(data, input, w.slot[i] as string));
             expect(Number.isFinite(w.reactionMs[i]), `${formation} ${preset}`).toBe(true);
             expect(w.reactionMs[i]).toBeGreaterThanOrEqual(0);
@@ -218,7 +218,7 @@ describe("the second level's stagger stays legal and deterministic", () => {
       const w = createWorld(input, Rng.fromSeed(input.seed), wide);
       w.players.forEach((p, i) => {
         if (p.position !== "CB" && p.position !== "S") return;
-        expect(w.y[i]).toBeGreaterThanOrEqual(0);
+        expect(w.y[i]).toBeGreaterThanOrEqual(lineDepth(data, input.preset));
         expect(w.y[i]).toBeLessThanOrEqual(deepLimit(data, input, w.slot[i] as string));
         expect(w.reactionMs[i]).toBeGreaterThanOrEqual(0);
       });

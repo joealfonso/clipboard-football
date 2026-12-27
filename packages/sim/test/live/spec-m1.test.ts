@@ -10,7 +10,7 @@ import {
   type Controller, type ControllerSource, type Intent, type LiveEvent, type LiveInput, type LiveRecord, type LiveRun, type PlayerView,
 } from "../../src/live/index";
 import { Rng } from "../../src/rng";
-import { FORMATIONS, fixedInput, loadLiveData, PRESETS, recordBits, team } from "./support";
+import { FORMATIONS, fixedInput, loadLiveData, PRESETS, recordBits, team, lineDepth } from "./support";
 
 const data = loadLiveData();
 const ir = data.insideRun;
@@ -87,7 +87,7 @@ describe("Locked 3 and Display: the fixed tick and the record", () => {
       rec(r).players.forEach((p, idx) => {
         const y = t0[2 * idx + 1] as number;
         if (p.side === "O") expect(y, `${p.slot} play ${k}`).toBeLessThanOrEqual(0.5);
-        else expect(y, `${p.slot} play ${k}`).toBeGreaterThanOrEqual(0);
+        else expect(y, `${p.slot} play ${k}`).toBeGreaterThanOrEqual(lineDepth(data, i.preset));
       });
       // Forward progress: furthest point the carrier reached, capped at the goal line.
       const far = Math.max(...rec(r).ticks.filter((t) => t.ball.carrierId !== null).map((t) => t.ball.y));

@@ -29,6 +29,12 @@ export function loadLiveData(): LiveData {
 export const FORMATIONS: readonly LiveFormation[] = ["shotgun", "underCenter", "pistol", "heavy"];
 export const PRESETS: readonly string[] = Object.keys(loadEngineData().personnel.presetPackage);
 
+/** The depth of the defensive line in the front: no defender lines up ahead of it, he would be offside. */
+export function lineDepth(data: LiveData, preset: string): number {
+  const spots = Object.entries(data.fronts.presets[preset]?.spots ?? {}) as [string, { y: number }][];
+  return Math.min(...spots.filter(([slot]) => slot.startsWith("DL")).map(([, at]) => at.y));
+}
+
 /**
  * The deepest a defender the front calls at `slot`'s spot may line up: deepInsetYards short of the end
  * line, but just behind the box for a man called behind it, inside its width (Joseph, 2026-12-27).

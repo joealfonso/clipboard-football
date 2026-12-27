@@ -12,7 +12,7 @@ import { Rng } from "../../src/rng";
 import { scrimmage } from "../game/helpers";
 import { randomGame } from "../support/random-game";
 import { loadRules } from "../support/rules";
-import { deepLimit, digest, FORMATIONS, fixedInput, loadLiveData, PRESETS, team } from "./support";
+import { deepLimit, digest, FORMATIONS, fixedInput, lineDepth, loadLiveData, PRESETS, team } from "./support";
 
 const data = loadLiveData();
 const run = (input: LiveInput, controllers?: Map<string, Controller>, d: LiveData = data, record = false): LiveRun => runLiveInsideRun(input, Rng.fromSeed(input.seed), d, controllers, { record });
@@ -209,7 +209,7 @@ describe("calibration mechanics read their knobs (milestone 3 calibration)", () 
         offSpread.push((b.y[i] as number) - spotY);
         reactFlat.push(a.reactionMs[i] as number);
         reactSpread.push(b.reactionMs[i] as number);
-        expect(b.y[i]).toBeGreaterThanOrEqual(0);
+        expect(b.y[i]).toBeGreaterThanOrEqual(lineDepth(data, input.preset));
         expect(b.y[i]).toBeLessThanOrEqual(limit);
       });
     }

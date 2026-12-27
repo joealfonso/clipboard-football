@@ -8,7 +8,7 @@ import { createAiController, createWorld, renderWhy, runLiveInsideRun, type Cont
 import { Rng } from "../../src/rng";
 import { step } from "../../src/live/step";
 import type { World } from "../../src/live/world";
-import { fixedInput, loadLiveData, PRESETS, team } from "./support";
+import { fixedInput, FORMATIONS, lineDepth, loadLiveData, PRESETS, team } from "./support";
 
 const data = loadLiveData();
 const ir = data.insideRun;
@@ -259,6 +259,32 @@ describe("the second level's stagger", () => {
     }
     expect(bad.slice(0, 5)).toEqual([]);
   });
+
+  it("never stands a defender ahead of his own line, in every front and formation, from the 1 to the 99", () => {
+    // Before: the random depth's floor was the ball. At the 1 a man stood exactly on it on 25% of snaps.
+    const bad: string[] = [];
+    let level = 0;
+    for (const [f, formation] of FORMATIONS.entries()) {
+      for (const [p, preset] of PRESETS.entries()) {
+        const line = lineDepth(data, preset);
+        expect(line, preset).toBeGreaterThan(0.31); // Clear of the ball's length (11 inches).
+        for (let yardLine100 = 1; yardLine100 <= 99; yardLine100++) {
+          for (let k = 0; k < (yardLine100 <= 5 ? 40 : 4); k++) {
+            const input: LiveInput = { ...fixedInput(k, 812000 + 1000 * (f * 13 + p) + 40 * yardLine100), formation, preset, yardLine100 };
+            const w = createWorld(input, Rng.fromSeed(input.seed), data);
+            for (let i = 0; i < w.n; i++) {
+              if (w.side[i] !== "X") continue;
+              if ((w.y[i] as number) < line) bad.push(`seed ${input.seed} ${formation} ${preset} at the ${yardLine100}: ${w.slot[i]} at ${(w.y[i] as number).toFixed(2)}`);
+              if (w.position[i] !== "DL" && w.y[i] === line) level++;
+            }
+          }
+        }
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+    // Level with it is allowed, and it happens.
+    expect(level).toBeGreaterThan(100);
+  }, 60000);
 
   it("never stands a defender on another man at the snap, at any yard line", () => {
     const bad: string[] = [];
