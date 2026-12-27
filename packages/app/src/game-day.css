@@ -1277,6 +1277,33 @@ html[data-stage="wide"] .read > .sf-body .bar-value {
   line-height: 1;
 }
 
+/* The front office (docs/specs/m6a-screens-build.md, section 9). The move sheet is a split frame whose title holds two names: small enough that the longest stays whole and every line under it shows. */
+html[data-stage] .split[data-screen="moveSheet"] .sf-title {
+  font-size: min(calc(72px * var(--text-scale) * var(--display-k, 1)), 11cqw);
+  line-height: 0.95;
+}
+html[data-stage] .sf-block > .sheet-line + .sheet-line {
+  margin-top: -8px;
+}
+/* A free agent's card: what signing him does reads at the size of the bars over it. */
+html[data-stage="wide"] .read > .sf-body .sign-line {
+  margin: 0 0 8px;
+  font-size: calc(20px * var(--text-scale) * var(--display-k));
+}
+/* The free agents and who goes: four columns across the sheet, the names clear of the gold bar. */
+html[data-stage] .main-menu table.free-agents {
+  width: 100%;
+}
+html[data-stage] .main-menu table.free-agents th.name {
+  width: 40%;
+}
+html[data-stage] .main-menu table.free-agents th.depth {
+  width: 30%;
+}
+html[data-stage] .main-menu table.free-agents tr > :first-child {
+  padding-left: 14px;
+}
+
 /* GD45: the franchise hub: a hero screen, its week on the seam, your season under the band. */
 html[data-stage="wide"] .hub-slab {
   container-type: inline-size;

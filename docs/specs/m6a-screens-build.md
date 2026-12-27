@@ -176,15 +176,27 @@ Cutting him clears the project and keeps his used trainings used. The engine the
 | `ui/screens.ts` | `hubScreen` gains optional `office`; `franchiseCardScreen` optional `cut`; `tradeScreen` optional `cuts`. Absent means today's rows |
 | `ui/trade.ts`, `tradeDom.ts` | Section 4.7's `cuts`, section 7's null partner |
 | `ui/training.ts` | `hubGuy`'s neutral words, by an optional argument |
+| `ui/stage.ts`, `game-day.css` | The desktop frames, below |
 | `ui/app.ts` | `movesOn()`, five overlay ids, request intents, key and action hooks, `WAITS_FOR_SAVE`. Few lines each; words and rules go in `office.ts` |
 
 **Tests:** new files only (`office.test.ts`, `office-screens.test.ts`, `office-trade.test.ts`). One existing test changes, in step 4: `franchise-front.test.ts` line 222, which pins the exact `create` request, gains `office: { moves: true }`. If any other test fails, stop and report it.
 
-**For PR 76 to cover** (these screens work without it, in their own frames):
-- `stageFrameKind`: add `office` and `moveSheet` to the split screens, `faCard` to the reading screens. `freeAgents` and `whoGoes` stay skin only, like Roster.
-- The hub's row 5 note can be two sentences. Check it at 440 px, 1200x700, in the right-aligned note.
-- Trade's legend has seven keys. It may wrap and must not drop one.
-- Both branches edit `menuFrame`'s part of app.ts, so expect a small merge conflict there.
+**Desktop frames** (built after PR 76's stage merged; `ui/stage.ts`, `game-day.css`, tested in `office-stage.test.ts`):
+
+| Screen | At least 1200x700 | Smaller desktop windows |
+|---|---|---|
+| `office`, `moveSheet` | Split (GD40) | Split |
+| `faCard` | Reading, as the player card (GD43) | Its older frame |
+| `freeAgents`, `whoGoes` | The table screens' frame, as Roster (GD45a) | The same |
+| `hub` | Hero (GD45), row 5 in the dock | Its older frame |
+
+- **The sheet's title** is 72 px, or 11% of its column when that is less, not the split frame's 160 px: it can hold two names, and every line shows under it.
+- **The two lists** fill their sheet, since four columns at their own width used a third of it. The name starts clear of the gold bar.
+- **The card's signing lines** are 20 px, the size of the bars above them.
+- **The hub's row 5 note** with an open spot takes two lines at 1200x700, inside its row.
+- Every rule is under `html[data-stage]`, so phones are as they were.
+- **For step 3:** Trade's legend has seven keys. It may wrap and must not drop one.
+
 ## 10. Acceptance criteria
 - **SA1. Switch off.** Before any change, record the models and page HTML of the hub (all eight states), Roster, his player card, Trade, the partner list and Pick your guy, and the requests sent. After the build, a franchise without the switch gives the same. Fails on any difference, or if "Front office", "Free agents", "Who goes" or a "Cut" key is anywhere in the HTML.
 - **SA2.** Every screen and state in section 2 has at most 7 rows and the decisions listed. Fails if one has more.
