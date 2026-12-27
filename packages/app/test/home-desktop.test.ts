@@ -311,6 +311,25 @@ describe("Home on desktop: the rest", () => {
     expect(r.one("ov-menu").classes).toEqual(["ov-menu", "sheet"]);
   });
 
+  it("a new window or text size draws the cards again after text rows; an older call screen's rows stay", async () => {
+    const s = full("offenseCall");
+    const r = await at(s, s.advice);
+    Object.assign(r.h.app["root"] as object, { small: { hidden: false, querySelector: () => null } });
+    Object.assign(r.h.app, { applyPageScale: () => undefined, applyStage: () => undefined, applyTextSize: () => undefined, placeTopBar: () => undefined, wakeAuto: () => undefined });
+    const cards = (): number => r.draw().all("play-card").length;
+    const changes = [() => r.h.call("onResize"), () => r.h.call("act", { id: "settings" }, { key: "1", action: "textSize" })];
+    for (const change of changes) {
+      r.h.app["textRowsFor"] = r.menu();
+      expect(cards()).toBe(0);
+      change();
+      expect(cards()).toBe(3);
+    }
+    const older = (await new Rig(s, false).open()).menu();
+    r.h.app["textRowsFor"] = older;
+    for (const change of changes) change();
+    expect(r.h.app["textRowsFor"]).toBe(older);
+  });
+
   it("its rules touch nothing outside .home, and cut no text with an ellipsis", () => {
     const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8").split("---- Home */")[1]?.split("/* ------")[0] ?? "";
     const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[^]*?\*\//, "").match(/[^{}]+(?=\{)/g) ?? [];

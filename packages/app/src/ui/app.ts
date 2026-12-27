@@ -5214,6 +5214,11 @@ export class App {
     return false;
   }
 
+  /** A new window or text size may have room for the cards that Home drew as text rows. The older call cards keep their rows until the next screen. */
+  private retryHomeCards(): void {
+    if (this.textRowsFor != null && onHome(this.textRowsFor)) this.textRowsFor = null;
+  }
+
   /** Just before a rebuild: where Home is scrolled. A build that Home's fit threw away was never on screen, so it says nothing. */
   private noteHomeScroll(): void {
     const shown = this.homeShown;
@@ -5837,6 +5842,7 @@ export class App {
     }
     this.wakeAuto();
     this.animator.redraw();
+    this.retryHomeCards();
     this.render();
   }
 
@@ -6484,6 +6490,7 @@ export class App {
         this.settings.textSize = this.settings.textSize === 100 ? 125 : this.settings.textSize === 125 ? 150 : this.settings.textSize === 150 ? 200 : 100;
         this.applyTextSize();
         this.applyStage();
+        this.retryHomeCards();
         break;
       case "reducedMotion":
         this.settings.reducedMotion = this.settings.reducedMotion === "system" ? "on" : this.settings.reducedMotion === "on" ? "off" : "system";
