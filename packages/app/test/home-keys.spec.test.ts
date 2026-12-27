@@ -102,6 +102,13 @@ class Rig {
     await flush();
     return this;
   }
+  /** A game saved at the half opens on Halftime again, over the kickoff: its Continue goes on to the request. */
+  async continueHalftime(): Promise<this> {
+    if (this.top() !== "halftime") return this;
+    this.key("Enter");
+    await flush();
+    return this;
+  }
   advise(seq: number, recommendation: unknown): Promise<this> {
     return this.take({ t: "recommendation", seq, recommendation: recommendation as Recommendation | null });
   }
@@ -542,6 +549,7 @@ describe("FS-9: each kind of request", () => {
       const step = w.send({ t: "resume", save: at.save as SaveData }).find(isStep) as Step;
       const request = step.request as DecisionRequest;
       const r = await new Rig(step).take(step);
+      await r.continueHalftime();
       const home = ["offenseCall", "defenseCall", "defense on a try"].includes(k);
       const asks = home || k === "try" || k === "continue, timeout legal";
       expect([r.screen(), r.asks()], k).toEqual([home ? HOME : request.screens[0]?.id, asks ? [request.seq] : []]);
@@ -686,6 +694,7 @@ describe("Home off", () => {
       // The switch the App has when nobody turns it on.
       Object.assign(r.h.app, { home: new HomeAdvice() });
       await r.take(step);
+      await r.continueHalftime();
       const before = [r.screen(), r.shown(), JSON.stringify(r.rows()), r.panel().map((e) => `${e.tagName} ${e.textContent}`).join("|")];
       expect(before[0]).toBe(request.screens[0]?.id);
       expect(before[3]).not.toMatch(/All calls|picks|coordinator's/i);
