@@ -11212,7 +11212,8 @@ export class App {
     // The last play sits on the stage as words, with no surface; the call sheet is the one sheet on the screen (DESIGN.md Calling screen).
     const drive = g.driveSummary == null ? null : this.driveSummaryBlock(g, g.driveSummary);
     const left = h("div", { class: "call-left" }, drive, h("section", { class: "ov-report", "aria-label": "Last play" }, playText));
-    const call = h("section", { class: `ov-menu sheet${home !== null ? " home" : ""}`, "aria-label": "Your call" }, ...out);
+    const call = h("section", { class: "ov-menu sheet", "aria-label": "Your call" }, ...out);
+    if (home !== null) call.classList.add("home");
     // GD39: before there is a game state the wide stage is the matchup itself, the coin toss in a block on it.
     if (this.wide === true && s === null)
       return [h("div", { class: "toss" }, faceoffBand(this.faceoffTeams(g.matchup), { you: g.human }), h("div", { class: "toss-block" }, this.situationPlate(g, s), call)), this.footer(true)];
