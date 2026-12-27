@@ -13,7 +13,7 @@ import type { MenuState } from "../src/ui/menu";
 import { gamePaceScreen, pauseScreen, simAheadScreen, type ScreenModel } from "../src/ui/screens";
 import type { StretchKind } from "../src/ui/stretch";
 import { answerByKeys, flush, installBrowser, isStep, playsOf, rig, scoreMoved, specOwns, specSummary, store, type Rig, type Step } from "./auto-defense-support";
-import type { FakeEl } from "./fake-dom";
+import { FakeEl, MOTION } from "./fake-dom";
 import { prepared } from "./support";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -76,6 +76,8 @@ function endOf(g: Walked, from: number, kind: StretchKind): number {
   throw new Error("no end");
 }
 
+/** data/ui/motion.json touch.rowGuardMs: how soon a second press is still the first one's double tap. */
+const TAP_GUARD_MS = MOTION.touch.rowGuardMs;
 const KEY: Readonly<Record<StretchKind, string>> = { drive: "1", quarter: "2", half: "3", game: "4" };
 /** By keys alone: Esc to the pause menu, 4, the row. */
 function start(r: Rig, kind: StretchKind): void {
@@ -257,6 +259,8 @@ describe("C4: with Defense on Auto, a stretch that ends on their snap goes on as
     expect(run(r)).not.toBeNull();
     expect(run(r)?.stretch).toBeUndefined();
     expect(r.setting()).toBe("auto");
+    // A second press, not a double tap's (below).
+    vi.advanceTimersByTime(TAP_GUARD_MS);
     r.key("a");
     expect(run(r)).toBeNull();
     expect(menuOf(r)).not.toBeNull();
@@ -354,6 +358,146 @@ describe("C7: the line after it", () => {
     expect(summary(r)).not.toBeNull();
     await answerByKeys(r);
     expect(summary(r)).toBeNull();
+  });
+});
+
+describe("a stretch that ends with a quarter shows the line score, as playing it by hand does", () => {
+  it.each([1, 4, 6])("seed %i, the 1st quarter", async (seed) => {
+    const g = simmed(seed);
+    const end = endOf(g, 0, "quarter");
+    const last = (g.steps[end] as Step).events;
+    // The last play and the quarter's end come in one step.
+    expect(last.some((e) => e.t === "endPeriod")).toBe(true);
+    expect(playsOf(last).length).toBeGreaterThan(0);
+    const periodEnd = (r: Rig): unknown => (r.game() as unknown as { periodEnd?: number | null }).periodEnd ?? null;
+    const hand = await open(g, end - 1);
+    const path = ((g.steps[end] as Step).save as SaveData).log.at(-1);
+    hand.h.call("sendAnswer", hand.game(), path);
+    await hand.reply();
+    expect(periodEnd(hand)).toBe(1);
+    const r = await open(g, 0);
+    start(r, "quarter");
+    await play(r);
+    expect(periodEnd(r)).toBe(1);
+    // The next play ends it.
+    start(r, "game");
+    for (let n = playsOf(r.game().events).length; playsOf(r.game().events).length === n; ) {
+      vi.advanceTimersByTime(50);
+      await r.reply();
+    }
+    expect(periodEnd(r)).toBeNull();
+  });
+});
+
+describe("a double tap on Take over", () => {
+  /** The play bar's Take over as a finger finds it now: down, then up `ms` later, on the button drawn at the down. */
+  const tap = (r: Rig, ms = 60): void => {
+    const app = r.h.app as unknown as { root: { rail: FakeEl } };
+    // The bar is all this looks at: the phone's own drawing is stubbed.
+    Object.assign(app, { phoneChrome: () => ({ left: 0, width: 390, bandBottom: 60, stripBottom: 100, height: 844 }), railPlay: null, phoneStrip: () => new FakeEl("div"), measureThisPlay: () => undefined });
+    r.h.call("renderPhoneRail");
+    const b = app.root.rail.all().find((e) => e.has("bar-btn") && e.textContent === "Take over");
+    if (b === undefined) throw new Error("no Take over button");
+    b.fire("pointerdown", { pointerType: "touch" });
+    vi.advanceTimersByTime(ms);
+    b.click();
+  };
+  const ways = [
+    ["A", (r: Rig) => r.key("a")],
+    ["the play bar", (r: Rig) => tap(r, 20)],
+  ] as const;
+
+  for (const [how, press] of ways) {
+    it(`by ${how}: the second of two quick presses leaves Defense on Auto, and a later one flips it`, async () => {
+      const f = need((q) => q.kind === "defenseCall");
+      const r = await open(f.g, f.i, { defense: "played" });
+      start(r, "game");
+      (r.h.app["settings"] as unknown as { defense: string }).defense = "auto";
+      press(r);
+      expect(run(r)?.stretch).toBeUndefined();
+      // Two more, each quick after the last.
+      for (let i = 0; i < 2; i++) {
+        vi.advanceTimersByTime(120);
+        press(r);
+        expect(r.setting()).toBe("auto");
+        expect(store.get("clipboard-football.settings") ?? "").not.toContain('"played"');
+      }
+      vi.advanceTimersByTime(TAP_GUARD_MS);
+      press(r);
+      expect(r.setting()).toBe("played");
+    });
+
+    it(`by ${how}: the same when the worker's answer comes between the presses`, async () => {
+      const f = need((q, g, i) => q.kind === "offenseCall" && [1].every((n) => specOwns(reqOf(g, i + n) ?? q)));
+      const r = await open(f.g, f.i, { defense: "auto" });
+      start(r, "game");
+      vi.advanceTimersByTime(50);
+      expect(r.sent).toHaveLength(1);
+      press(r);
+      expect(run(r)?.stretch?.taken).toBe(true);
+      // A slow answer: the presses are far apart, but the second still meant the stretch.
+      vi.advanceTimersByTime(900);
+      await r.reply();
+      expect(run(r)).not.toBeNull();
+      expect(run(r)?.stretch).toBeUndefined();
+      vi.advanceTimersByTime(20);
+      press(r);
+      expect(r.setting()).toBe("auto");
+      vi.advanceTimersByTime(TAP_GUARD_MS);
+      press(r);
+      expect(r.setting()).toBe("played");
+    });
+  }
+
+  it("by A when the call is his: the second press doesn't flip Defense on the calling screen either", async () => {
+    const f = need((q) => q.kind === "offenseCall");
+    const r = await open(f.g, f.i, { defense: "auto" });
+    start(r, "game");
+    r.key("a");
+    vi.advanceTimersByTime(120);
+    r.key("a");
+    expect(menuOf(r)).not.toBeNull();
+    expect(r.setting()).toBe("auto");
+  });
+
+  it("a finger already down when Auto's button appears doesn't count, however long it stays", async () => {
+    const f = need((q) => q.kind === "defenseCall");
+    const r = await open(f.g, f.i, { defense: "played" });
+    start(r, "game");
+    (r.h.app["settings"] as unknown as { defense: string }).defense = "auto";
+    r.key("a");
+    tap(r, TAP_GUARD_MS + 50);
+    expect(r.setting()).toBe("auto");
+  });
+});
+
+describe("the stretch's line goes once a play runs after it", () => {
+  it("Auto's drive after a stretch shows its own summary, never the stretch's score", async () => {
+    const f = need((q, g, i) => {
+      const end = endOf(g, i, "quarter");
+      return q.kind === "offenseCall" && q.state?.period === 1 && specOwns(reqOf(g, end) ?? q);
+    });
+    const r = await open(f.g, f.i, { defense: "auto" });
+    start(r, "quarter");
+    const n = endOf(f.g, f.i, "quarter") - f.i;
+    for (let i = 0; i < n; i++) {
+      vi.advanceTimersByTime(50);
+      await r.reply();
+    }
+    expect(run(r)?.stretch).toBeUndefined();
+    expect(summary(r)).not.toBeNull();
+    let drive: (Parameters<typeof specSummary>[0] & { team: Team }) | null = null;
+    const plays = playsOf(r.game().events).length;
+    for (let i = f.i + n + 1; r.game().menu === null && r.top() === "game"; i++) {
+      vi.advanceTimersByTime(400);
+      await r.reply();
+      drive = ((f.g.steps[i] as Step | undefined)?.endedDrive as typeof drive | undefined) ?? drive;
+    }
+    expect(playsOf(r.game().events).length).toBeGreaterThan(plays);
+    expect(summary(r)).toBeNull();
+    expect(drive).not.toBeNull();
+    const d = drive as unknown as Parameters<typeof specSummary>[0] & { team: Team };
+    expect(r.summary()).toBe(`${(f.g.steps[0] as Step).matchup[d.team].nickname} drive|${specSummary(d)}`);
   });
 });
 

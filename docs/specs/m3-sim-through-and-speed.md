@@ -82,12 +82,12 @@ As a run on Auto, with these differences:
 - **Halftime** opens only when the stretch ends there.
 - **Keys:** A Take over, S Speed, Space Skip. Phone play bar: Speed, Skip, Take over. Esc, L and M do nothing, as on Auto.
 
-**Take over** ends the stretch: the first unanswered request is his. It doesn't change the Defense setting. If that request is Auto's, the Auto run carries on and Take over then works as it does today.
+**Take over** ends the stretch: the first unanswered request is his. It doesn't change the Defense setting. If that request is Auto's, the Auto run carries on and Take over then works as it does today, but a press within `touch.rowGuardMs` (300 ms) of the stretch ending does nothing, by key or touch, so a double tap can't flip Defense (ruled 2026-12-27).
 
 ### After it
 
 - He lands on the next call, Halftime or Final, whichever the stretch reached.
-- On the calling screen the drive summary's slot shows the stretch until he answers a request. One drive: the drive summary, for either team. Otherwise label `Simmed`, text `42 plays. Herons 10, Otters 3.`, the points being those scored in the stretch.
+- On the calling screen the drive summary's slot shows the stretch until he answers a request or a play runs after it. Its plays and points are out of date by then, so the summary of the drive Auto played takes its place (ruled 2026-12-27). One drive: the drive summary, for either team. Otherwise label `Simmed`, text `42 plays. Herons 10, Otters 3.`, the points being those scored in the stretch.
 - The box score, player stats, game log, drives and win probability chart include every simmed play and don't mark it as simmed. Marking would need a save change.
 - Same call and Earlier call offer the coach's last calls, because those are the calls the team made. Seconds per call aren't logged for simmed calls.
 

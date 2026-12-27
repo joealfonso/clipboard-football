@@ -1243,6 +1243,8 @@ export class App {
   private routeFadeAt: number | null = null;
   /** When the stacked calling screen appeared (after its return motion), for the misfire guard (Decision 9). */
   private callingAt = 0;
+  /** When the last stretch ended, or a press since that was still meant for it: A and Take over take a press that starts `touch.rowGuardMs` later. */
+  private stretchEndedAt = -Infinity;
   /** The tile a finger holds (stacked, touch), or null. */
   private heldKey: string | null = null;
   /** The main menu's row a finger holds (touch), or null: its highlight and arrow show while it is held (clipboard spec CL11). */
@@ -4714,7 +4716,11 @@ export class App {
           pre = [];
           // A run-off the request's snapshot already showed before the snap isn't counted down again.
           const cut = run !== null && !this.bigPlay(g, ev);
+          // A play after a stretch puts its summary out of date.
+          if (run?.stretch === undefined) g.simmed = null;
           if (run?.stretch !== undefined) run.stretch.undrawn = cut ? ev : null;
+          // The next play ends the last quarter's line score (not cutToPlay, which draws a stretch's last play again after its quarter has ended).
+          if (cut) g.periodEnd = null;
           if (cut) this.cutToPlay(g, ev, run?.stretch !== undefined);
           else if (g.shownPending !== key) await this.animate(g, ev, runoff, prev);
           // Shown already while a request was pending: its moment fires now, from the committed result.
@@ -4942,6 +4948,7 @@ export class App {
     if (run == null) return;
     this.stopRun(g);
     if (run.stretch !== undefined) {
+      this.stretchEndedAt = performance.now();
       if (run.stretch.undrawn !== null) this.cutToPlay(g, run.stretch.undrawn);
       const rules = this.driveRules();
       g.simmed = rules === null ? null : stretchSummary(run.stretch, g.events, run.drive, { home: g.matchup.home.nickname, away: g.matchup.away.nickname }, rules, g.human);
@@ -4986,8 +4993,13 @@ export class App {
   }
 
   /** A, and the play bar's Take over: a request on hold goes back to him; one on screen that is Auto's now starts a run. */
-  private switchDefense(): void {
+  private switchDefense(pressedAt = performance.now()): void {
     if (this.game?.run?.stretch !== undefined) return this.takeOver(this.game);
+    // The second of two quick presses was meant for the stretch that just ended: Defense stays. Each one ignored starts the guard again.
+    if (pressedAt - this.stretchEndedAt < (this.motion?.touch.rowGuardMs ?? 0)) {
+      this.stretchEndedAt = pressedAt;
+      return;
+    }
     this.flipDefense();
     const auto = this.settings.defense === "auto";
     this.status = auto ? "Defense: Auto." : "Defense: Played. You have it from the next dead ball.";
@@ -5010,7 +5022,6 @@ export class App {
    * drawing, most of the page's time a play (docs/PERF.md, Sim ahead), so only its last play gets one (endRun).
    */
   private cutToPlay(g: GameView, ev: PlayEvent, spotOnly = false): void {
-    g.periodEnd = null;
     this.previewKey = "";
     this.previewFrame = null;
     g.framePossession = ev.before.possession;
@@ -7515,7 +7526,11 @@ export class App {
       if (run !== null) {
         const take = h("button", { class: "bar-btn", type: "button" }, "Take over");
         // Pressed once, he has the next request; a second tap must not hand it back.
-        if (this.canTakeOver()) take.addEventListener("click", () => this.switchDefense());
+        if (this.canTakeOver()) {
+          let down: number | undefined;
+          take.addEventListener("pointerdown", () => (down = performance.now()));
+          take.addEventListener("click", () => this.switchDefense(down));
+        }
         else take.setAttribute("aria-disabled", "true");
         playBar.append(take);
       }
