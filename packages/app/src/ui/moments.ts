@@ -3,7 +3,7 @@
 // whistle frame, where its banner sits and how far along each part of it is at a time. Nothing
 // here decides anything about the play: every field read is the PlayEvent the loop committed.
 
-import { readDetail, type PlayEvent, type Team } from "../engine/types";
+import { besideOf, readDetail, type PlayEvent, type Team } from "../engine/types";
 import { clockText, gainOf, other, yardLineText } from "./text";
 import { newFirstDown, playEnd, playStood } from "./topbar";
 import type { Moments } from "./templates";
@@ -43,6 +43,8 @@ export interface StandoutWho {
   /** The plate's strip ("Speed 94"); absent: the block alone. */
   readonly ratingLabel?: string;
   readonly value: number;
+  /** Whose mark the plate goes beside when it isn't his own (`besideOf`). */
+  readonly beside?: string;
   /** The project's surname, on his plate in place of "STANDOUT" (docs/specs/m5-your-guy-design.md, In your games); nobody else has one. */
   readonly called?: string;
   /** The first of his star plays the player sees: its strip says so and it holds like a touchdown. */
@@ -163,12 +165,14 @@ export function standoutOf(ev: PlayEvent): StandoutWho | null {
   const s = ev.standout ?? readDetail(ev.play).standout;
   if (s === undefined) return null;
   const named = s as { readonly name?: unknown; readonly ratingLabel?: unknown };
+  const beside = besideOf(s.kind, readDetail(ev.play).participants);
   return {
     player: s.player,
     number: s.number,
     value: s.value,
     ...(typeof named.name === "string" && named.name !== "" ? { name: named.name } : {}),
     ...(typeof named.ratingLabel === "string" && named.ratingLabel !== "" ? { ratingLabel: named.ratingLabel } : {}),
+    ...(beside === undefined ? {} : { beside }),
   };
 }
 

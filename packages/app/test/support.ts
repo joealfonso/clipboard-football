@@ -2,6 +2,8 @@
 // requests by walking their screens, and a whole game played through the worker Session.
 
 import { loadGameData } from "../../../scripts/game/data";
+import { prepareGame } from "../../sim/src/loop/play";
+import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../src/engine/playSettings";
 import type { FromWorker } from "../src/engine/protocol";
 import { Session, prepare, type Prepared } from "../src/engine/session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, Team } from "../src/engine/types";
@@ -15,10 +17,15 @@ export function prepared(): Prepared {
 
 let late: Prepared | null = null;
 
-/** The same, with a human defense asked after the run-off (GameKit.lateDefense). */
+/** The same as the games were recorded: a human defense asked after the run-off (GameKit.lateDefense), and no deep ball. */
 function preparedLate(): Prepared {
-  const p = prepared();
-  late ??= { ...p, kit: { ...p.kit, lateDefense: true } };
+  if (late === null) {
+    const p = prepared();
+    const { data } = p.kit;
+    const { standouts } = data.engine;
+    const before = { ...data, engine: { ...data.engine, standouts: { ...standouts, kinds: standouts.kinds.filter((k) => k.id !== "deepBall") } } };
+    late = { ...p, kit: { ...prepareGame(before, { standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }), lateDefense: true } };
+  }
   return late;
 }
 
@@ -66,7 +73,7 @@ export interface Played {
 
 /**
  * The games as they were before the player's defense was asked ahead of the run-off
- * (docs/specs/m2-defensive-timeouts.md). The drawing tests name plays by seed and number and compare
+ * (docs/specs/m2-defensive-timeouts.md) and before a quarterback's deep ball (docs/specs/m5-qb-star-play.md). The drawing tests name plays by seed and number and compare
  * them with drawings captured from older trees, so they keep these games; everything else plays playGame's.
  */
 export function playRecordedGame(seed: number, human: Team, salt = 0): Played {

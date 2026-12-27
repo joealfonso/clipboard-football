@@ -4,41 +4,41 @@
  "dataSha256": {
   "data/coach/staff.json": "39568f376646d4056afdab4a9677543bcb38da8155c724dc61fe5c09b3dd70cc",
   "data/recommend/config.json": "5a8fec0254a95d23d4f5188498aa16e4222a5d62fb4f26a8c69246e14897c16d",
-  "data/recommend/reasons.json": "934879755ad1feac98dd67cd518923cf619dc0bede7083482c1aec83d6725d30"
+  "data/recommend/reasons.json": "33224ebb6590b2907a2dbafc5a3342cc37828f02422c7d5e44c0c765038d1530"
  },
  "leagueSeed": 2026,
  "medianRating": 65,
- "seconds": 3374,
+ "seconds": 2677,
  "jobs": 4,
  "machine": "linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0",
  "difference": {
   "n": 2000,
-  "sum": 6291,
-  "sumSquares": 715983
+  "sum": 8252,
+  "sumSquares": 790722
  },
  "arms": [
   {
    "rating": 30,
    "margin": {
     "n": 4000,
-    "sum": 12646,
-    "sumSquares": 1022462
+    "sum": 14709,
+    "sumSquares": 1113077
    }
   },
   {
    "rating": 65,
    "margin": {
     "n": 4000,
-    "sum": 14038,
-    "sumSquares": 1122796
+    "sum": 18335,
+    "sumSquares": 1263159
    }
   },
   {
    "rating": 95,
    "margin": {
     "n": 4000,
-    "sum": 13677,
-    "sumSquares": 1148783
+    "sum": 17409,
+    "sumSquares": 1303757
    }
   }
  ],
@@ -48,8 +48,8 @@
    "to": 65,
    "change": {
     "n": 4000,
-    "sum": 1392,
-    "sumSquares": 997354
+    "sum": 3626,
+    "sumSquares": 1016426
    }
   },
   {
@@ -57,8 +57,8 @@
    "to": 95,
    "change": {
     "n": 4000,
-    "sum": 1031,
-    "sumSquares": 1141675
+    "sum": 2700,
+    "sumSquares": 1175810
    }
   },
   {
@@ -66,14 +66,14 @@
    "to": 95,
    "change": {
     "n": 4000,
-    "sum": -361,
-    "sumSquares": 953677
+    "sum": -926,
+    "sumSquares": 993970
    }
   }
  ],
  "faults": {
   "games": 16000,
-  "answers": 2856401,
+  "answers": 2863301,
   "rejected": 0,
   "simError": 0,
   "cannotFieldUnit": 0,
@@ -81,133 +81,133 @@
  },
  "counts": {
   "average": {
-   "answers": 352154,
+   "answers": 351909,
    "games": 2000,
-   "points": 43094,
-   "punts": 8489,
-   "fieldGoalTries": 3754,
-   "twoPointTries": 357,
-   "turnovers": 2238,
-   "sacksTaken": 5403,
+   "points": 42867,
+   "punts": 8512,
+   "fieldGoalTries": 3699,
+   "twoPointTries": 348,
+   "turnovers": 2251,
+   "sacksTaken": 5405,
    "timeouts": 6659,
-   "calls.1": 58002,
-   "passes.1": 29128,
-   "calls.2": 44641,
-   "passes.2": 27586,
-   "calls.3": 28403,
-   "passes.3": 23580,
-   "fourthDowns": 15766,
-   "calls.4": 3309,
-   "passes.4": 2434,
-   "fourthDownGo": 3309
+   "calls.1": 57918,
+   "passes.1": 29080,
+   "calls.2": 44548,
+   "passes.2": 27493,
+   "calls.3": 28404,
+   "passes.3": 23592,
+   "fourthDowns": 15782,
+   "calls.4": 3346,
+   "passes.4": 2463,
+   "fourthDownGo": 3346
   },
   "recommendation": {
-   "answers": 357147,
-   "advised": 328551,
-   "reason.offense.personnel": 67409,
-   "reason.try.situation": 5449,
-   "reason.defense.personnel": 74252,
-   "reason.kickOrGo.situation": 28149,
-   "reason.kickOrGo.expectedPoints": 2969,
-   "reason.clock.timeoutShare": 3280,
-   "reason.clock.tempoWindow": 2174,
-   "reason.clock.kneelShare": 493,
+   "answers": 358468,
+   "advised": 329664,
+   "reason.offense.personnel": 67770,
+   "reason.try.situation": 5823,
+   "reason.defense.personnel": 75056,
+   "reason.kickOrGo.situation": 27909,
+   "reason.defense.matchup": 27605,
+   "reason.defense.situation": 33232,
+   "reason.clock.timeoutShare": 3251,
+   "reason.clock.tempoWindow": 2175,
    "games": 2000,
-   "points": 49920,
-   "punts": 6874,
-   "fieldGoalTries": 4161,
-   "twoPointTries": 56,
-   "turnovers": 2402,
-   "sacksTaken": 6839,
-   "timeouts": 3336,
-   "calls.1": 62330,
-   "passes.1": 38849,
-   "calls.2": 47007,
-   "passes.2": 37770,
-   "calls.3": 28390,
-   "passes.3": 26026,
-   "fourthDowns": 15494,
-   "reason.offense.matchup": 43292,
-   "reason.offense.situation": 11926,
-   "reason.defense.matchup": 27718,
-   "calls.4": 4218,
-   "fourthDownGo": 4218,
-   "passes.4": 3072,
-   "reason.defense.situation": 32931,
-   "reason.clock.kneelOut": 1041,
-   "reason.try.lateChart": 177,
-   "reason.clock.spikeShare": 10
+   "points": 52040,
+   "punts": 6737,
+   "fieldGoalTries": 4011,
+   "twoPointTries": 50,
+   "turnovers": 2413,
+   "sacksTaken": 6704,
+   "timeouts": 3307,
+   "calls.1": 62625,
+   "passes.1": 39096,
+   "calls.2": 46878,
+   "passes.2": 37576,
+   "calls.3": 28170,
+   "passes.3": 25804,
+   "fourthDowns": 15312,
+   "reason.offense.matchup": 42758,
+   "reason.offense.situation": 12012,
+   "reason.kickOrGo.expectedPoints": 3058,
+   "reason.clock.kneelShare": 456,
+   "calls.4": 4323,
+   "fourthDownGo": 4323,
+   "passes.4": 3156,
+   "reason.clock.kneelOut": 1005,
+   "reason.try.lateChart": 160,
+   "reason.clock.spikeShare": 14
   }
  },
  "slice": [
   {
    "seed": 3000001,
    "digests": {
-    "average": "6b41d86897d845bebc7de0b95b790ca4403872b6e00b9f0a5b431b548fe7cbaa",
-    "recommendation": "9ed0590ba164315ccf3a4f3aec317500abeffd1dfc3f78986895d3b4efa659e1"
+    "average": "7bb622bfc234f473a3b53abb2772b4995b742e417a517d6994a61e684ad0cf76",
+    "recommendation": "e20ee9beace87764ecb229d6dc857af74dd49b8f19b174d2f5cf6e779924a1fe"
    }
   },
   {
    "seed": 3000002,
    "digests": {
-    "average": "dea4367efa66dc7a7015692984dcfa702f8f1d7b29d0d77800ac648987798f1e",
-    "recommendation": "72e8cef3496a6f1bcb3bb11b0979e78d08f1a2f1731ee46cde5178fb2078bfb9"
+    "average": "bc1c5ae85622dd996f84a2dfb6ff2ddda9bf5870f42b652361f000c7a8ad9f19",
+    "recommendation": "52913490d21eb1c59742b6885dbfe644ef49e13ef3cdfd4fc032acc6123158e4"
    }
   },
   {
    "seed": 3000003,
    "digests": {
-    "average": "cf3115aa30bcf965eadc89c3e7cb5b52b6496d492716467247df2d19df0d31da",
-    "recommendation": "5121a4dfff055b8cf9026f904742173709fafc0cdbdb651d164e16f68a5ed291"
+    "average": "dd15d43a976dc6cdb1a5f52b54ad9ca7098df233b3d440ff06af8efe4252686d",
+    "recommendation": "8d2ae80317570b3f9051369ae148f165f5f4dfdbbde8f33cf02ba164d41207f0"
    }
   },
   {
    "seed": 3000004,
    "digests": {
-    "average": "277257017ebfe047f1aa0e9ef7e2fe36f1d59d540c09eb87dc4d3e19159d57f2",
-    "recommendation": "ce11eb1cda8902fe761bb63e13d6a1798557257f7a49c2823b61260114ebc40c"
+    "average": "3902cdd492d2781257908b00c7b66230e8b12a8baa37b9d87d865d0daac38aa2",
+    "recommendation": "c98af2aaab1152db5f25ee974687261512fd41f619085291ac843b66c82d59d8"
    }
   },
   {
    "seed": 3000005,
    "digests": {
-    "average": "1f9b38dedff937f0b09218c5b86d9894e242eb66bd6d39c385a4f9d40e7a4643",
-    "recommendation": "7818dbd7568a8a20c6e3f875362badda70a40b959f918ed50693271183ad722a"
+    "average": "3a48affe3fe22d928bd6b0940ca55109fde3e196a08a9d0bcf97f12641a962f3",
+    "recommendation": "e79a786745111019fe01d78440cf582298ff6e436d4a15d829f57f4f2e6f294b"
    }
   },
   {
    "seed": 3000006,
    "digests": {
-    "average": "7ab72adf2fb12279ac9536e80d7dc5d62785a851a8dbfa8ea03fe5dd97fe9865",
-    "recommendation": "492932e16ccc18612fed8f2932e73042d4f1127aaf6b2fdf39b3288847362087"
+    "average": "74ab12e02a283786ea288a29afa432853c121d56b4d7afd28b6b5ca219cbebe7",
+    "recommendation": "7cf576531ddea4d9569d44159f526c0a132cf8732eefac684a5e1bf372760513"
    }
   },
   {
    "seed": 3000007,
    "digests": {
-    "average": "816fe26c22df3434e50c722a2bfe51fde79163ab4091b0e0ed359a8902d4ce23",
-    "recommendation": "83ee254f9b0bb2570cbb4ac7b6145e58864dc5c19bf305338e8791a5004112c8"
+    "average": "948156debba7a44e267271c05871b932a8b6287401259b8309263902608405d4",
+    "recommendation": "96cbdd94a73b341808f98d38e20a99f8d5eb56035d92b3be63fe8987ac553ff9"
    }
   },
   {
    "seed": 3000008,
    "digests": {
-    "average": "afe46f9dbd3d0972d5286213174a63361c2d8816f3ce5b1b554382406fa372ca",
-    "recommendation": "d1af49553c6bb677ff45bca1d20e6b1868286861d8e58ca13ec56d478bc38ab0"
+    "average": "7acc65dddcaa1738efb0f2e0a81988d60ee538c498f77a8a93f5a64e22853853",
+    "recommendation": "4016dd6b3abec8522a2fc4fa70ae09001ceebdf029db38427d1c97b7f7cac03e"
    }
   },
   {
    "seed": 3000009,
    "digests": {
-    "average": "bfbdc1ad9a4569fd2f13f134162e0e6be9f1f7d1118b5444ffbfd872dd848879",
-    "recommendation": "558e59898b67b4e5dccd891662b8426ee72fd920a9709709e4f2f76d9232a0b0"
+    "average": "d8832349d2b79ad1c6be9a851f625b836a8d5ba4aa0a5e792a9d27320927d009",
+    "recommendation": "d72d9a802cafdbe8b68f67b5e929d3eb61b1f617aaa9037f51235c0a57bf8f73"
    }
   },
   {
    "seed": 3000010,
    "digests": {
-    "average": "6b1bfc38af7f0c8528b9bcf221d8c6d38f69154d7375875873405d3a52070a88",
-    "recommendation": "9f750ae1893c6987ec3f069f68116c4c907a336573b5669b3edce0322d2d74a3"
+    "average": "e23ceaa835140c89cbf76fef786175aa138b84e7c7fcd205c4a1d03c631b40c1",
+    "recommendation": "8209a81596d1e68929401ded8779b0d268935792d665903316d2e56d51a4b28a"
    }
   }
  ]
