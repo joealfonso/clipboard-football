@@ -7,7 +7,8 @@
 // Every decision is first made by the wrapped coach, with its own draws. The layer draws nothing
 // unless it changes that decision, so a game with no reported change is byte-identical to the same
 // game without the layer. It acts through the team's policies, and the loop never asks a human
-// team's coach for a call or a timeout; tempo (a human's Normal) passes through.
+// team's coach for a call or a timeout; tempo (a human's Normal) passes through. The app does when he
+// hands calls over (coachAnswer in packages/app/src/engine/session.ts), for every rule but R2.
 
 import type { ClockRuleId, ClockSense, ClockState } from "../../../shared/src/franchise";
 import type { CoachView, GameData, Situation } from "../../../shared/src/types";

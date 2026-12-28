@@ -206,7 +206,7 @@ export function bannerCovers(source: string, text: string): boolean {
 
 /**
  * When the whistle hold ends, in timeline ms: the larger of the play's own hold (its `total`) and
- * the moment's minimum from the whistle. Timeline ms run at the speed setting, so 2x halves it.
+ * the moment's minimum from the whistle. The hold runs at the speed setting up to playSpeeds.holdCap, so 2x halves it.
  */
 export function momentEnd(tl: { readonly liveEnd: number; readonly total: number }, m: Moment): number {
   return Math.max(tl.total, tl.liveEnd + m.minHoldMs);

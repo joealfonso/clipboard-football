@@ -93,7 +93,7 @@ He can't get hurt while he is your guy (Joseph, 2026-12-25). His screen says so 
 | Already 1st | M off: "already first" |
 | Position not changed | A off: "already automatic" |
 | Only one man there | M off: "no one else at K" |
-| Game in progress | M and A off: "finish or quit your game first" |
+| Game in progress | M and A off: "finish your game first" |
 | Eliminated, or season over | M and A off: "your season is over" |
 | Moved above an injured man | "No change until A. Cole is back." |
 | Too few healthy | Depth: "Plays hurt". Status: "Only 2 healthy safeties, and 3 play. He plays below his ratings." |

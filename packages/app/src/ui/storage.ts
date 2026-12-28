@@ -38,7 +38,8 @@ export function loadSettings(): Settings {
       textSize: [100, 125, 150, 200].includes(v.textSize as number) ? (v.textSize as TextSize) : DEFAULT_SETTINGS.textSize,
       reducedMotion: v.reducedMotion === "on" || v.reducedMotion === "off" ? v.reducedMotion : "system",
       markLabels: v.markLabels === "all" || v.markLabels === "none" ? v.markLabels : "involved",
-      speed: v.speed === "2x" || v.speed === "skip" ? v.speed : "1x",
+      // Its shape only: the steps load with the game data, and the app drops a speed that isn't one then (knownSpeed).
+      speed: v.speed === "skip" || (typeof v.speed === "string" && /^\d+(\.\d+)?x$/.test(v.speed)) ? v.speed : "1x",
       labelContent:
         v.labelContent === "number" || v.labelContent === "rating"
           ? v.labelContent

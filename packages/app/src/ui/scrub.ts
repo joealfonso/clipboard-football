@@ -2,6 +2,8 @@
 // markers from a timeline, the map between track x and t, and the step and jump math. No DOM.
 // It reads only facts the timeline already carries (decision 5) and decides nothing.
 
+import type { SpeedSetting } from "./screens";
+import { speedFactor } from "./speed";
 import type { Timeline } from "./timeline";
 
 /** Sizes and steps (DESIGN.md Layout, the scrub bar; PS11, PS12). */
@@ -104,8 +106,8 @@ export function replayFrom(tl: Pick<Timeline, "setAt" | "total">, t: number): nu
 }
 
 /** Replay's speed (decision 9): the speed setting, and Skip replays at 1x. */
-export function replaySpeed(speed: "1x" | "2x" | "skip"): number {
-  return speed === "2x" ? 2 : 1;
+export function replaySpeed(speed: SpeedSetting): number {
+  return speedFactor(speed);
 }
 
 /** The slider's text (PS12): "{readout}, {n}% through the play". */

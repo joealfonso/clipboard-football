@@ -195,13 +195,13 @@ Same seeds and real seasons as the calibration (2016-2023), which itself stays o
 
 ### Franchise
 
-The training and centering rows were measured before the sack and interception credit change of the same day (docs/DECISIONS.md, "Sack credit and the order of the drills"), which names players and changes no score. Balance was played again after it, with clock sense on: all 13 rows pass with styles on and with styles off, with star plays +6.3% and +6.8% over all off. So does `leaders.ts check` (clock sense on, styles off): the top interception total is 11 (at most 13) and the top sack total 24 (at most 28).
+Balance, the leaders and training were played again on 2026-12-28 with the quarterback's deep ball in (docs/specs/m5-qb-star-play.md), which adds star plays. The centering and soak rows are from before it. All 13 balance rows pass in each of the four ways: with styles, star plays are +6.2% over all off with clock sense on and +6.5% with it off; without styles, +7.9% and +6.7%. `leaders.ts check` passes (clock sense on, styles off): the top interception total is 10 (at most 13) and the top sack total 25 (at most 28), and the medians are 8 and 19.5.
 
 | Check | Off | On |
 |---|---|---|
 | Balance, 13 rows, seeds 1 to 20 (balance.ts) | all pass | all pass |
 | Training T3.1 and T3.2, seeds 1 to 20 | pass, pass | pass, pass |
-| Star plays with training over without (allowed 0 to +70%) | +36.7% | +36.9% |
+| Star plays with training over without (allowed 0 to +70%) | +36.7%, before the deep ball | +35.8% |
 | Standout centering, 96 leagues, furthest mean factor from 1 | 1.0006 | 1.0010 |
 | Same with training | 1.0002 | 1.0003 |
 | 100-franchise soak, default settings | 100 champions, 0 violations | 100 champions, 0 violations |

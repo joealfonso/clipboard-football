@@ -131,8 +131,12 @@ export type ToWorker =
   /** Read only: what a save holds, for the main menu (answered with savePeek; the worker's game is untouched). */
   | { readonly t: "peekSave"; readonly save: unknown }
   | { readonly t: "answer"; readonly answer: DecisionAnswer }
-  /** Defense on Auto (docs/specs/m2-auto-defense.md): the worker chooses the answer to request `seq`, then takes it as `answer`. */
-  | { readonly t: "autoAnswer"; readonly seq: number }
+  /**
+   * The coach answers for the player: the worker chooses the answer to request `seq`, then takes it as
+   * `answer`. Only the requests Defense on Auto owns (docs/specs/m2-auto-defense.md), unless `stretch`:
+   * then any request, for a stretch he handed over (docs/specs/m3-sim-through-and-speed.md).
+   */
+  | { readonly t: "autoAnswer"; readonly seq: number; readonly stretch?: boolean }
   /**
    * M3 recommendations: the coordinator's advice on pending request `seq`, of the game whose step the
    * worker sent last (quick play's `step` or a franchise's `userGame`). Read only: the game, its
@@ -186,9 +190,13 @@ export type FranchiseRequest =
   | { readonly op: "startUserGame" }
   | { readonly op: "answerUserGame"; readonly answer: DecisionAnswer }
   /** `autoAnswer` for the user's franchise game. */
-  | { readonly op: "autoAnswerUserGame"; readonly seq: number }
+  | { readonly op: "autoAnswerUserGame"; readonly seq: number; readonly stretch?: boolean }
   /** Drops the user's game in progress; it can be started again or simmed. */
   | { readonly op: "abandonUserGame" }
+  /**
+   * One game of the open week or round. The user's game in progress goes on from its last saved answer, with
+   * the coach's answers (docs/specs/m3-sim-through-and-speed.md, Franchise); if it can't (`failed`), it stays there.
+   */
   | { readonly op: "simGame"; readonly gameId: string }
   /** The open week's games (the open round's in the playoffs), the user's too with includeUser. */
   | { readonly op: "simWeek"; readonly includeUser: boolean }
@@ -397,7 +405,7 @@ export type FranchiseReply =
       readonly seed?: number;
       /** F13: the drive in progress, as quick play's `step` carries it (session.ts openDrive). */
       readonly drive?: OpenDrive | null;
-      /** The other team's drive this step closed, as quick play's `step` carries it. */
+      /** The drive this step closed, as quick play's `step` carries it. */
       readonly endedDrive?: Drive | null;
       /** M5: the injuries and returns of the events this step carries (`play` indexes the whole game's events); a resumed step's are the game's so far. Absent with injuries off. */
       readonly injuries?: readonly InjuryNotice[];
@@ -438,7 +446,7 @@ export type FromWorker =
        * null when no drive is open (before a drive's first snap, kicks, tries, the end of a half).
        */
       readonly drive?: OpenDrive | null;
-      /** The other team's box score drive this step closed (the drive summary), else null. A resumed step's: the latest ended drive, when it is theirs. */
+      /** The other team's box score drive this step closed (the drive summary), or either team's when it answers a `stretch`; else null. A resumed step's: the latest ended drive, when it is theirs. */
       readonly endedDrive?: Drive | null;
     }
   | { readonly t: "answerError"; readonly code: string; readonly message: string }

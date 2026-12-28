@@ -1399,11 +1399,6 @@ html[data-stage="wide"] .hub-standing {
   align-items: baseline;
   gap: 4px 20px;
 }
-html[data-stage="wide"] .hero > .sf-body > .status {
-  margin: 0 0 8px;
-  font-size: calc(17px * var(--text-scale));
-  color: var(--chalk);
-}
 html[data-stage="wide"] .hub-standing > .hub-title {
   margin: 0;
   font-size: calc(56px * var(--text-scale));
