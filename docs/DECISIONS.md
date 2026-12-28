@@ -3463,6 +3463,7 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Result with styles on: no gate passes with clock sense off and fails with it on. Timeouts per team-game are 3.372 (real 3.665, tolerance 0.3), so they pass by 0.007. H6's gain against a run-first opponent falls from 0.8 to 0.1 standard errors and still counts as a pass. Nothing was tuned. All values: docs/CLOCK_REPORT.md, "With coach styles on".
 - The season leaders check ran again with clock sense on (2026-12-27), because the layer changes its games: every row passes, with nothing tuned. The interception leader's median is 7.5 and the most 11; the sack leader's 19 and 24. The "only" check runs under "Sack credit and the order of the drills" were without clock sense. Coach styles are off in both.
 - A restarted game is said on the season hub (clock sense's C14) and again as the game starts (the save fixes' R1). Sim ahead (PR 102) built the same line on the hub and on Pregame, over the choices, until his first answer; the merge keeps that one and drops this branch's (lead, 2026-12-28).
+- On the wide stage every other hub message sits over your season too, above that line: at 1280 x 720 seven rows fill the dock, and the status line was drawn over the last one (GD45).
 
 ## Windows checkouts (2026-12-25)
 
