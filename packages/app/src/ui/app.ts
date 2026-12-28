@@ -30,6 +30,7 @@ import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB
 import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
 import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
 import { ClickPicker, clickPicks } from "./click";
+import { closeButton, closeButtonOf, drawnRows, fitHeadLines, hasClose, headLine } from "./close";
 import { SAVE_WONT_OPEN } from "./backupText";
 import { BackupFlow, fitBackupFoot, type BackupOverlay } from "./backupFlow";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
@@ -338,7 +339,7 @@ import type { SplashCall } from "./splashSim";
 export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
   ["Pick a row", "Tap it"],
   ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
-  ["Go back", "Tap Back, or use your phone's back gesture or button"],
+  ["Go back", "Tap Close or Back, or use your phone's back gesture or button"],
   ["Pause", "Tap Menu at the top right"],
   ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
   ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
@@ -356,7 +357,7 @@ export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
  */
 export const CONTROL_KEYS: readonly (readonly [string, string])[] = [
   ["1-7", "Pick the numbered row"],
-  ["Esc, Backspace", "Back one menu; on a first screen, the pause menu"],
+  ["Esc, Backspace", "Close or go back one screen. On the first call screen and the franchise hub, open the menu"],
   ["T", "Timeout (first screen only)"],
   ["D", "Last play details"],
   ["Space, Enter", "Continue; during the animation, skip to the end"],
@@ -1088,10 +1089,10 @@ function inkKey(ink: FieldInk): string {
   return JSON.stringify([ink.O.fill, ink.O.ring, ink.X.fill, ink.X.ring]);
 }
 
-/** The legend key or Esc Menu button `el` is or sits in, outside an inert screen; else null. */
+/** The legend key, Esc Menu or Close button `el` is or sits in, outside an inert screen; else null. */
 function legendButtonOf(el: unknown): HTMLElement | null {
   let b: HTMLElement | null = el instanceof HTMLElement ? el : null;
-  while (b !== null && !(b.tagName.toLowerCase() === "button" && (b.classList.contains("legend-key") || b.classList.contains("esc-menu")))) b = b.parentElement;
+  while (b !== null && !(b.tagName.toLowerCase() === "button" && (b.classList.contains("legend-key") || b.classList.contains("esc-menu") || b.classList.contains("close-btn")))) b = b.parentElement;
   for (let p = b; p !== null; p = p.parentElement) if (p.getAttribute("inert") !== null) return null;
   return b;
 }
@@ -1405,6 +1406,7 @@ export class App {
     // handlers already see the mode this press or move sets.
     window.addEventListener("pointerdown", (e) => this.noteInput({ type: "pointerdown", pointerType: e.pointerType }), { capture: true });
     window.addEventListener("pointermove", (e) => this.noteInput({ type: "pointermove", pointerType: e.pointerType }), { capture: true });
+    for (const type of ["pointerdown", "pointerup", "click"] as const) window.addEventListener(type, (e) => this.spendCloseTap(e), { capture: true });
     // A press is over (in the bubble phase, after a row's own release): no tile is held any more,
     // even if the lift landed off the panel (on the board, say), and tiles take the input mode now.
     window.addEventListener("pointerup", () => {
@@ -2790,8 +2792,10 @@ export class App {
       tr.setAttribute("aria-selected", "true");
     }
     c.table.setAttribute("aria-activedescendant", `board-${p.id}`);
+    const sheet = frame.querySelector<HTMLElement>(".room-detail");
     const detail = frame.querySelector<HTMLElement>(".draft-detail");
-    if (detail !== null) detail.replaceWith(this.detailElement(v, null));
+    if (sheet !== null) sheet.replaceWith(this.playerSheet(v));
+    else if (detail !== null) detail.replaceWith(this.detailElement(v, null));
     const skills = frame.querySelector<HTMLElement>(".draft-skills");
     if (skills !== null) skills.textContent = this.roomSkills();
     if (this.phone()) {
@@ -4753,10 +4757,11 @@ export class App {
     const pinned = (e: HTMLElement): boolean => e.closest("[inert]") === null && window.getComputedStyle(e).position === "sticky";
     const foot = [...box.querySelectorAll<HTMLElement>(".key-legend"), ...box.querySelectorAll<HTMLElement>(".status")].find(pinned) ?? null;
     // Boxes in layout px (rectOf, Decision 15), to meet clientHeight and scrollTop under a page scale.
-    const port = this.rectOf(box).top + box.clientTop;
+    const edge = this.rectOf(box).top + box.clientTop;
+    const port = edge + this.headClear(box);
     const r = this.rectOf(line);
     // Where the pinned bar starts in the viewport (its own top), else the scroller's bottom.
-    const bottom = foot !== null ? Math.min(port + box.clientHeight - this.rectOf(foot).height, port + box.clientHeight) : port + box.clientHeight;
+    const bottom = foot !== null ? Math.min(edge + box.clientHeight - this.rectOf(foot).height, edge + box.clientHeight) : edge + box.clientHeight;
     const d = r.top < port ? r.top - port : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - port) : 0;
     if (Math.abs(d) > 0.01) box.scrollTop += d > 0 ? Math.ceil(d) : Math.floor(d);
   }
@@ -4771,8 +4776,8 @@ export class App {
     const box = this.container();
     const line = box.querySelector<HTMLElement>(".trade-answer");
     if (line === null) return;
-    // Its top just under the window's: both lines and the offer's after it show.
-    box.scrollTop = Math.max(0, box.scrollTop + Math.floor(this.rectOf(line).top - this.rectOf(box).top) - (this.phoneGeo?.insets.top ?? this.shortGeo?.insets.top ?? 0) - 16);
+    // Its top just under the header line: both lines and the offer's after it show.
+    box.scrollTop = Math.max(0, box.scrollTop + Math.floor(this.rectOf(line).top - this.rectOf(box).top) - this.headClear(box) - 16);
   }
   private tradeAnswerDue = false;
 
@@ -4794,7 +4799,7 @@ export class App {
     const team = partnerId === null ? undefined : this.seasonTeam(partnerId);
     const st = partnerId === null ? undefined : standingOf(s?.standings ?? null, partnerId);
     frame.append(
-      h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, "Trade"), v === null ? null : h("span", { class: "note trade-deadline" }, tradeHeaderLine(v))),
+      headLine(h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, "Trade"), v === null ? null : h("span", { class: "note trade-deadline" }, tradeHeaderLine(v))), live ? this.closeFor(model.title) : null),
       partnerLine({ id: partnerId, nickname: pnick, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
     );
     const users = playersById(t.user);
@@ -4876,7 +4881,7 @@ export class App {
     };
     if (one) sheet.append(side(t.side));
     else sheet.append(side("user"), side("partner"));
-    const legend = this.keyLegend({ ...model, rows: model.rows.filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
+    const legend = this.keyLegend({ ...model, rows: drawnRows("trade", model.rows).filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
     const help = h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
     // On a phone the bar is pinned: the help scrolls with the screen, not in the bar.
     if (!this.phone()) legend.append(help);
@@ -4896,7 +4901,7 @@ export class App {
     const model = this.screenModel() as ScreenModel;
     const s = this.fr.season;
     const order = this.partnerOrder();
-    const panel = h("section", { class: "draft-overlay-panel partner-panel", role: "dialog", "aria-modal": "true", "aria-label": model.title }, h("h2", { class: "menu-title" }, model.title));
+    const panel = h("section", { class: "draft-overlay-panel partner-panel", role: "dialog", "aria-modal": "true", "aria-label": model.title }, headLine(h("h2", { class: "menu-title" }, model.title), this.closeFor(model.title)));
     if (order.length === 0) panel.append(h("p", { class: "soft" }, "Working..."));
     else {
       panel.append(h("p", { class: "note" }, "Averages are of each team's projected starters."));
@@ -4911,7 +4916,7 @@ export class App {
       });
       panel.append(h("div", { class: "compare-scroll" }, table));
     }
-    panel.append(h("p", { class: "status", role: "status" }), this.keyLegend(model, "Trade with keys"));
+    panel.append(h("p", { class: "status", role: "status" }), this.keyLegend(this.drawn(top, model), "Trade with keys"));
     return h("div", { class: "draft-stack" }, below, h("div", { class: "draft-overlay" }, panel));
   }
 
@@ -6076,6 +6081,12 @@ export class App {
     // The flip that comes with a press waits for its release (the window's pointerup), as does one
     // while a tile is held.
     if (e.type !== "pointerdown") this.applyTileKeyless();
+    // With a keyboard Close shows its key and is wider: a phone's title beside it fits what is left.
+    if (next === "keys" && this.phone())
+      for (const root of [this.root.menu, this.root.panel]) {
+        for (const line of root.querySelectorAll<HTMLElement>(".head-line")) fitPhoneTitles(line);
+        this.fitHeads(root);
+      }
   }
 
   /**
@@ -6116,8 +6127,76 @@ export class App {
     }
   }
 
-  /** The system or browser Back in a game (Decision 11, PH17): exactly what Esc does on this screen. */
+  /** What a press must start and end on to close: the screen, or the player's sheet over a phone's draft board. */
+  private closeTarget(): unknown {
+    return this.top()?.id === "draft" && this.fr.room?.detailUp === true ? "sheet" : this.top();
+  }
+
+  /**
+   * This screen's Close (docs/specs/m2-close-and-back.md). It acts on the click, and only for a press that
+   * started on it on this same screen (closePress), so the tap that opened a screen never closes it.
+   * Enter, Space and assistive tech click with no press (detail 0) and always count.
+   */
+  private closeFor(title: string): HTMLElement {
+    const b = closeButton(title);
+    // Nor does a press at once after another screen closed: a quick double tap closes one screen.
+    b.addEventListener("pointerdown", (e) => (this.closePress = e.button === 0 && performance.now() - (this.closedAt ?? -Infinity) >= (this.motion?.touch.rowGuardMs ?? 0) ? this.closeTarget() : null));
+    b.addEventListener("click", (e) => this.onCloseClick(e, b));
+    return b;
+  }
+  /** The screen whose Close the pointer went down on; null when it went down anywhere else. */
+  private closePress: unknown = null;
+  /** When a screen last closed (back). */
+  private closedAt: number | null = null;
+
+  private onCloseClick(e: MouseEvent, b: HTMLElement): void {
+    const pressed = this.closePress ?? null;
+    this.closePress = null;
+    if (e.detail > 0) {
+      if (pressed === null || pressed !== this.closeTarget()) return;
+      this.closeTap = { at: performance.now(), box: b.getBoundingClientRect() };
+    }
+    this.systemEscape();
+  }
+
+  /** This screen has a Close: its own, or the player's sheet's. */
+  private closes(): boolean {
+    return this.stack?.length > 0 && (hasClose(this.top()?.id ?? "title") || this.closeTarget() === "sheet");
+  }
+
+  private closeShown(): HTMLElement | null {
+    return (this.game === null ? this.root.menu : this.root.panel).querySelector<HTMLElement>(".close-btn");
+  }
+
+  /** The title with this screen's Close beside it, on one header line; the title alone where the screen has no Close. */
+  private heading(top: Overlay, title: HTMLElement): HTMLElement {
+    return hasClose(top.id) ? headLine(title, this.closeFor(title.textContent ?? "")) : title;
+  }
+
+  /** The model with the rows this screen draws. */
+  private drawn(top: Overlay, model: ScreenModel): ScreenModel {
+    return { ...model, rows: drawnRows(top.id, model.rows) };
+  }
+
+  /** Where and when the last tap on Close closed a screen: a second tap at once, on the same spot, was meant for it too. */
+  private closeTap: { readonly at: number; readonly box: DOMRect } | null = null;
+  private tapSpent = false;
+
+  /** The second tap of a double tap on Close does nothing on the screen it uncovered: not on its Close, a row or the field. */
+  private spendCloseTap(e: PointerEvent | MouseEvent): void {
+    if (e.type === "pointerdown") {
+      const t = this.closeTap;
+      this.tapSpent = t !== null && performance.now() - t.at < (this.motion?.touch.rowGuardMs ?? 0) && e.clientX >= t.box.left && e.clientX <= t.box.right && e.clientY >= t.box.top && e.clientY <= t.box.bottom;
+    }
+    if (!this.tapSpent || (e.type === "click" && e.detail === 0)) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }
+
+  /** Close, and the system or browser Back in a game (Decision 11, PH17): exactly what Esc does on this screen. */
   private systemEscape(): void {
+    // The file picker's guard is for the Esc key that closed it; this is no key.
+    this.backup.noKey();
     this.onKey({ key: "Escape", repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined } as unknown as KeyboardEvent);
   }
 
@@ -6137,6 +6216,17 @@ export class App {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.layoutNow.tooSmall || this.fatal !== null || this.loading !== null) return;
     const k = e.key;
+    // Enter or Space on Close closes, as its click does.
+    // So does Enter where Close is the only thing to press, even when the tap that opened the screen left the focus on the page.
+    const alone = k === "Enter" && this.closes() && this.currentRows().length === 0 && document.activeElement?.tagName.toLowerCase() !== "button";
+    const close = (k === "Enter" || k === " ") && this.closes() ? (closeButtonOf(document.activeElement) ?? (alone ? this.closeShown() : null)) : null;
+    if (close !== null) {
+      e.preventDefault();
+      if (!e.repeat) close.click();
+      return;
+    }
+    // The arrows leave a Close that Tab reached for the rows.
+    if (k.startsWith("Arrow") && closeButtonOf(document.activeElement) !== null) this.tabFocus = false;
     if (this.game === null && this.backup.key(e, (key) => (key === "Enter" || key === " " ? this.screenModel()?.rows[this.highlight] : this.screenModel()?.rows.find((r) => r.key === key))?.action)) {
       e.preventDefault();
       return;
@@ -6144,7 +6234,8 @@ export class App {
     // A held Space or Enter (a key repeat) never skips, continues or clicks the focused row: the
     // repeat of the Continue press reached the play and the next menu (debugger, U8).
     // A held number key neither: held, 4 asked and confirmed Finish it for me, or opened Sim ahead and started a stretch.
-    if (e.repeat && (k === " " || k === "Enter" || /^[0-9]$/.test(k))) {
+    // Nor held Esc or Backspace: one press closes one screen.
+    if (e.repeat && (k === " " || k === "Enter" || k === "Escape" || k === "Backspace" || /^[0-9]$/.test(k))) {
       e.preventDefault();
       return;
     }
@@ -6306,7 +6397,7 @@ export class App {
       if (g?.menu === null || g?.menu === undefined || this.ui === null) return [];
       return menuRows(g.menu, this.menuData(), this.menuExtra(g));
     }
-    return this.screenModel()?.rows ?? [];
+    return top === undefined ? [] : drawnRows(top.id, this.screenModel()?.rows ?? []);
   }
 
   private menuData(): MenuData {
@@ -6423,6 +6514,7 @@ export class App {
 
   private back(): void {
     const closed = this.stack.length > 1 ? this.stack.pop() : undefined;
+    if (closed !== undefined) this.closedAt = performance.now();
     this.highlight = closed === undefined ? 0 : (this.screenTrail.close(closed) ?? 0);
     const now = this.top();
     if (closed?.id === "fCard" && now?.id === "fRoster" && now.facts !== undefined) this.revealPending = true;
@@ -7247,10 +7339,11 @@ export class App {
     this.tabFocus = false;
     this.rowPicked = false;
     if (this.fr.room !== null) this.draftActivity();
-    // A press on a legend key or Esc Menu takes no focus (as PS10 for the scrub bar): Enter and Space
+    // A press on a legend key, Esc Menu or Close takes no focus (as PS10 for the scrub bar): Enter and Space
     // afterwards stay the screen's keys, never a repeat of the clicked key.
     if (legendButtonOf(e.target) !== null) e.preventDefault();
     let key = e.ctrlKey || e.metaKey || e.altKey ? null : this.rowKeyAt(e);
+    if (closeButtonOf(e.target) === null) this.closePress = null;
     const tile = key === null ? null : this.tileAt(e);
     if (tile !== null && rowGuarded({ now: performance.now(), appearedAt: this.callingAt, guardMs: this.motion?.touch.rowGuardMs ?? 0, touch: e.pointerType === "touch" })) key = null;
     // The second tap of a double tap is no pick on what the first one brought up: Sim ahead's rows, Finish it for me's question.
@@ -8600,14 +8693,14 @@ export class App {
     ];
   }
 
-  /** The stacked player card's footer (Decision 10): Previous, Next and Back, under the thumb. */
+  /** The stacked player card's footer (Decision 10): Previous, Next and Close, under the thumb. */
   private cardFooter(): HTMLElement {
     const btn = (label: string, run: () => void): HTMLElement => {
       const b = h("button", { class: "bar-btn", type: "button" }, label);
       b.addEventListener("click", run);
       return b;
     };
-    return h("div", { class: "card-foot" }, btn("Previous", () => this.stepMarkCard(-1)), btn("Next", () => this.stepMarkCard(1)), btn("Back", () => this.closeMarkCard()));
+    return h("div", { class: "card-foot" }, btn("Previous", () => this.stepMarkCard(-1)), btn("Next", () => this.stepMarkCard(1)), btn("Close", () => this.closeMarkCard()));
   }
 
   // ------------------------------------------------------------ rendering
@@ -8797,6 +8890,8 @@ export class App {
     // The scrub bar keeps focus through a rebuild (PS12): it leaves the page with the old panel for a moment.
     const scrubFocus = this.scrubFocus();
     const wpFocused = this.wpFocused();
+    // Close too, when Tab reached it.
+    const onClose = this.tabFocus && this.revealedScreen === this.clickScreen() && closeButtonOf(document.activeElement) !== null && p.contains(document.activeElement);
     const scrolled = this.frameScroll(p);
     p.replaceChildren(...this.panelContent());
     fitWpChart(p);
@@ -8810,6 +8905,7 @@ export class App {
     this.stageEnter(p);
     markSentences(p);
     this.fitPhoneTables(p);
+    this.fitHeads(p);
     // Halftime and Final draw their band here, not in the menu.
     this.fitDesktopFaceoffs(p);
     this.fitSplitRows();
@@ -8835,7 +8931,8 @@ export class App {
     this.renderStatus();
     // Keep keyboard focus on the highlighted row or card, so screen readers follow the menu; the
     // player card keeps focus while it is open.
-    const btn = p.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
+    // Where Close is the only thing to press, it takes the focus.
+    const btn = (onClose ? null : p.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`)) ?? p.querySelector<HTMLButtonElement>(".close-btn");
     if (btn !== null && !onContent && !p.hidden && this.markCard === null && document.activeElement !== btn && !this.focusLog && !logFocused && !wpFocused && this.scrubFocus() === null) btn.focus({ preventScroll: true });
     // The chart's slider keeps focus through a rebuild (a reply arriving), as the scrub bar does.
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
@@ -9107,6 +9204,7 @@ export class App {
     fitBackupFoot(menu);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
+    this.fitHeads(frame);
     this.menuMotion(frame, top);
     this.fitCommands(frame);
     this.drawMenuField(frame);
@@ -9133,6 +9231,17 @@ export class App {
     if (wpFocused) this.wp.live?.plot.focus({ preventScroll: true });
   }
 
+  /** A header line that would take over a quarter of the window keeps only Close; its title, in the content now, is fitted again. */
+  private fitHeads(root: HTMLElement): void {
+    if (fitHeadLines(root, () => this.pageNow().height) && this.phone()) fitPhoneTitles(root);
+  }
+
+  /** The height a pinned header line covers at the top of `box`. */
+  private headClear(box: HTMLElement): number {
+    const head = [...box.querySelectorAll<HTMLElement>(".head-line")].find((k) => k.closest("[inert]") === null && k.closest(".draft-overlay-panel") === null && k.closest(".room-detail") === null);
+    return head === undefined ? 0 : this.rectOf(head).height;
+  }
+
   /** A phone sheet's scroll after a rebuild: back where it was, then a cursor key's line clear of the pinned bar. */
   private placePhoneSheet(at: number, byKey: boolean): void {
     const panel = this.root.menu.querySelector<HTMLElement>(".draft-overlay-panel");
@@ -9146,7 +9255,8 @@ export class App {
     const box = this.rectOf(panel);
     const row = this.rectOf(line);
     const bottom = box.bottom - (bar?.offsetHeight ?? 0);
-    if (row.top < box.top) panel.scrollTop += row.top - box.top;
+    const top = box.top + (panel.querySelector<HTMLElement>(".head-line")?.offsetHeight ?? 0);
+    if (row.top < top) panel.scrollTop += row.top - top;
     else if (row.bottom > bottom) panel.scrollTop += row.bottom - bottom;
   }
   /** placePhoneSheet: the next build shows its top (Compare teams upright: a tap's answer is there). */
@@ -9165,10 +9275,8 @@ export class App {
     const focus = (el: HTMLElement | null | undefined): void => {
       if (el !== null && el !== undefined && document.activeElement !== el) el.focus({ preventScroll: true });
     };
-    if (kept !== undefined && (kept.classList.contains("legend-key") || kept.classList.contains("esc-menu"))) return focus(kept);
+    if (kept !== undefined && legendButtonOf(kept) === kept) return focus(kept);
     if (this.top()?.id === "draft") return;
-    // The franchise box score has no cursor: no legend key takes focus (it would draw a ring as a second mark).
-    if (this.top()?.id === "fBox") return;
     const btn = scope.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
     if (btn !== null) return focus(btn);
     const line = [...scope.querySelectorAll<HTMLElement>("tr"), ...scope.querySelectorAll<HTMLElement>(".br-game")].find((tr) => tr.classList.contains("sel"));
@@ -9176,7 +9284,7 @@ export class App {
       line.setAttribute("tabindex", "-1");
       return focus(line);
     }
-    focus([...scope.querySelectorAll<HTMLElement>("button")].find((b) => b.classList.contains("tab") && b.classList.contains("sel")) ?? scope.querySelector<HTMLElement>(".legend-key"));
+    focus([...scope.querySelectorAll<HTMLElement>("button")].find((b) => b.classList.contains("tab") && b.classList.contains("sel")) ?? scope.querySelector<HTMLElement>(".legend-key") ?? scope.querySelector<HTMLElement>(".close-btn"));
   }
 
   /**
@@ -9271,15 +9379,15 @@ export class App {
     const kind = this.frameKind(top);
     if (kind !== null) return this.stageFrame(kind, top, model, h("h1", {}, model.title));
     if (top.id === "backup" || top.id === "loadConfirm") {
-      return h("div", { class: "menu-frame narrow" }, h("h1", { class: `menu-title${top.id === "loadConfirm" ? " load-title" : ""}` }, model.title), h("section", { class: "sheet backup-sheet" }, ...this.backup.body(top), h("div", { class: "backup-foot" }, this.screenRows(top, model), h("p", { class: "status", role: "status" }))), this.footer(false));
+      return h("div", { class: "menu-frame narrow" }, this.heading(top, h("h1", { class: `menu-title${top.id === "loadConfirm" ? " load-title" : ""}` }, model.title)), h("section", { class: "sheet backup-sheet" }, ...this.backup.body(top), h("div", { class: "backup-foot" }, this.screenRows(top, model), h("p", { class: "status", role: "status" }))), this.footer(false));
     }
     return h(
       "div",
       { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
-      top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: `menu-title${top.id === "guy" ? " guy-title" : ""}` }, model.title),
+      this.heading(top, top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: `menu-title${top.id === "guy" ? " guy-title" : ""}` }, model.title)),
       // Pregame's sheet is marked so the sideways form can put the tape and the rows side by side (styles.css).
-      h("section", { class: top.id === "pregame" ? "sheet pregame-sheet" : "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), top.id === "franchiseTeam" ? this.keyLegend(model, model.title) : this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
+      h("section", { class: top.id === "pregame" ? "sheet pregame-sheet" : "sheet" }, ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)), ...this.screenBody(top), top.id === "franchiseTeam" ? this.keyLegend(this.drawn(top, model), model.title) : this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })),
       this.footer(false),
     );
   }
@@ -9301,12 +9409,12 @@ export class App {
         const panel = h(
           "section",
           { class: `draft-overlay-panel${wide ? " wide" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": model.title },
-          h("h2", { class: "menu-title" }, model.title),
+          this.heading(top, h("h2", { class: "menu-title" }, model.title)),
           ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)),
           ...(model.body ?? []).map((l) => h("p", {}, l)),
           ...(top.id === "compare" ? this.compareBody(top) : top.id === "draftLog" ? this.logBody(top) : []),
           // A table overlay's legend is last, pinned to the overlay's bottom edge (CSS): the status line sits above it.
-          ...(wide ? [h("p", { class: "status", role: "status" }), this.keyLegend(model, model.title)] : [this.rowsGroup(model.title, model.rows), h("p", { class: "status", role: "status" })]),
+          ...(wide ? [h("p", { class: "status", role: "status" }), this.keyLegend(this.drawn(top, model), model.title)] : [this.rowsGroup(model.title, drawnRows(top.id, model.rows)), h("p", { class: "status", role: "status" })]),
         );
         return h("div", { class: "draft-stack" }, frame, h("div", { class: "draft-overlay" }, panel));
       }
@@ -9348,7 +9456,7 @@ export class App {
         const panel = h(
           "section",
           { class: "draft-overlay-panel", role: "dialog", "aria-modal": "true", "aria-label": model.title },
-          h("h2", { class: "menu-title" }, model.title),
+          this.heading(top, h("h2", { class: "menu-title" }, model.title)),
           ...(model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l)),
           this.screenRows(top, model),
           h("p", { class: `status${credit ? " slim" : ""}`, role: "status" }),
@@ -9495,7 +9603,7 @@ export class App {
     const me = this.userTeamId();
     const model = this.leagueModel(top);
     if (top.tab !== 2) this.bracketShownTable = null;
-    const frame = h("div", { class: `menu-frame dashboard league-frame${top.tab === LEADERS_TAB ? " on-leaders" : ""}` }, h("h1", { class: "menu-title" }, "League"));
+    const frame = h("div", { class: `menu-frame dashboard league-frame${top.tab === LEADERS_TAB ? " on-leaders" : ""}` }, this.heading(top, h("h1", { class: "menu-title" }, "League")));
     frame.append(
       tabStrip(
         LEAGUE_TABS.map((t, i) => ({ label: t, name: `${i + 1} ${t}` })),
@@ -9568,7 +9676,7 @@ export class App {
     const parts = body.filter((x): x is HTMLElement => x !== null);
     const at = parts.findIndex((x) => x.classList.contains("sheet") || x.classList.contains("bracket-wrap"));
     parts.splice(at < 0 ? parts.length : at, 0, h("p", { class: "status league-status", role: "status" }));
-    frame.append(...parts, this.keyLegend(model, "League keys", { "1": "1 to 5" }));
+    frame.append(...parts, this.keyLegend(this.drawn(top, model), "League keys", { "1": "1 to 5" }));
     return frame;
   }
 
@@ -9663,7 +9771,6 @@ export class App {
   /** A franchise game's box score: the line score and the Team tab's lines (core FC1: no player lines, no drives). */
   private boxFrame(top: Extract<Overlay, { id: "fBox" }>): HTMLElement {
     const r = top.result;
-    const model = this.screenModel() as ScreenModel;
     const reg = this.ui?.rules.game.regulationPeriods ?? 4;
     const periods = Math.max(r.box.home.byPeriod.length, r.box.away.byPeriod.length);
     const nick = (id: TeamId): string => this.seasonNick(id);
@@ -9672,11 +9779,10 @@ export class App {
     return h(
       "div",
       { class: "menu-frame dashboard box-frame" },
-      h("h1", { class: "menu-title" }, "Box score"),
+      this.heading(top, h("h1", { class: "menu-title" }, "Box score")),
       h("p", { class: "note" }, `${nick(r.away)} at ${nick(r.home)}, ${where}. ${r.overtime ? "Final, OT." : "Final."}`),
       h("section", { class: "sheet box-sheet" }, ...this.withWp(boxView(r, periodHeads(periods, reg), nick), r)),
       h("p", { class: "status", role: "status" }),
-      this.keyLegend(model, "Box score keys"),
     );
   }
 
@@ -9841,9 +9947,7 @@ export class App {
         if (sel !== undefined) table.setAttribute("aria-activedescendant", `board-${sel.id}`);
         sheet.append(h("div", { class: "board-scroll", tabindex: live ? "0" : "-1", role: "presentation" }, table));
         if (room.detailUp === true) {
-          const shut = h("button", { class: "legend-key detail-shut", type: "button", "data-act": "shut", "aria-keyshortcuts": "I" }, h("kbd", {}, "I"), h("span", { class: "chip-label" }, "Close"));
-          shut.addEventListener("click", () => this.showPlayerSheet(false));
-          detail = h("div", { class: "room-detail" }, shut, this.detailElement(v, null));
+          detail = this.playerSheet(v, live);
         }
       }
     }
@@ -10050,6 +10154,14 @@ export class App {
     this.render();
   }
 
+  /** The highlighted player's sheet over a phone's board: his position and name share the header line with Close. */
+  private playerSheet(v: DraftView, live = true): HTMLElement {
+    const pane = this.detailElement(v, null);
+    const name = pane.querySelector<HTMLElement>(".detail-name");
+    const who = h("div", { class: "detail-title" }, pane.querySelector<HTMLElement>(".section-label"), name);
+    return h("div", { class: "room-detail" }, headLine(who, live ? this.closeFor(name?.textContent ?? "player") : null), pane);
+  }
+
   /** Opens or closes the highlighted player's sheet over a phone's board. */
   private showPlayerSheet(open: boolean): void {
     const room = this.fr.room;
@@ -10245,7 +10357,7 @@ export class App {
     const team = this.seasonTeam(top.teamId);
     const frame = h("div", { class: `menu-frame dashboard franchise-roster-frame${top.facts === undefined ? "" : " lineups"}` });
     if (s === null) {
-      frame.append(h("h1", { class: "menu-title" }, model.title), h("p", { class: "soft" }, "Loading the roster..."), this.keyLegend(model, model.title), h("p", { class: "status", role: "status" }));
+      frame.append(this.heading(top, h("h1", { class: "menu-title" }, model.title)), h("p", { class: "soft" }, "Loading the roster..."), this.keyLegend(this.drawn(top, model), model.title), h("p", { class: "status", role: "status" }));
       return frame;
     }
     const teams = this.fr.room?.view?.summaries.length ?? this.fr.teamCount ?? 0;
@@ -10290,7 +10402,7 @@ export class App {
       sheet.append(h("div", { class: "roster-scroll" }, table));
     }
     frame.append(
-      h("h1", { class: "pregame-label" }, model.title),
+      this.heading(top, h("h1", { class: "pregame-label" }, model.title)),
       head,
       tabStrip(unitTabs, top.unit, "Unit", (i) => {
         top.unit = i;
@@ -10300,7 +10412,7 @@ export class App {
       words === null ? "" : h("p", { class: "note roster-guy" }, words),
       stats !== null ? h("p", { class: "small soft roster-help" }, rosterCovers(stats)) : top.facts?.snaps === undefined ? "" : h("p", { class: "small soft roster-help" }, SNAPS_HELP),
       sheet,
-      ...(top.facts === undefined ? [this.keyLegend(model, model.title), h("p", { class: "status", role: "status" })] : [this.keyLegend(model, model.title, {}, true)]),
+      ...(top.facts === undefined ? [this.keyLegend(this.drawn(top, model), model.title), h("p", { class: "status", role: "status" })] : [this.keyLegend(this.drawn(top, model), model.title, {}, true)]),
     );
     return frame;
   }
@@ -11134,6 +11246,9 @@ export class App {
     const pinned = box.querySelector<HTMLElement>(".card-frame > .sheet > .status") ?? foot;
     const clear = pinned !== null && window.getComputedStyle(pinned).position === "sticky" ? this.rectOf(pinned).height : 0;
     box.style.setProperty("--legend-clear", `${clear}px`);
+    // The same at the top, for the pinned header line.
+    const head = this.headClear(box);
+    box.style.setProperty("--head-clear", `${head}px`);
     if (this.top()?.id === "fRoster") this.placeRosterScroll();
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
@@ -11175,8 +11290,8 @@ export class App {
     const el = roster !== null ? (box.querySelector<HTMLElement>(".roster .sel") ?? box.querySelector<HTMLElement>(".bracket .sel")) : box.querySelector<HTMLElement>(`button[data-i="${this.highlight}"]`);
     if (el === null || el.offsetHeight === 0) return;
     const port = this.rectOf(box);
-    const top = port.top + box.clientTop;
-    const bottom = top + box.clientHeight - clear;
+    const top = port.top + box.clientTop + head;
+    const bottom = top - head + box.clientHeight - clear;
     const r = this.rectOf(el);
     // Like block "nearest": up to its top when above, down to its bottom when below. One difference:
     // a row taller than the visible area lines up its top (native nearest would leave it alone).
@@ -11287,20 +11402,21 @@ export class App {
   }
 
   /** A screen's rows; Settings on a phone has its notes under the labels (Every screen, Settings). */
-  private screenRows(top: Overlay, model: ScreenModel): HTMLElement {
+  private screenRows(top: Overlay, model: ScreenModel): HTMLElement | null {
+    const list = drawnRows(top.id, model.rows);
+    if (list.length === 0) return null;
     if (top.id === "backup" || top.id === "loadConfirm") {
-      const rows = this.rowsGroup(this.backup.groupLabel(top, model.title), model.rows);
+      const rows = this.rowsGroup(this.backup.groupLabel(top, model.title), list);
       if (top.id === "loadConfirm") rows.querySelector(`button[data-key="Esc"]`)?.setAttribute("aria-describedby", "load-here load-file");
       return rows;
     }
-    const rows = this.rowsGroup(model.title, model.rows);
+    const rows = this.rowsGroup(model.title, list);
     if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy" || top.id === "franchise" || top.id === "franchiseNew" || top.id === "franchiseSaveError" || top.id === "franchiseMenu")) rows.classList.add("notes-under");
     // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
     if (this.phone() && top.id === "box") {
       rows.classList.add("tab-strip");
       const buttons = rows.querySelectorAll<HTMLElement>(".row");
-      model.rows.forEach((r, i) => {
-        if (r.action === "back") buttons[i]?.classList.add("back-row");
+      list.forEach((r, i) => {
         if (r.note === "shown") buttons[i]?.classList.add("shown-tab");
       });
     }
@@ -11330,16 +11446,19 @@ export class App {
     const title = h("h1", {}, ot ? `${model.title}, OT` : model.title);
     const kind = this.frameKind(top);
     if (kind !== null) return [this.stageFrame(kind, top, model, title)];
+    const head = this.heading(top, title);
+    const rows = this.screenRows(top, model);
     const lines = (model.lines ?? []).map((l) => h("p", { class: "soft mono seeds" }, l));
     // Short, the Last play sheet (Chunk 3 rulings, R9): the content scrolls on the left, the rows sit
     // on the right in the side column's place, pinned at the bottom; one sheet (placeOverlays).
     if (this.shortSplit())
       return [
-        h("div", { class: "split-content" }, title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), ...this.afterRows(top), h("p", { class: "status", role: "status" }))),
-        h("div", { class: "split-rows" }, this.screenRows(top, model)),
+        ...(head === title ? [] : [head]),
+        h("div", { class: `split-content${rows === null ? " whole" : ""}` }, ...(head === title ? [title] : []), h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), ...this.afterRows(top), h("p", { class: "status", role: "status" }))),
+        ...(rows === null ? [] : [h("div", { class: "split-rows" }, rows)]),
         this.footer(false),
       ];
-    return [title, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), this.screenRows(top, model), ...this.afterRows(top), h("p", { class: "status", role: "status" })), this.footer(false)];
+    return [head, h("section", { class: "sheet" }, ...lines, ...this.screenBody(top), rows, ...this.afterRows(top), h("p", { class: "status", role: "status" })), this.footer(false)];
   }
 
   /** The desktop frame this screen takes (ui/stage.ts stageFrameKind), or null for its older one. Phones: always null. */
@@ -11361,8 +11480,8 @@ export class App {
     const status = h("p", { class: "status", role: "status" });
     // The content scrolls by itself, so it takes focus: the arrows and Page Up and Down then move it.
     const scrolls = { tabindex: "0", role: "region", "aria-label": `${title}, details` };
-    const rows = (): HTMLElement => this.screenRows(top, model);
-    const dock = (...parts: HTMLElement[]): HTMLElement => h("section", { class: "sf-dock", "aria-label": title }, ...parts);
+    const rows = this.screenRows(top, model);
+    const dock = (...parts: (HTMLElement | null)[]): HTMLElement => h("section", { class: "sf-dock", "aria-label": title }, ...parts);
     const scroller = (...parts: HTMLElement[]): HTMLElement => h("div", { class: "sf-body", ...scrolls }, ...parts);
     const grow = (el: HTMLElement): HTMLElement => this.growText(el);
     const parts = ((): HTMLElement[] => {
@@ -11375,14 +11494,16 @@ export class App {
         const inDock = top.id === "controls" ? [grow(h("div", { class: "sf-keys", tabindex: "0", role: "region", "aria-label": `${title}, keys` }, ...body))] : [];
         const head = h("section", { class: "sf-head", ...(reads ? scrolls : {}) }, h("div", { class: "sf-block" }, heading, ...lines, ...(inDock.length > 0 ? [] : body), ...this.afterRows(top)));
         if (g !== null) this.slabInk(head, this.inks(g.matchup)[g.human]);
-        return [head, dock(...inDock, rows(), status), this.footer(false)];
+        return [head, dock(...inDock, rows, status), this.footer(false)];
       }
       const band = kind === "hero" ? body.find((el) => el.classList.contains("faceoff")) : undefined;
       const hero = band === undefined ? null : h("div", { class: "sf-hero" }, heading, band);
       for (const el of [hero, band]) el?.style.setProperty("--fo-h", `${heroBandHeight(this.pageNow().height, top.id)}px`);
       const rest = grow(scroller(...lines, ...body.filter((el) => el !== band), ...this.afterRows(top)));
-      return [hero ?? heading, rest, dock(rows(), status), this.footer(false)];
+      return [hero ?? heading, rest, dock(rows, status), this.footer(false)];
     })();
+    // Close right after the title, whatever scrolls between it and the dock: CSS puts it over the dock, or in the window's corner on a hero screen.
+    if (hasClose(top.id)) parts.splice(1, 0, h("div", { class: kind === "hero" ? "close-corner" : "dock-band" }, this.closeFor(title)));
     return h("div", { class: `${g === null ? "menu-frame " : ""}stage-frame ${kind}`, "data-screen": top.id }, ...parts);
   }
 
@@ -11404,7 +11525,7 @@ export class App {
       const where = divisionGroups([t], this.fr.league)[0]?.heading ?? "";
       aside.querySelector(".team-block")?.after(h("p", { class: "team-where" }, where));
     }
-    return [aside, h("section", { class: "sf-dock", "aria-label": model.title }, grow(table), status), this.keyLegend(model, model.title)];
+    return [aside, h("section", { class: "sf-dock", "aria-label": model.title }, grow(table), status), this.keyLegend(this.drawn(top, model), model.title)];
   }
 
   /** Where a frame's scrolling parts are before a rebuild, whether its selected line shows, and whether Tab brought focus to its content. */
@@ -12324,7 +12445,7 @@ export class App {
       : this.top()?.id === "title" || this.top()?.id === "hub" || this.top()?.id === "franchiseMenu" || (this.top()?.id === "end" && this.game?.franchise !== undefined)
         ? // The main menu, the franchise hub (Esc is a row there, not Back; also under its menu), and a franchise's Final, which takes no Esc (F13): key hints only for what works now.
           [chip("Arrows", "Move"), chip("Enter", "Pick")]
-        : [chip("Esc", "Back"), chip("Enter", "Pick")];
+        : [...(hasClose(this.top()?.id ?? "") ? [] : [chip("Esc", "Back")]), chip("Enter", "Pick")];
     const legend = game || this.top()?.id === "settings" ? h("p", { class: "legend" }, LABEL_LEGEND[this.settings.labelContent]) : null;
     return h("footer", { class: "panel-foot" }, h("p", { class: "keys-line" }, ...keys), legend);
   }

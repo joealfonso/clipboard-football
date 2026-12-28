@@ -723,6 +723,8 @@ describe("GD12, GD57: a row's text and accessible name do not change; its bracke
 // ---------------------------------------------------------------- GD40: the split frame
 
 const notice = { id: "notice", title: "Autosave", lines: ["Your game saves after every play."], done: () => undefined };
+/** The split screens whose one row was the way out: Close is it now (docs/specs/m2-close-and-back.md). */
+const BARE = new Set(["controls", "franchiseRoute"]);
 const MENU_SPLIT: { name: string; top: (f: Franchise) => Top }[] = [
   { name: "settings", top: () => ({ id: "settings" }) },
   { name: "gamePace", top: () => ({ id: "gamePace" }) },
@@ -737,17 +739,18 @@ const MENU_SPLIT: { name: string; top: (f: Franchise) => Top }[] = [
 ];
 
 /** GD40's order (ruling 13 puts the status line at the dock's foot, after the commands): title, body, commands, status, footer. */
-function checkSplit(root: FakeEl, title: string): void {
+function checkSplit(root: FakeEl, title: string, bare: boolean): void {
   const heads = root.querySelectorAll("h1");
   expect(heads.map((x) => x.textContent)).toEqual([title]);
-  expect(ascending(positions(root, ["h1", ".rows", ".status", ".panel-foot"])), "title, commands, status, footer").toBe(true);
-  expect(root.querySelectorAll(".rows"), "one list of commands").toHaveLength(1);
+  // docs/specs/m2-close-and-back.md: a screen with no row but Esc draws Close alone, in the rows' place in the order.
+  expect(ascending(positions(root, ["h1", bare ? ".close-btn" : ".rows", ".status", ".panel-foot"])), "title, commands, status, footer").toBe(true);
+  expect(root.querySelectorAll(".rows"), "one list of commands").toHaveLength(bare ? 0 : 1);
   expect(root.querySelectorAll(".status")).toHaveLength(1);
 }
 
 describe("GD40: the split frame, desk and wide", () => {
   for (const [w, h] of [[1280, 720], [1024, 700]] as const)
-    it.each(MENU_SPLIT)(`$name at ${w}x${h}: keeps menu-frame, one order, the same choices as before`, ({ top }) => {
+    it.each(MENU_SPLIT)(`$name at ${w}x${h}: keeps menu-frame, one order, the same choices as before`, ({ name, top }) => {
       const f = franchiseApp(w, h);
       f.show(top(f));
       const before = unstaged(f.app, () => f.frame());
@@ -755,14 +758,14 @@ describe("GD40: the split frame, desk and wide", () => {
       expect(now.has("menu-frame")).toBe(true);
       expect(now.has("narrow"), "not the 640 px centered frame").toBe(false);
       expect(now.has("stage-frame")).toBe(true);
-      checkSplit(now, before.querySelector("h1")?.textContent ?? "missing");
+      checkSplit(now, before.querySelector("h1")?.textContent ?? "missing", BARE.has(name));
       expect(commands(now)).toEqual(commands(before));
-      expect(commands(now).length).toBeGreaterThan(0);
+      expect(commands(now).length + now.querySelectorAll(".close-btn").length).toBeGreaterThan(0);
       // Every line the screen had is still on it.
       for (const p of before.querySelectorAll("p")) if (p.textContent !== "") expect(now.textContent).toContain(p.textContent);
     });
 
-  it("help text sits between the title and the commands; the controls' key table comes before Back", () => {
+  it("help text sits between the title and the commands; the controls' key table comes after the title and Close (docs/specs/m2-close-and-back.md)", () => {
     const f = franchiseApp(1280, 720);
     f.show(notice);
     const n = f.frame();
@@ -772,7 +775,7 @@ describe("GD40: the split frame, desk and wide", () => {
     expect(at).toBeGreaterThan(h1);
     expect(at).toBeLessThan(rowsAt);
     f.show({ id: "controls" });
-    expect(ascending(positions(f.frame(), ["h1", "table", ".rows", ".status", ".panel-foot"]))).toBe(true);
+    expect(ascending(positions(f.frame(), ["h1", ".close-btn", "table", ".status", ".panel-foot"]))).toBe(true);
   });
 
   it.each([
@@ -788,7 +791,7 @@ describe("GD40: the split frame, desk and wide", () => {
       expect(parts, id).toHaveLength(1);
       const now = parts[0] as FakeEl;
       expect(now.has("menu-frame"), id).toBe(false);
-      checkSplit(now, old.querySelector("h1")?.textContent ?? "missing");
+      checkSplit(now, old.querySelector("h1")?.textContent ?? "missing", BARE.has(id));
       expect(commands(now), id).toEqual(commands(old));
       const slab = now.querySelectorAll(".slab");
       expect(slab, id).toHaveLength(1);

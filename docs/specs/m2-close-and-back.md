@@ -128,6 +128,11 @@ Split frame, 1280x800                       Dashboard frame
 
 Close acts on the click, and only when the press started on that same Close button on that same screen. A keyboard or screen reader press always counts. Why: Close can sit where a row was a moment ago, and until PR 97 lands the opening tap could close the new screen at once.
 
+Lead rulings, 2026-12-28:
+
+- A fast double tap on Close closes one screen. After Close, Esc or Back closes a screen, a press on Close that starts within `touch.rowGuardMs` (300 ms) does nothing, by touch and by mouse. Separate quick presses of the Esc key still each count.
+- Esc held down closes one screen. Its key repeats do nothing on any screen, as those of a held number key already do. Backspace, the same key here, follows it.
+
 ## Browser and phone Back
 
 Today back.ts keeps one history entry and puts it back after each Back. That can fail on Joseph's phone. Chrome's Back button skips entries a page adds without a touch, and after a Back the earlier touches stop counting. So the second of two Backs in a row could leave the site from Game pace. (Source: Chromium's history_manipulation_intervention.md, read through a search summary; the page itself was blocked here. Not reproduced: Playwright's Back doesn't go through Chrome's button.)
@@ -142,6 +147,8 @@ So the entries go on when screens open, not after a Back:
 6. **Forward** onto an old entry is undone. It never opens or closes a screen.
 7. **Reload** in a menu shows the main menu, as today. Entries left from before the reload are kept in the count and not touched at load, for the reasons in back.ts. They are used before new ones are added. The first Back on the main menu then clears what is left, and the next one leaves the site: two presses at most, as today.
 8. **No traps.** Where Esc does nothing (auto-drafting, a franchise's Final, window too small), Back does nothing visible and isn't put back until the next touch. So Backs in a row always end by leaving the site. Games and franchises are saved after every play or change, so that loses nothing already saved. A page error counts as level 0.
+
+Known limit (lead ruling, 2026-12-28): where Esc acts but the screen stays (Trade waiting for an answer, a backup being checked), Back uses up an entry. A second Back without a touch between may then leave early or land a level short. Accepted. The entry isn't put back at once, because Chrome's Back button would skip one added without a touch (rule 3); the next touch or key puts it back.
 
 The address never changes. No save, worker or dependency change.
 

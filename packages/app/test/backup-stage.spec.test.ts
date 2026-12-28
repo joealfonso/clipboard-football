@@ -34,7 +34,9 @@ describe("GD61, GD66.1: the frame", () => {
       expect(a.menu.elements).toHaveLength(1);
       expect(f.classes).toEqual(expect.arrayContaining(["menu-frame", "stage-frame", "split"]));
       expect(f.getAttribute("data-screen")).toBe(id);
-      expect(names(f)).toEqual([".sf-head", ".sf-dock", ".panel-foot"]);
+      // docs/specs/m2-close-and-back.md: Back up has Close, in a band over the dock; Load confirm is a question and has none.
+      expect(names(f)).toEqual([".sf-head", ...(id === "backup" ? [".dock-band"] : []), ".sf-dock", ".panel-foot"]);
+      expect([id, count(a, ".close-btn")]).toEqual([id, id === "backup" ? 1 : 0]);
       // The dock holds only the rows, with the status line at its foot.
       expect(names(f.querySelector(".sf-dock"))).toEqual([".rows", ".status"]);
       for (const old of [".narrow", ".sheet", ".backup-sheet", ".backup-foot"]) expect([id, old, f.classes.includes(old.slice(1)), count(a, old)]).toEqual([id, old, false, 0]);
@@ -46,7 +48,9 @@ describe("GD61, GD66.1: the frame", () => {
   it("a phone keeps its markup: the narrow frame, one sheet, the rows and status in its foot", async () => {
     const b = await backUp("phone", playing);
     expect(b.frame().getAttribute("class")).toBe("menu-frame narrow");
-    expect(names(b.frame())).toEqual([".menu-title", ".sheet", ".panel-foot"]);
+    // docs/specs/m2-close-and-back.md: the title shares its line with Close.
+    expect(names(b.frame())).toEqual([".head-line", ".sheet", ".panel-foot"]);
+    expect(names(b.menu.querySelector(".head-line"))).toEqual([".menu-title", ".close-btn"]);
     expect(b.menu.querySelector("h1")?.getAttribute("class")).toBe("menu-title");
     expect(b.menu.querySelector(".sheet")?.getAttribute("class")).toBe("sheet backup-sheet");
     expect(names(b.menu.querySelector(".sheet"))).toEqual(["p", "p", "p", ".file-name", ".backup-foot"]);
@@ -91,7 +95,7 @@ describe("GD66.2: one order, one of each part, the same names", () => {
     expect(block.elements[1]?.textContent).toContain(nick());
     expect(block.elements[2]?.textContent).toBe("This is a copy as of now. Later weeks need a new one.");
     for (const sel of ["h1", ".rows", ".status", ".panel-foot", ".file-name"]) expect([sel, count(a, sel)]).toEqual([sel, 1]);
-    expect(a.list()).toEqual(["1 Download the file", "Esc Back"]);
+    expect(a.list()).toEqual(["1 Download the file"]);
   });
 
   it.each(DESKTOP)("%s: the rows' group and Back's description", async (stage) => {
@@ -107,7 +111,7 @@ describe("GD66.2: one order, one of each part, the same names", () => {
 
     const b = await backUp(stage);
     expect(b.menu.querySelector(".rows")?.getAttribute("aria-label")).toBe(b.menu.querySelector("h1")?.textContent);
-    expect(b.rows().map((r) => r.getAttribute("aria-describedby"))).toEqual([null, null]);
+    expect(b.rows().map((r) => r.getAttribute("aria-describedby"))).toEqual([null]);
   });
 });
 

@@ -218,7 +218,10 @@ describe("RD10: touch alone changes a starter and undoes it", () => {
     tap(r, r.frame(), "A");
     await r.settle();
     expect(at(r.state, "QB")).toEqual(qb);
-    tap(r, r.frame(), "Esc");
+    // docs/specs/m2-close-and-back.md: Close, not an Esc key in the legend.
+    const close = r.frame().querySelector(".close-btn");
+    close?.fire("pointerdown", { button: 0, pointerType: "touch" });
+    close?.fire("click", { detail: 1 });
     await r.settle();
     expect(r.top.id).toBe("fRoster");
 
