@@ -431,7 +431,7 @@ describe("FR1, A1, sticky legends and the pointer alone on the season screens", 
     expect(sticky).toMatch(/bottom:\s*0/);
   });
 
-  it("the pointer alone: hub Sim, Continue, League, a tab, Esc back to the hub", () => {
+  it("the pointer alone: hub Sim, Continue, League, a tab, Close back to the hub", () => {
     const a = seasonApp();
     toHub(a);
     const onKey = vi.fn();
@@ -446,8 +446,11 @@ describe("FR1, A1, sticky legends and the pointer alone on the season screens", 
     tabs[1]?.fire("click");
     a.pump();
     expect(a.top()["tab"]).toBe(1);
-    a.click("Esc");
-    expect(a.top().id).toBe("hub");
     expect(onKey).not.toHaveBeenCalled();
+    // docs/specs/m2-close-and-back.md: Close, not an Esc key in the legend. It runs Esc's own action, so the App's keys are back for it.
+    Reflect.deleteProperty(a.app, "onKey");
+    a.frame().querySelector(".close-btn")?.fire("click", { detail: 0 });
+    a.pump();
+    expect(a.top().id).toBe("hub");
   });
 });

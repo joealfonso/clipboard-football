@@ -1607,3 +1607,33 @@ html[data-stage="wide"] .guy-countdown {
 html[data-stage="wide"] .guy-countdown ~ .note {
   font-size: calc(20px * var(--text-scale) * var(--display-k));
 }
+
+/* ---------------------------------------------------------------- Close on the framed screens */
+/* docs/specs/m2-close-and-back.md: a band over the dock, 48 px and a seam; the dock's list scrolls under it. It is in
+   the page right after the title, whose Tab stop it follows, so it is placed over the dock's column. */
+html[data-stage] .stage-frame > .dock-band {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: var(--dock);
+  height: calc(48px + var(--seam));
+  padding: 0 12px;
+  border-bottom: var(--seam) solid var(--bg);
+  border-left: var(--seam) solid var(--bg);
+  background: var(--surface);
+}
+html[data-stage] .stage-frame > .dock-band ~ .sf-dock {
+  margin-top: calc(48px + var(--seam));
+}
+/* Pregame: the window's corner, over the face-off. */
+html[data-stage] .stage-frame > .close-corner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}

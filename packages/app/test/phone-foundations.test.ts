@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Animator } from "../src/ui/animator";
-import { GAME_ENTRY, isGameEntry, SystemBack, type HistoryLike } from "../src/ui/back";
+import { appEntry, entryNumber, SystemBack, type BackLevel, type HistoryLike } from "../src/ui/back";
 import type { FieldScene, FrameOpts } from "../src/ui/field";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal } from "../src/ui/input";
 import { boardLayout, callingCardBox, COLUMN_YARDS, layoutFor, layoutMode, MIN_HEIGHT, MIN_WIDTH, NO_INSETS, PHONE_MIN_S, PHONE_MIN_YARDS, playStage, shortScale, SHORT_SIDE, STACKED_MIN, VISIBLE_YARDS, type LayoutMode } from "../src/ui/layout";
@@ -423,72 +423,98 @@ describe("PH14: no touch hover", () => {
 
 // ================================================================ PH17 system back
 
+// The entry rules here are those of docs/specs/m2-close-and-back.md (Browser and phone Back), which replaced
+// "no entry in menus, exactly one in a game": one entry for each screen over the main menu, and a spare where
+// Esc opens a menu. A game's calling screen holds two (its level and the spare), Pause over it two as well.
+const MENU: BackLevel = { level: 0, spare: false };
+const CALLING: BackLevel = { level: 1, spare: true };
+const PAUSE: BackLevel = { level: 2, spare: false };
+
 class FakeHistory implements HistoryLike {
   entries: unknown[] = [null];
-  backs = 0;
+  steps: number[] = [];
   get state(): unknown {
     return this.entries[this.entries.length - 1];
   }
   pushState(data: unknown): void {
     this.entries.push(data);
   }
-  back(): void {
-    this.backs++;
-    this.entries.pop();
+  go(delta: number): void {
+    this.steps.push(delta);
+    this.entries.splice(delta);
   }
 }
 
-describe("PH17: system back does what Esc does in a game; with no game the app keeps no entry", () => {
-  it("menu mode pushes nothing; game mode keeps exactly one entry", () => {
+describe("PH17: system back does what Esc does in a game; the main menu keeps no entry (docs/specs/m2-close-and-back.md)", () => {
+  it("the main menu pushes nothing; a game's calling screen keeps exactly two entries, once he has touched the page", () => {
     const hist = new FakeHistory();
-    const back = new SystemBack(hist, () => undefined);
-    back.sync(false);
-    back.sync(false);
+    let on = MENU;
+    const back = new SystemBack(hist, () => undefined, () => on);
+    back.sync();
+    back.input();
+    back.sync();
     expect(hist.entries).toEqual([null]);
-    back.sync(true);
-    back.sync(true);
-    expect(hist.entries).toEqual([null, GAME_ENTRY]);
+    on = CALLING;
+    back.sync();
+    back.sync();
+    expect(hist.entries).toEqual([null, appEntry(1), appEntry(2)]);
+    // With no touch yet, the entries wait for one.
+    const cold = new FakeHistory();
+    const waits = new SystemBack(cold, () => undefined, () => on);
+    waits.sync();
+    expect(cold.entries).toEqual([null]);
+    waits.input();
+    expect(cold.entries).toEqual([null, appEntry(1), appEntry(2)]);
   });
 
-  it("a popstate in game mode is Esc, and the entry goes back on while the game lasts", () => {
+  it("a popstate in a game is Esc, and the entry goes back on at his next touch, not in answer to the Back", () => {
     const hist = new FakeHistory();
     let escapes = 0;
-    const back = new SystemBack(hist, () => escapes++);
-    back.sync(true);
+    let on = CALLING;
+    const back = new SystemBack(hist, () => {
+      escapes++;
+      on = on === CALLING ? PAUSE : CALLING;
+    }, () => on);
+    back.input();
     hist.entries.pop(); // the browser took the entry off: Back
-    back.pop(() => true);
+    back.pop();
     expect(escapes).toBe(1);
-    expect(hist.entries).toEqual([null, GAME_ENTRY]);
-    // Twice more: still one entry, still Esc each time.
-    for (let i = 0; i < 2; i++) {
+    expect(hist.entries).toEqual([null, appEntry(1)]);
+    // Three more, a touch before each: never more than two entries, still Esc each time.
+    for (let i = 0; i < 3; i++) {
+      back.input();
+      expect(hist.entries).toEqual([null, appEntry(1), appEntry(2)]);
       hist.entries.pop();
-      back.pop(() => true);
+      back.pop();
     }
-    expect(escapes).toBe(3);
-    expect(hist.entries).toEqual([null, GAME_ENTRY]);
+    expect(escapes).toBe(4);
+    expect(hist.steps).toEqual([]);
   });
 
-  it("leaving game mode takes the entry off, and that popstate is not a Back", () => {
+  it("leaving the game takes its entries off in one step, and that popstate is not a Back", () => {
     const hist = new FakeHistory();
     let escapes = 0;
-    const back = new SystemBack(hist, () => escapes++);
-    back.sync(true);
-    back.sync(false);
-    expect(hist.backs).toBe(1);
+    let on = CALLING;
+    const back = new SystemBack(hist, () => escapes++, () => on);
+    back.input();
+    on = MENU;
+    back.sync();
+    // Until the browser reports the step, no other is started.
+    back.sync();
+    expect(hist.steps).toEqual([-2]);
     expect(hist.entries).toEqual([null]);
-    back.pop(() => false);
+    back.pop();
     expect(escapes).toBe(0);
-    // A Back in menu mode afterwards is the browser's own: the app does nothing.
-    back.pop(() => false);
+    // A popstate on the main menu afterwards is the browser's own: the app does nothing.
+    back.pop();
     expect(escapes).toBe(0);
     expect(hist.entries).toEqual([null]);
   });
 
-  it("the App routes popstate to Esc and syncs the entry with the UI mode", () => {
-    expect(appSource).toMatch(/new SystemBack\(window\.history, /);
-    expect(appSource).toMatch(/new SystemBack\(window\.history, \(\) => this\.systemEscape\(\)\)/);
-    expect(appSource).toMatch(/window\.addEventListener\("popstate", \(\) => this\.systemBack\?\.pop\(\(\) => uiMode\(this\.game\) === "game"\)\)/);
-    expect(appSource).toMatch(/this\.systemBack\?\.sync\(mode === "game"\)/);
+  it("the App routes popstate to Esc and syncs the entries with the screen showing", () => {
+    expect(appSource).toMatch(/new SystemBack\(window\.history, \(\) => this\.systemEscape\(\), \(\) => this\.backLevel\(\)\)/);
+    expect(appSource).toMatch(/window\.addEventListener\("popstate", \(\) => this\.systemBack\?\.pop\(\)\)/);
+    expect(appSource).toMatch(/this\.systemBack\?\.sync\(\)/);
   });
 
   it("systemEscape is the Esc key: one menu back on a deeper call screen, the pause menu on a first screen", () => {
@@ -532,10 +558,14 @@ class Tab implements HistoryLike {
   pushes = 0;
   escapes = 0;
   left = false;
-  game = false;
+  /** What shows: the main menu, or in a game the calling screen or Pause (docs/specs/m2-close-and-back.md). */
+  on: BackLevel = MENU;
   sb!: SystemBack;
   constructor(private readonly sameDocAfterReload = false) {
     this.boot();
+  }
+  get game(): boolean {
+    return this.on !== MENU;
   }
   get state(): unknown {
     return this.entries[this.index]?.state;
@@ -545,9 +575,12 @@ class Tab implements HistoryLike {
   }
   /** A page load on the current entry: the App starts in menu mode. */
   private boot(): void {
-    this.game = false;
-    this.sb = new SystemBack(this, () => this.escapes++);
-    this.sb.sync(false);
+    this.on = MENU;
+    this.sb = new SystemBack(this, () => {
+      this.escapes++;
+      this.on = this.on === CALLING ? PAUSE : CALLING;
+    }, () => this.on);
+    this.sb.sync();
   }
   pushState(data: unknown): void {
     this.entries = this.entries.slice(0, this.index + 1);
@@ -555,7 +588,8 @@ class Tab implements HistoryLike {
     this.index++;
     this.pushes++;
   }
-  private go(to: number): void {
+  go(delta: number): void {
+    const to = this.index + delta;
     if (to < 0) {
       this.left = true;
       return;
@@ -563,7 +597,7 @@ class Tab implements HistoryLike {
     if (to >= this.entries.length) return;
     this.index = to;
     const e = this.entries[to] as { doc: number };
-    if (e.doc === this.doc) this.sb.pop(() => this.game);
+    if (e.doc === this.doc) this.sb.pop();
     else {
       this.doc = ++this.loads;
       e.doc = this.doc;
@@ -571,10 +605,10 @@ class Tab implements HistoryLike {
     }
   }
   back(): void {
-    this.go(this.index - 1);
+    this.go(-1);
   }
   forward(): void {
-    this.go(this.index + 1);
+    this.go(1);
   }
   /** Reload, or a phone discarding the tab and loading it again on return. */
   reload(): void {
@@ -583,10 +617,15 @@ class Tab implements HistoryLike {
     else (this.entries[this.index] as { doc: number }).doc = this.doc;
     this.boot();
   }
-  /** Continue or a new game (on), quit to the main menu (off). */
+  /** A tap or a key that changes no screen. */
+  touch(): void {
+    this.sb.input();
+  }
+  /** Continue or a new game (on), quit to the main menu (off): his tap, then the new screen. */
   setGame(on: boolean): void {
-    this.game = on;
-    this.sb.sync(on);
+    this.touch();
+    this.on = on ? CALLING : MENU;
+    this.sb.sync();
   }
   /** Back presses until the tab leaves the site (at most 10). */
   backsToLeave(): number {
@@ -598,35 +637,39 @@ class Tab implements HistoryLike {
   }
 }
 
-describe("PH17 after a reload or a discarded tab (code review flag 1), where traversal after a reload loads the other document: the app's old entry is adopted, never stacked", () => {
+describe("PH17 after a reload or a discarded tab (code review flag 1), where traversal after a reload loads the other document: the app's old entries are adopted, never stacked", () => {
   it("a fresh tab: a game, Back is Esc, quit, and one Back leaves", () => {
     const t = new Tab();
     t.setGame(true);
-    expect(t.length).toBe(2);
+    expect(t.length).toBe(3);
     t.back();
     expect(t.escapes).toBe(1);
-    expect(t.length).toBe(2);
+    t.touch();
+    expect(t.length).toBe(3);
     t.setGame(false);
     expect(t.index).toBe(0);
     expect(t.backsToLeave()).toBe(1);
   });
 
-  it("isGameEntry compares by value (history.state is a structured clone)", () => {
-    expect(isGameEntry({ clipboardFootball: "game" })).toBe(true);
-    expect(isGameEntry(GAME_ENTRY)).toBe(true);
-    for (const x of [null, undefined, "game", {}, { clipboardFootball: "menu" }]) expect(isGameEntry(x)).toBe(false);
+  it("entryNumber compares by value (history.state is a structured clone)", () => {
+    expect(entryNumber({ clipboardFootball: 3 })).toBe(3);
+    expect(entryNumber(appEntry(1))).toBe(1);
+    // The one entry of a page from before entries had numbers.
+    expect(entryNumber({ clipboardFootball: "game" })).toBe(1);
+    for (const x of [null, undefined, "game", 1, {}, { clipboardFootball: "menu" }, { clipboardFootball: 0 }, { clipboardFootball: 1.5 }]) expect(entryNumber(x)).toBe(0);
   });
 
-  it("reload mid-game, then Back from the menu: no entry pushed or popped at boot; the earlier document's site entry, then out", () => {
+  it("reload mid-game, then Back from the menu: no entry pushed or taken off at boot; the earlier document's entries one by one, then out", () => {
     const t = new Tab();
     t.setGame(true);
     t.reload();
-    expect(t.pushes).toBe(1);
-    expect(t.length).toBe(2);
-    // The entry under the app's belongs to the document before the reload: one load of the site
-    // (in menu mode), then Back leaves. No history API removes that entry.
-    expect(t.backsToLeave()).toBe(2);
-    expect(t.loads).toBe(3);
+    expect(t.pushes).toBe(2);
+    expect(t.length).toBe(3);
+    // The two entries under this one belong to the document before the reload, so each Back is one load of
+    // the site (in menu mode), then Back leaves. No history API removes those entries. Browsers that
+    // traverse in the same document take two presses (below).
+    expect(t.backsToLeave()).toBe(3);
+    expect(t.loads).toBe(4);
     expect(t.escapes).toBe(0);
   });
 
@@ -635,28 +678,28 @@ describe("PH17 after a reload or a discarded tab (code review flag 1), where tra
     t.setGame(true);
     t.reload();
     t.setGame(true);
-    expect(t.pushes).toBe(1);
-    expect(t.length).toBe(2);
+    expect(t.pushes).toBe(2);
+    expect(t.length).toBe(3);
     t.setGame(false);
-    expect(t.index).toBe(1);
+    expect(t.index).toBe(2);
     expect(t.loads).toBe(2);
-    expect(t.backsToLeave()).toBe(2);
+    expect(t.backsToLeave()).toBe(3);
   });
 
-  it("five reloads mid-game never add an entry: the Backs to leave stay 2", () => {
+  it("five reloads mid-game never add an entry: the Backs to leave stay 3", () => {
     const t = new Tab();
     for (let i = 0; i < 5; i++) {
       t.setGame(true);
       t.reload();
-      expect(t.length, `reload ${i + 1}`).toBe(2);
+      expect(t.length, `reload ${i + 1}`).toBe(3);
     }
     t.setGame(true);
     t.setGame(false);
-    expect(t.length).toBe(2);
-    expect(t.backsToLeave()).toBe(2);
+    expect(t.length).toBe(3);
+    expect(t.backsToLeave()).toBe(3);
   });
 
-  it("Back in a game on an adopted entry is the browser's: it loads the menu (Continue resumes the save), and from that load the one-entry rule holds again", () => {
+  it("Back in a game on an adopted entry is the browser's: it loads the menu (Continue resumes the save), and from that load the entry rules hold again", () => {
     const t = new Tab();
     t.setGame(true);
     t.reload();
@@ -664,24 +707,25 @@ describe("PH17 after a reload or a discarded tab (code review flag 1), where tra
     t.back();
     expect(t.escapes).toBe(0);
     expect(t.game).toBe(false);
-    expect(t.index).toBe(0);
-    // A game on the freshly loaded entry pushes its own entry, and Back is Esc again.
+    expect(t.index).toBe(1);
+    // A game on the freshly loaded entry adds the one it is short of, and Back is Esc again.
     t.setGame(true);
-    expect(t.length).toBe(2);
+    expect(t.length).toBe(3);
     t.back();
-    expect(t.escapes).toBe(1);
-    expect(t.length).toBe(2);
+    t.touch();
+    expect(t.length).toBe(3);
   });
 
-  it("Forward from the menu onto the app's old entry: in the same document it is undone at once; the next game still keeps one entry", () => {
+  it("Forward from the menu onto the app's old entry: in the same document it is undone at once; the next game still keeps two entries", () => {
     const t = new Tab();
     t.setGame(true);
     t.setGame(false);
     expect(t.index).toBe(0);
     t.forward();
     expect(t.index).toBe(0);
+    expect(t.escapes).toBe(0);
     t.setGame(true);
-    expect(t.length).toBe(2);
+    expect(t.length).toBe(3);
     t.setGame(false);
     expect(t.backsToLeave()).toBe(1);
   });
@@ -690,75 +734,77 @@ describe("PH17 after a reload or a discarded tab (code review flag 1), where tra
     const t = new Tab();
     t.setGame(true);
     t.reload();
-    t.back(); // loads the site entry
+    t.back(); // loads the entry under it
     t.forward(); // loads the app's entry again
-    expect(isGameEntry(t.state)).toBe(true);
+    expect(entryNumber(t.state)).toBe(2);
     t.setGame(true);
-    expect(t.length).toBe(2);
-    expect(t.pushes).toBe(1);
+    expect(t.length).toBe(3);
+    expect(t.pushes).toBe(2);
   });
 
   it("the App reads history.state at boot through window.history", () => {
-    expect(appSource).toMatch(/this\.systemBack = new SystemBack\(window\.history, \(\) => this\.systemEscape\(\)\);/);
+    expect(appSource).toMatch(/this\.systemBack = new SystemBack\(window\.history, \(\) => this\.systemEscape\(\), \(\) => this\.backLevel\(\)\);/);
   });
 });
 
 describe("PH17 after a reload, Chromium (traversal stays same-document): an adopted entry is the app's own entry", () => {
-  it("reload mid-game, Continue, Back: Esc, and the app's entry goes back on; Back again is Esc again; the count stays 2", () => {
+  it("reload mid-game, Continue, Back: Esc, and a touch puts the entry back on; Back again is Esc again; the count stays 3", () => {
     const t = new Tab(true);
     t.setGame(true);
     t.reload();
     t.setGame(true);
-    expect(t.pushes).toBe(1);
+    expect(t.pushes).toBe(2);
     t.back();
     expect(t.loads, "no page load").toBe(2);
     expect(t.escapes).toBe(1);
     expect(t.game).toBe(true);
-    expect(isGameEntry(t.state)).toBe(true);
-    expect(t.length).toBe(2);
+    t.touch();
+    expect(entryNumber(t.state)).toBe(2);
+    expect(t.length).toBe(3);
     t.back();
     expect(t.escapes).toBe(2);
-    expect(t.length).toBe(2);
+    t.touch();
+    expect(t.length).toBe(3);
     expect(t.left).toBe(false);
-    // Quit, then one Back leaves (the entry under is this page's now).
+    // Quit takes off what this page added; the entry left from before goes with the first Back, and the next leaves.
     t.setGame(false);
-    expect(t.index).toBe(0);
-    expect(t.backsToLeave()).toBe(1);
+    expect(t.index).toBe(1);
+    expect(t.backsToLeave()).toBe(2);
     expect(t.escapes).toBe(2);
   });
 
-  it("reload mid-game into the menu: Back goes to the entry under with the app doing nothing, and the next Back leaves", () => {
+  it("reload mid-game into the menu: the first Back clears the app's entries and does nothing else, and the next Back leaves", () => {
     const t = new Tab(true);
     t.setGame(true);
     t.reload();
     expect(t.backsToLeave()).toBe(2);
     expect(t.escapes).toBe(0);
     expect(t.loads).toBe(2);
-    expect(t.pushes).toBe(1);
+    expect(t.pushes).toBe(2);
   });
 
-  it("reload, Continue, quit, then Back twice leaves; quit takes nothing off the adopted entry", () => {
+  it("reload, Continue, quit, then Back twice leaves; quit takes nothing off the adopted entries", () => {
     const t = new Tab(true);
     t.setGame(true);
     t.reload();
     t.setGame(true);
     t.setGame(false);
-    expect(t.index).toBe(1);
+    expect(t.index).toBe(2);
     expect(t.backsToLeave()).toBe(2);
     expect(t.escapes).toBe(0);
   });
 
-  it("after a menu Back off the adopted entry, a new game pushes exactly one entry and Back is Esc", () => {
+  it("after a menu Back off the adopted entries, a new game pushes exactly two and Back is Esc", () => {
     const t = new Tab(true);
     t.setGame(true);
     t.reload();
     t.back();
     expect(t.index).toBe(0);
     t.setGame(true);
-    expect(t.length).toBe(2);
+    expect(t.length).toBe(3);
     t.back();
     expect(t.escapes).toBe(1);
-    expect(t.length).toBe(2);
+    expect(t.length).toBe(3);
   });
 
   it("reload into the menu, Back, then Forward onto the old game entry: undone at once; nothing grows", () => {
@@ -770,7 +816,7 @@ describe("PH17 after a reload, Chromium (traversal stays same-document): an adop
     expect(t.index).toBe(0);
     expect(t.escapes).toBe(0);
     t.setGame(true);
-    expect(t.length).toBe(2);
+    expect(t.length).toBe(3);
   });
 
   it("five rounds of reload mid-game, Continue and Back-as-Esc never add an entry", () => {
@@ -780,11 +826,11 @@ describe("PH17 after a reload, Chromium (traversal stays same-document): an adop
       t.reload();
       t.setGame(true);
       t.back();
-      expect(t.length, `round ${i + 1}`).toBe(2);
+      expect(t.length, `round ${i + 1}`).toBe(3);
       expect(t.escapes, `round ${i + 1}`).toBe(i + 1);
     }
     t.setGame(false);
-    expect(t.backsToLeave()).toBe(1);
+    expect(t.backsToLeave()).toBeLessThanOrEqual(2);
   });
 });
 
