@@ -4704,6 +4704,13 @@ hr.hairline {
   font-weight: 600;
   line-height: 1.25;
 }
+/* His game starts again from kickoff in this version (hub, Pregame): above the choices. */
+.restart-line {
+  margin: 16px 0;
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.4;
+}
 /* Rows on the stage, left; the division table (the one sheet) and its two lines, right. */
 .hub-cols {
   display: grid;
@@ -6120,6 +6127,18 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
 .note-line > .status > .part[data-part="hurt"] {
   color: var(--chalk);
 }
+/* Your quarterback's line (docs/specs/m5-qb-injury.md): the last result's own type (.result-short)
+   under it, or the note line's at 600 where a phone hides the last play. */
+.phone-last .qb-line {
+  margin-top: 4px;
+}
+.note-line .qb-line,
+.crumb-cell .qb-line {
+  font-weight: 600;
+}
+.panel:not(.phone-last-hidden) .qb-copy {
+  display: none;
+}
 .card-fact {
   margin: 4px 0;
 }
@@ -6130,7 +6149,8 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
   margin: 8px 0;
 }
 /* The status line over the keys. It is held, so the keys never move when words come or go. */
-.main-menu .lineups .key-legend > .status {
+.main-menu .lineups .key-legend > .status,
+.main-menu .trade-frame .key-legend > [role="status"] {
   flex: 0 0 100%;
   margin: 0;
   min-height: calc(15px * 1.4 * var(--text-scale));
@@ -6197,6 +6217,17 @@ html.layout-stacked[style*="--text-scale: 2"] .menu-frame.on-leaders .key-legend
 html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.week-health .key-legend,
 html.layout-stacked[style*="--text-scale: 2"] .menu-frame.week-health .key-legend {
   position: static;
+}
+/* The trade screen's status, then, pins alone while it has words: the roster above it is longer than the screen. */
+html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.trade-frame.lineups > .status:not(:empty),
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.trade-frame.lineups > .status:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 0 calc(8px + var(--safe-bottom));
+  background: var(--bg);
+  color: var(--chalk);
 }
 html.layout-stacked[style*="--text-scale: 1.5"] .lineups .row,
 html.layout-stacked[style*="--text-scale: 2"] .lineups .row {

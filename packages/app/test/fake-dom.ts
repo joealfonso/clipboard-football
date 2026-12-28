@@ -80,6 +80,10 @@ export class FakeEl {
       this.children.push(node);
     }
   }
+  prepend(...nodes: FakeNode[]): void {
+    for (const n of nodes) if (n instanceof FakeEl) n.parentElement = this;
+    this.children.unshift(...nodes);
+  }
   replaceChildren(...nodes: FakeNode[]): void {
     this.children = [];
     this.append(...nodes);
