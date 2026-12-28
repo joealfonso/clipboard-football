@@ -73,7 +73,7 @@ The app also doesn't ask when Auto defense or auto-advance is about to answer. I
 
 - The line is the call and the advice's sentence, no more. Where to do it is the note on the row that leads there (ruling, 2026-12-27).
 - For a timeout that is "coordinator's pick" on T. For a kneel, a spike or a tempo it is "Clock, coordinator's pick" under 4 All calls on Home, then "coordinator's pick" on Clock on All calls and on the row on the Clock screen. Where 4's cell is too narrow (1024x600) it shows "Clock", and a screen reader gets all of it.
-- "coordinator's pick" is in `chalk` at weight 500 everywhere. "3 left" and "Clock" stay `chalkSoft`. No badge, fill, icon or gold.
+- "coordinator's pick" is in `chalk` at weight 500 everywhere. "3 left" stays `chalkSoft`, and so does "Clock" with "coordinator's pick" after it; "Clock" alone (1024x600) is the advice, so it looks like it (ruling, 2026-12-28). No badge, fill, icon or gold.
 - It sits above the picks because it replaces the snap they are for. When kneel is advised, the picks stay as they came.
 - As built on desktop (2026-12-27): "hurry-up" and "run the clock" name the tempos in the line. A line whose row isn't legal isn't shown, nor its sentence on the Why sheet. A sentence that can't be read is left out and the line keeps the rest. The try has no clock line and no note for one.
 - The notes on All calls and Clock are there when the advice had come before the player went on from Home. A later reply doesn't change those screens; it is on Home after Esc.

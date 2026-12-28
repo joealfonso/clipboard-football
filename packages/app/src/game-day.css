@@ -1103,7 +1103,8 @@ html[data-stage] .pick-note > * {
 html[data-stage] .pick-room {
   visibility: hidden;
 }
-html[data-stage] .pick-note .pick {
+html[data-stage] .pick-note .pick,
+html[data-stage] .pick-note.short.place .pick-now > .own {
   color: var(--chalk);
   font-weight: 500;
 }
