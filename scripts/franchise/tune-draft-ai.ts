@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   const file = arg("--file");
   const draftAi: unknown = file === undefined ? readJson(FRANCHISE_FILES.draftAi) : JSON.parse(readFileSync(file, "utf8"));
   const base = loadFranchise({ draftAi });
-  const weights = deploymentWeights(base.game);
+  const weights = deploymentWeights(base);
   const per = Math.ceil(leagues / jobs);
   const parts = await Promise.all(
     Array.from({ length: Math.ceil(leagues / per) }, (_, i) => {

@@ -8,6 +8,7 @@ import { parseFranchiseSave } from "../../../shared/src/franchise-schema";
 import { beginUserGame, createFranchise, currentPlayers, evaluateTrade, gameSetup, proposeTrade, recordDigest, restoreFranchise, runDraft, setAutoDraft, setProject, simFranchiseTo, simFranchiseWeek, stateKit, teamPool, trainProject } from "../../src/franchise";
 import { playGame } from "../../src/loop/play";
 import { Rng } from "../../src/rng";
+import { withoutClockSense } from "../../../../scripts/franchise/data";
 import { beforeStats } from "./season-stats-support";
 import { BUILD_A, finishUserGame, load, OTHER_BUILDS, startUserGamePartly } from "./spec-save-support";
 import { draftedRoster, randomOffer, specGap } from "./spec-trades-support";
@@ -113,7 +114,8 @@ describe("T1.4: drafted ratings are never rewritten", () => {
 describe("T1.6: an old save", () => {
   // Made by the code before training existed (commit bf0390d) with these same calls: seed 8801, user
   // T03, slot 5, standouts and close calls on; the sha256 of the state's JSON after the draft, after
-  // the regular season and after the title game. The season stats came later, so the last two are compared without them.
+  // the regular season and after the title game. Played with clock sense off, which came later. The
+  // season stats came later too, so the last two are compared without them.
   const BEFORE = {
     drafted: "1994667300cc50b2a8b2638beec2b22a81cb08d7a01978d0e23affb2b13da5a6",
     regular: "59b70e8dbeca03146c5613e01521073dfa7ff660a486498d17a0b1b03213e502",
@@ -125,14 +127,14 @@ describe("T1.6: an old save", () => {
     // hashes of its data files, so the two files the deep ball changed keep the hashes they had.
     const shipped = shippedData();
     const { standouts } = shipped.game.engine;
-    const data: FranchiseData = { ...shipped, game: { ...shipped.game, dataHashes: { ...shipped.game.dataHashes, "data/engine/standouts.json": "12f2b2c27c467dafe68f7fb06524e8538fcda8f065f81dfa69362fbdc1372d79", "data/engine/why.json": "59454bc0d8f1d1c251fc02953d6aa13fff1b3b789a457a22cf1b220834fdfd27" }, engine: { ...shipped.game.engine, standouts: { ...standouts, kinds: standouts.kinds.filter((k) => k.id !== "deepBall") } } } };
-    let s = value(runDraft(value(setAutoDraft(value(createFranchise(data, { seed: 8801, userTeam: "T03", draftSlot: 5, standouts: true, closeCalls: true })), true)), data)).state;
+    const off = withoutClockSense({ ...shipped, game: { ...shipped.game, dataHashes: { ...shipped.game.dataHashes, "data/engine/standouts.json": "12f2b2c27c467dafe68f7fb06524e8538fcda8f065f81dfa69362fbdc1372d79", "data/engine/why.json": "59454bc0d8f1d1c251fc02953d6aa13fff1b3b789a457a22cf1b220834fdfd27" }, engine: { ...shipped.game.engine, standouts: { ...standouts, kinds: standouts.kinds.filter((k) => k.id !== "deepBall") } } } });
+    let s = value(runDraft(value(setAutoDraft(value(createFranchise(off, { seed: 8801, userTeam: "T03", draftSlot: 5, standouts: true, closeCalls: true })), true)), off)).state;
     expect(sha(s)).toBe(BEFORE.drafted);
-    s = load(s, data, OTHER_BUILDS.franchiseDataHash).state;
+    s = load(s, off, OTHER_BUILDS.franchiseDataHash).state;
     expect(s).not.toHaveProperty("training");
-    s = value(simFranchiseTo(s, data, data.schedule.weeks + 1)).state;
+    s = value(simFranchiseTo(s, off, data.schedule.weeks + 1)).state;
     expect(sha(beforeStats(s))).toBe(BEFORE.regular);
-    s = value(simFranchiseTo(s, data, data.schedule.weeks + data.playoffs.rounds.length + 2)).state;
+    s = value(simFranchiseTo(s, off, data.schedule.weeks + data.playoffs.rounds.length + 2)).state;
     expect(s.phase).toBe("complete");
     expect(sha(beforeStats(s))).toBe(BEFORE.complete);
   });

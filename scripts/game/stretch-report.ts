@@ -20,6 +20,7 @@ import type { Team } from "../../packages/sim/src/game/types";
 import { gamePlayers, startGame, stepGame, type GameRun, type GameSetup, type Seat } from "../../packages/sim/src/loop/play";
 import { answerSession, startSession } from "../../packages/app/src/engine/deadBall";
 import { Rng, type RngState } from "../../packages/sim/src/rng";
+import { loadClockSense } from "./clock-sense-layer";
 import { loadGameData } from "./data";
 
 const LEAGUE_SEED = 2026;
@@ -31,7 +32,7 @@ const arg = (name: string, fallback: number): number => {
   return i < 0 ? fallback : Number(process.argv[i + 1]);
 };
 
-const p = prepare(loadGameData(), "report", "report");
+const p = prepare(loadGameData(), loadClockSense(), "report", "report");
 const { kit } = p;
 
 /** Finishes a run; `team` null plays both sides headless. `seq` starts the answered team's own streams, so repeats differ. */

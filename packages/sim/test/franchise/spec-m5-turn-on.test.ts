@@ -3,8 +3,8 @@
 // the seeds roster-play.json was tuned on. E4's save size is test/franchise/m5-save-size.heavy.test.ts.
 //
 // E3 (switches absent or off match the committed season digests) is proven elsewhere and not repeated
-// here: test/franchise/i-season.test.ts "I2: the CI slice" (createFranchise's defaults, no switch,
-// against test/fixtures/franchise-season-digests.json, unchanged since 2026-12-13), with
+// here: test/franchise/i-season.test.ts "C15" (createFranchise's defaults, no switch, clock sense off,
+// against test/fixtures/franchise-season-digests.no-clock-sense.json, re-recorded 2026-12-27 when the deep ball changed the games), with
 // spec-m5-depth.test.ts A2 (all switches false is the same franchise as none).
 
 import { readFileSync } from "node:fs";

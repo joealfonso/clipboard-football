@@ -4,6 +4,7 @@ export { coachView, kickView } from "./views";
 export { GameLoopError, RECORD_SCHEMA_VERSION, asksDefenseEarly, gamePlayers, playGame, prepareGame, recordOf, startGame, stepGame } from "./play";
 export type { Seat } from "./play";
 export type { GameEvent, GameKit, GameLoopErrorCode, GameRecord, GameRun, GameSetup, Snapshot, TeamSetup } from "./play";
+export { playCoachFor } from "./clock-sense";
 export { averageCoachFor, drawPairing, generateLeague, leagueFromSeed, normal, pickNames, setupGame, shiftPool, teamLabel } from "./league";
 export type { LeagueTeam } from "./league";
 export { acceptedFoul, boxScore, kickStands, penaltyYards, physicalYards, playStands } from "./box";

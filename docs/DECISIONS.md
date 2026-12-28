@@ -2747,6 +2747,7 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Likely cause of what is left, not isolated: a session asks for his offense call before the run-off where the headless loop asks after it.
 - One timeout a dead ball, dropped ones included (`packages/app/src/engine/deadBall.ts`). A timeout called with the clock running lets the clock run first. When that reaches the two-minute warning or the end of the 1st or 3rd quarter, the sim drops the timeout uncharged and asks again with timeout still on, and a second one threw and left the save stuck. The app now shows it off ("one timeout per dead ball") and refuses it, for the coach and the player. It is fixed in the app because a sim edit changes the code hash and with it every game in progress.
 - What would change it: the late cost passing 3 points, or a sim change that asks before the run-off on both sides.
+- With clock sense and the deep ball merged (2026-12-28), the same command and seeds: win rate -0.9 points and points -0.11 a game, both within the bounds. With clock sense off, -0.5 and -0.06. The second half alone reads -2.2 with it on (standard error 1.1) and -1.5 with it off; the bound is for all 8,000 games. The late cost is -1.1 points with it on and -0.7 off (standard error 0.4). The coach who answers for him has every clock sense rule but R2, the timeout before a run-off that would end the period, because the session never asks him for it. The average coach's own late timeout is missing the same way. Not changed here.
 
 ### Sim ahead, as built (milestone C, 2026-12-26)
 
@@ -3418,7 +3419,7 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Playtest (2026-12-27, seeds in the 700000s and 800000s, league 2026 and three others): nothing blocks H. A style is hard to notice from the calls alone. Against the same roster and seed, a +2 coach passes 71.4% of the time instead of 68.0%, goes for it 2.44 times a game instead of 2.05, and blitzes 10.5 times instead of 8.0. Only the blitz shows within a few games.
 - Playtest, the rest: no silly call comes from styles (the ones found, the average coach makes at nearly the same rate). 56 franchise seasons, 28 with styles and 28 without, ran cleanly with believable totals: 21.99 against 22.07 points a team, 10.7% against 10.0% of games decided by 22 or more. No style clearly wins or loses.
 - Tests that disagreed: settled by the test-writer, 2026-12-26. None had caught a bug. The week 5 injured cornerback was the approved "plays hurt" rule, and the old test only passed on its own seed.
-- Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on.
+- Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on. Measured with styles on, 2026-12-27: every row passes (docs/CLOCK_REPORT.md, "With coach styles on").
 - Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.
 
 ## Team colors by name, and road whites
@@ -3429,6 +3430,40 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: a picture of one game shows what the teams wore. A list shows each team's own color.
 - Known limit: 36 names share 8 colors. Silver at silver is the hardest pairing to tell apart; a darker road kit for silver teams is the fallback.
 - Tests: seven that held the old rule were changed to the new one, in the four files the spec lists (docs/specs/m2-team-colors.md, section 9).
+
+## AI coach clock sense approved (Joseph, 2026-12-25)
+- Decision (Joseph, "Approve the clock spec"): docs/specs/m2-ai-coach-clock.md is approved with its recommended answers:
+  - the fix is a layer over the average coach, on in quick play and franchise, off in the calibrated baseline;
+  - leaders may still call a timeout after a 4th-quarter kneel (real teams did it 20 times in 2,095 games);
+  - R1 and R2 cover overtime only if milestone 0 finds at least 10 real cases and none contrary;
+  - R1 extends from the 40 to the 42 only if milestone 0 finds no contrary case there;
+  - the new data file data/game/clock-sense.json and its schema are OK.
+- Weak side, accepted: calibration no longer measures exactly the coach you play against, so the in-sample checks also run with the layer on.
+- Milestone 0 settled the conditions (2024 and 2025 not read; docs/CLOCK_REPORT.md): R1 reaches the 42, not overtime (9 real cases); R2 covers overtime (10 cases, none contrary); R6 is dropped (7 real kneels).
+- Found, not fixed: pipeline/game/load.py sorts by `play_id`, which misplaces 4,257 rows in 2016-2023. About 0.1% of its dead balls read differently in `order_sequence` order. Fixing it moves fitted tables, so it needs Joseph's decision.
+
+## Clock sense milestone 1: both misses accepted (Joseph, 2026-12-26)
+- Decision (Joseph, "Accept both misses"), for the layer-on run only; the calibrated baseline and its tolerances don't change:
+  - C9: timeouts per team-game, 3.354 with the layer on against 3.665 real (tolerance 0.3; 3.431 with it off). R3 stays in. The baseline passed by counting timeouts after halftime kneels, 0.079 per team-game, that real teams never call.
+  - C8: one Q2 timeout after a kneel in 10,000 games (league 5, seed 578). A pre-snap foul clears `lastSnap.kneel`.
+- Seven older accepted misses are slightly further from real with the layer on (docs/CLOCK_REPORT.md) and stay accepted.
+- Weak side: AI coaches call slightly too few timeouts, mostly before the last 5:00, where no rule reaches.
+- Later: fix the C8 case the next time packages/sim/src/loop/play.ts has to be re-pinned for another reason, with a separate flag for a kneel before a foul (the baseline reads `kneel` itself). Look at early-game timeouts at the next recalibration.
+
+## Clock sense milestone 2: the values after R4's kick accepted (Joseph, 2026-12-27)
+- Decision (Joseph, relayed by the lead session): the seven values R4's kick moved slightly further from real than milestone 1's are accepted for the layer-on run: timeouts per team-game and six of the older accepted misses (docs/CLOCK_REPORT.md, "Calibration and checks with the layer on"). The calibrated baseline and its tolerances don't change.
+
+## Clock sense over coach styles (2026-12-27, merge of M3's milestone H)
+- Decision: the order is the average coach, his team's style, then clock sense outermost, in quick play and franchise (`playCoaches`, packages/sim/src/coach/play.ts). A style draws the offense's call itself, so the other order would drop R1, R4 and R5 without an error.
+- Decision: where R4 or R5 has the coach choose again, he chooses as his own team's styled coach, not the average one.
+- With styles off, games are the ones milestone 2 recorded. With clock sense off, they are milestone H's. Both are pinned by digest or by test.
+- Decision: scripts/recommend stays without clock sense. Milestones G and H were scored that way, on seeds used once.
+- Decision: the season stats report and its committed section are played with clock sense on, as the app plays. The section was regenerated; with the layer off the script still gives the section it replaced.
+- Decision: the committed soak report and season digests stay without styles. `--coach-styles` on soak.ts, balance.ts, training-report.ts and clock-sense-on.ts plays with them and writes no committed file.
+- Result with styles on: no gate passes with clock sense off and fails with it on. Timeouts per team-game are 3.372 (real 3.665, tolerance 0.3), so they pass by 0.007. H6's gain against a run-first opponent falls from 0.8 to 0.1 standard errors and still counts as a pass. Nothing was tuned. All values: docs/CLOCK_REPORT.md, "With coach styles on".
+- The season leaders check ran again with clock sense on (2026-12-27), because the layer changes its games: every row passes, with nothing tuned. The interception leader's median is 7.5 and the most 11; the sack leader's 19 and 24. The "only" check runs under "Sack credit and the order of the drills" were without clock sense. Coach styles are off in both.
+- A restarted game is said on the season hub (clock sense's C14) and again as the game starts (the save fixes' R1). Sim ahead (PR 102) built the same line on the hub and on Pregame, over the choices, until his first answer; the merge keeps that one and drops this branch's (lead, 2026-12-28).
+- On the wide stage every other hub message sits over your season too, above that line: at 1280 x 720 seven rows fill the dock, and the status line was drawn over the last one (GD45).
 
 ## Windows checkouts (2026-12-25)
 

@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseState, InjuryNotice, PlayerView, Position, TeamSummary } from "@clipboard-football/shared";
 import type { DecisionRequest, GameEvent, Team } from "../src/engine/types";
+import { withoutClockSense } from "../../../scripts/franchise/data";
 import { pendingPlay } from "../src/ui/pending";
 import { FakeEl, installFakeDom } from "./fake-dom";
 import { BANNED, ME, Rig, data, drafted, gamesLeftByHand, prepare, short, summary, withInjuryRate, worker } from "./m5-roster-spec-support";
@@ -153,7 +154,8 @@ async function playAndCheck(r: Rig, tally: Tally): Promise<void> {
 }
 
 describe("RD5: every notice shows on the next screen that waits and leaves at the snap", () => {
-  const prep = prepare(withInjuryRate(12));
+  // Clock sense off: seeds 51 and 52 were picked for what these games hold (a ruling right after an injury, among others).
+  const prep = prepare(withoutClockSense(withInjuryRate(12)));
   const empty = (): Tally => ({ screens: 0, withLine: 0, notices: 0, several: 0, backs: 0, theirs: 0, afterSkip: 0, clearedAtRuling: 0 });
 
   for (const [name, settings] of [
