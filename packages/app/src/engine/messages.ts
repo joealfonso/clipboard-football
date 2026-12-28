@@ -135,7 +135,7 @@ export function isFranchiseRequest(v: unknown): v is FranchiseRequest {
     case "teamStats":
       return isStr(v["teamId"]);
     case "autoAnswerUserGame":
-      return isInt(v["seq"]) && v["seq"] > 0;
+      return isInt(v["seq"]) && v["seq"] > 0 && (v["stretch"] === undefined || isBool(v["stretch"]));
     case "answerUserGame":
       return isAnswerShape(v["answer"]);
     case "simGame":
@@ -173,6 +173,7 @@ export function isToWorker(v: unknown): v is ToWorker {
     case "answer":
       return isAnswerShape(v["answer"]);
     case "autoAnswer":
+      return isInt(v["seq"]) && v["seq"] > 0 && (v["stretch"] === undefined || isBool(v["stretch"]));
     case "recommend":
       return isInt(v["seq"]) && v["seq"] > 0;
     case "ranks":
