@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Animator } from "../src/ui/animator";
-import { SystemBack, type HistoryLike } from "../src/ui/back";
+import { appEntry, entryNumber, SystemBack, type BackLevel, type HistoryLike } from "../src/ui/back";
 import type { FieldScene, FrameOpts } from "../src/ui/field";
 import { nextInputMode, type InputMode, type InputSignal } from "../src/ui/input";
 import { boardLayout, callingCardBox, layoutFor, layoutMode, playStage, type Insets } from "../src/ui/layout";
@@ -476,27 +476,38 @@ describe("PH14: hover styles exist only for a hovering pointer", () => {
 
 // ================================================================ PH17: system back across a whole session
 
-/** A browser's history for one tab: pushState adds, back() queues a popstate that flush() delivers. */
+// The entry rules here are those of docs/specs/m2-close-and-back.md (Browser and phone Back), which replaced
+// "no entry in menus, exactly one in a game": one entry for each screen over the main menu, and a spare where
+// Esc opens a menu. A game's calling screen holds two (its level and the spare), Pause over it two as well.
+const MENU: BackLevel = { level: 0, spare: false };
+const CALLING: BackLevel = { level: 1, spare: true };
+const PAUSE: BackLevel = { level: 2, spare: false };
+/** Esc in a game: Pause, and out of it. */
+const escaped = (on: BackLevel): BackLevel => (on === CALLING ? PAUSE : on === PAUSE ? CALLING : on);
+
+/** A browser's history for one tab: pushState adds, go() queues a popstate that flush() delivers. */
 class Browser implements HistoryLike {
   entries: unknown[] = ["site"];
-  private queued = 0;
+  private queued: number[] = [];
   /** Where Back would leave the site: the entry under the app's. */
   left = false;
   private deliver: () => void = () => undefined;
   attach(onPop: () => void): void {
     this.deliver = onPop;
   }
+  get state(): unknown {
+    return this.entries[this.entries.length - 1];
+  }
   pushState(data: unknown): void {
     this.entries.push(data);
   }
-  back(): void {
-    this.queued++;
+  go(delta: number): void {
+    this.queued.push(delta);
   }
-  /** The popstate for each history.back() the app made. */
+  /** The popstate for each step the app made. */
   flush(): void {
-    while (this.queued > 0) {
-      this.queued--;
-      this.entries.pop();
+    for (let d = this.queued.shift(); d !== undefined; d = this.queued.shift()) {
+      this.entries.splice(d);
       this.deliver();
     }
   }
@@ -509,54 +520,62 @@ class Browser implements HistoryLike {
     }
     this.entries.pop();
     this.deliver();
+    this.flush();
   }
   get appEntries(): number {
     return this.entries.length - 1;
   }
 }
 
-describe("PH17: system back across a session", () => {
-  function session(): { b: Browser; sb: SystemBack; game: { on: boolean }; escapes: { n: number; onEsc: () => void }; setGame(on: boolean): void } {
+describe("PH17: system back across a session (entries: docs/specs/m2-close-and-back.md)", () => {
+  function session(): { b: Browser; sb: SystemBack; escapes: { n: number; onEsc: (() => void) | null }; setGame(on: boolean): void } {
     const b = new Browser();
-    const game = { on: false };
-    const escapes = { n: 0, onEsc: () => undefined as void };
+    let on = MENU;
+    const escapes = { n: 0, onEsc: null as (() => void) | null };
     const sb = new SystemBack(b, () => {
       escapes.n++;
-      escapes.onEsc();
-    });
-    b.attach(() => sb.pop(() => game.on));
-    return { b, sb, game, escapes, setGame: (on) => ((game.on = on), sb.sync(on)) };
+      if (escapes.onEsc !== null) escapes.onEsc();
+      else on = escaped(on);
+    }, () => on);
+    b.attach(() => sb.pop());
+    // His tap, then the screen it brings.
+    return { b, sb, escapes, setGame: (g) => (sb.input(), (on = g ? CALLING : MENU), sb.sync()) };
   }
 
   it("before any game, Back leaves the site: the app has no entry and does no Esc", () => {
     const s = session();
-    s.sb.sync(false);
+    s.sb.sync();
+    s.sb.input();
     expect(s.b.appEntries).toBe(0);
     s.b.userBack();
     expect(s.b.left).toBe(true);
     expect(s.escapes.n).toBe(0);
   });
 
-  it("in a game, Back is one Esc and the user is still in the game, with the entry back", () => {
+  it("in a game, Back is one Esc and the user is still in the game, with the entry back at his next touch", () => {
     const s = session();
     s.setGame(true);
-    expect(s.b.appEntries).toBe(1);
+    expect(s.b.appEntries).toBe(2);
     s.b.userBack();
     expect(s.escapes.n).toBe(1);
     expect(s.b.left).toBe(false);
-    expect(s.b.appEntries).toBe(1);
+    expect(s.b.appEntries, "nothing is added in answer to a Back").toBe(1);
+    s.sb.input();
+    expect(s.b.appEntries).toBe(2);
   });
 
-  it("two Backs in a row are two Escs, each leaving the one entry", () => {
+  it("two Backs in a row are two Escs; a touch, and the next Back is a third", () => {
     const s = session();
     s.setGame(true);
     s.b.userBack();
     s.b.userBack();
     expect(s.escapes.n).toBe(2);
-    expect(s.b.appEntries).toBe(1);
     expect(s.b.left).toBe(false);
+    s.sb.input();
+    expect(s.b.appEntries).toBe(2);
     s.b.userBack();
     expect(s.escapes.n).toBe(3);
+    expect(s.b.left).toBe(false);
   });
 
   it("an Esc that quits to the menu: the Back after it leaves the site, with no second Esc", () => {
@@ -572,7 +591,7 @@ describe("PH17: system back across a session", () => {
     expect(s.escapes.n).toBe(1);
   });
 
-  it("quit by menu (not by Back) takes the entry off; the next Back leaves the site", () => {
+  it("quit by menu (not by Back) takes the entries off; the next Back leaves the site", () => {
     const s = session();
     s.setGame(true);
     s.setGame(false);
@@ -583,16 +602,15 @@ describe("PH17: system back across a session", () => {
     expect(s.escapes.n).toBe(0);
   });
 
-  it("quit, then a new game: one entry, and Back is Esc again", () => {
+  it("quit, then a new game: two entries, and Back is Esc again", () => {
     const s = session();
     s.setGame(true);
     s.setGame(false);
     s.b.flush();
     s.setGame(true);
-    expect(s.b.appEntries).toBe(1);
+    expect(s.b.appEntries).toBe(2);
     s.b.userBack();
     expect(s.escapes.n).toBe(1);
-    expect(s.b.appEntries).toBe(1);
     expect(s.b.left).toBe(false);
   });
 
@@ -602,17 +620,18 @@ describe("PH17: system back across a session", () => {
     s.setGame(false);
     s.setGame(true); // no flush in between
     s.b.flush();
-    expect(s.escapes.n, "the app's own Back is not an Esc").toBe(0);
-    // Whatever the browser did with the entries, the app asked for exactly one back() and one push per mode change.
+    expect(s.escapes.n, "the app's own step is not an Esc").toBe(0);
+    expect(s.b.appEntries, "it settles on the screen showing when the step lands").toBe(2);
     s.b.userBack();
     expect(s.escapes.n).toBe(1);
+    expect(s.b.left).toBe(false);
   });
 
   it("many quit and new game cycles never accumulate entries or phantom Escs", () => {
     const s = session();
     for (let i = 0; i < 6; i++) {
       s.setGame(true);
-      expect(s.b.appEntries).toBe(1);
+      expect(s.b.appEntries).toBe(2);
       s.setGame(false);
       s.b.flush();
       expect(s.b.appEntries).toBe(0);
@@ -623,14 +642,15 @@ describe("PH17: system back across a session", () => {
   it("repeated game mode changes that stay in game mode push nothing more", () => {
     const s = session();
     s.setGame(true);
-    s.sb.sync(true);
-    s.sb.sync(true);
-    expect(s.b.appEntries).toBe(1);
+    s.sb.sync();
+    s.sb.input();
+    s.sb.sync();
+    expect(s.b.appEntries).toBe(2);
   });
 
-  it("a stray popstate with no game and no own back does nothing (a hash change, another script)", () => {
+  it("a stray popstate with no game and no own step does nothing (a hash change, another script)", () => {
     const s = session();
-    s.sb.pop(() => false);
+    s.sb.pop();
     expect(s.escapes.n).toBe(0);
     expect(s.b.appEntries).toBe(0);
   });
@@ -655,15 +675,17 @@ describe("PH17 in the App: popstate is exactly Esc on the current screen, throug
       const a = game();
       const b = game();
       const hist = new Browser();
-      const sb = new SystemBack(hist, () => b.call("systemEscape"));
-      hist.attach(() => sb.pop(() => b.app["game"] !== null));
-      sb.sync(true);
+      const sb = new SystemBack(hist, () => b.call("systemEscape"), () => b.call("backLevel"));
+      hist.attach(() => sb.pop());
       for (let i = 0; i < n; i++) {
+        // A touch between presses puts back what the last one used (docs/specs/m2-close-and-back.md).
+        sb.input();
         a.call("onKey", esc);
         hist.userBack();
       }
       expect(snapshot(b), `${n} presses`).toBe(snapshot(a));
-      expect(hist.appEntries).toBe(1);
+      sb.input();
+      expect(hist.appEntries).toBe(2);
     }
   });
 
@@ -673,10 +695,10 @@ describe("PH17 in the App: popstate is exactly Esc on the current screen, throug
     a.call("onKey", { ...esc, key: "1" });
     b.call("onKey", { ...esc, key: "1" });
     const hist = new Browser();
-    const sb = new SystemBack(hist, () => b.call("systemEscape"));
-    hist.attach(() => sb.pop(() => b.app["game"] !== null));
-    sb.sync(true);
+    const sb = new SystemBack(hist, () => b.call("systemEscape"), () => b.call("backLevel"));
+    hist.attach(() => sb.pop());
     for (let i = 0; i < 3; i++) {
+      sb.input();
       a.call("onKey", esc);
       hist.userBack();
       expect(snapshot(b), `after ${i + 1}`).toBe(snapshot(a));
@@ -693,17 +715,19 @@ describe("PH17 in the App: popstate is exactly Esc on the current screen, throug
     expect(JSON.stringify(h.game["events"])).toBe(before);
   });
 
-  it("applyMode keeps the entry in step with the app's own state: game on pushes one, game gone takes it off", () => {
+  it("applyMode keeps the entry in step with the app's own state: a game's calling screen holds two, game gone takes them off", () => {
     const hist = new Browser();
     let escapes = 0;
     const h = game();
-    const sb = new SystemBack(hist, () => escapes++);
-    hist.attach(() => sb.pop(() => h.app["game"] !== null));
+    const sb = new SystemBack(hist, () => escapes++, () => h.call("backLevel"));
+    hist.attach(() => sb.pop());
     Object.assign(h.app, { systemBack: sb });
+    sb.input();
     h.call("applyMode");
     h.call("applyMode");
-    expect(hist.appEntries).toBe(1);
+    expect(hist.appEntries).toBe(2);
     h.app["game"] = null;
+    h.app["stack"] = [{ id: "title" }];
     h.call("applyMode");
     hist.flush();
     expect(hist.appEntries).toBe(0);
@@ -1091,7 +1115,6 @@ describe("PH21: hidden for G ms, the play ends G ms later, wherever the tab was 
 
 // ================================================================ round 2: the engineer's fixes, against the spec
 
-import { GAME_ENTRY } from "../src/ui/back";
 import { hoverAllowed } from "../src/ui/input";
 import { INTRO, matchupIntro } from "../src/ui/intro";
 
@@ -1226,11 +1249,12 @@ class Tab {
   loads = 0;
   /** Chromium's measured behaviour after a reload: Back to an earlier document's entry is same-document (popstate, no load). */
   sameDocument = false;
-  private queued = 0;
+  private queued: number[] = [];
   sb!: SystemBack;
-  game = false;
+  /** What shows (docs/specs/m2-close-and-back.md). */
+  on: BackLevel = MENU;
   escapes = 0;
-  backCalls = 0;
+  steps = 0;
   constructor() {
     this.load(false);
   }
@@ -1238,7 +1262,7 @@ class Tab {
   load(keepEntryDoc: boolean): void {
     this.doc++;
     this.loads++;
-    this.game = false; // every load starts in menu mode; Continue or a new game follows
+    this.on = MENU; // every load starts in menu mode; Continue or a new game follows
     const cur = this.entries[this.idx] as Entry;
     if (!keepEntryDoc) cur.doc = this.doc;
     cur.doc = this.doc;
@@ -1248,28 +1272,35 @@ class Tab {
         this.entries.push({ state: d, doc: this.doc });
         this.idx++;
       },
-      back: (): void => {
-        this.backCalls++;
-        this.queued++;
+      go: (delta: number): void => {
+        this.steps++;
+        this.queued.push(delta);
       },
     };
     Object.defineProperty(hist, "state", { get: () => (this.entries[this.idx] as Entry).state });
-    this.sb = new SystemBack(hist, () => this.escapes++);
-    this.sb.sync(false);
+    this.sb = new SystemBack(hist, () => {
+      this.escapes++;
+      this.on = escaped(this.on);
+    }, () => this.on);
+    this.sb.sync();
   }
   reload(): void {
-    this.queued = 0;
+    this.queued = [];
     this.load(true);
   }
+  /** A tap or a key that changes no screen. */
+  touch(): void {
+    this.sb.input();
+  }
   setGame(on: boolean): void {
-    this.game = on;
-    this.sb.sync(on);
+    this.touch();
+    this.on = on ? CALLING : MENU;
+    this.sb.sync();
   }
   flush(): void {
-    while (this.queued > 0) {
-      this.queued--;
-      this.idx--;
-      this.sb.pop(() => this.game);
+    for (let d = this.queued.shift(); d !== undefined; d = this.queued.shift()) {
+      this.idx += d;
+      this.sb.pop();
     }
   }
   back(): void {
@@ -1280,8 +1311,10 @@ class Tab {
     }
     this.idx--;
     const target = this.entries[this.idx] as Entry;
-    if (target.doc === this.doc || this.sameDocument) this.sb.pop(() => this.game);
-    else {
+    if (target.doc === this.doc || this.sameDocument) {
+      this.sb.pop();
+      this.flush();
+    } else {
       target.doc = this.doc + 1;
       this.load(true);
     }
@@ -1290,7 +1323,7 @@ class Tab {
     this.flush();
     if (this.idx >= this.entries.length - 1) return;
     this.idx++;
-    this.sb.pop(() => this.game);
+    this.sb.pop();
     this.flush();
   }
   /** Back presses until the browser leaves the site (cap 10). */
@@ -1309,13 +1342,13 @@ describe("Decision 11: a reload on the app's own entry adopts it, and the dead-B
     expect(new Tab().pressesToLeave()).toBe(1);
   });
 
-  it("a game, no reload: Back is Esc, and the entry stays", () => {
+  it("a game, no reload: Back is Esc, and a touch puts the entry back", () => {
     const t = new Tab();
     t.setGame(true);
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     t.back();
     expect(t.escapes).toBe(1);
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     expect(t.left).toBe(false);
   });
 
@@ -1323,25 +1356,25 @@ describe("Decision 11: a reload on the app's own entry adopts it, and the dead-B
     const t = new Tab();
     t.setGame(true);
     t.reload();
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     t.setGame(true); // Continue
-    expect(t.entries.length, "no second entry on the adopted one").toBe(2);
+    expect(t.entries.length, "nothing over the adopted ones").toBe(3);
     t.setGame(false);
     t.flush();
-    expect(t.backCalls, "an adopted entry is never taken off").toBe(0);
-    expect(t.entries.length).toBe(2);
+    expect(t.steps, "an adopted entry is never taken off").toBe(0);
+    expect(t.entries.length).toBe(3);
   });
 
-  it.each([1, 2, 3, 5, 8])("after %i reloads, leaving the site takes the same two presses from the menu", (k) => {
+  it.each([1, 2, 3, 5, 8])("after %i reloads, leaving the site takes the same three presses from the menu where each old entry loads the page (two where it does not, below)", (k) => {
     const t = new Tab();
     t.setGame(true);
     for (let i = 0; i < k; i++) {
       t.reload();
       t.setGame(true); // Continue each time
-      expect(t.entries.length, `after reload ${i + 1}`).toBe(2);
+      expect(t.entries.length, `after reload ${i + 1}`).toBe(3);
     }
     t.reload(); // back to the menu on the adopted entry
-    expect(t.pressesToLeave()).toBe(2);
+    expect(t.pressesToLeave()).toBe(3);
   });
 
   it("the count is the same after reloads in the menu, not only in the game", () => {
@@ -1356,7 +1389,7 @@ describe("Decision 11: a reload on the app's own entry adopts it, and the dead-B
     expect(t.pressesToLeave()).toBe(base.pressesToLeave());
   });
 
-  it("in a game on an adopted entry, Back reloads to the menu (no Esc, no game thrown away by a popstate), and the one-entry rule holds again", () => {
+  it("in a game on an adopted entry, Back reloads to the menu (no Esc, no game thrown away by a popstate), and the entry rules hold again", () => {
     const t = new Tab();
     t.setGame(true);
     t.reload();
@@ -1366,12 +1399,10 @@ describe("Decision 11: a reload on the app's own entry adopts it, and the dead-B
     expect(t.loads, "the browser loaded the earlier entry").toBe(loads + 1);
     expect(t.escapes).toBe(0);
     expect(t.left).toBe(false);
-    // Fresh page on the plain entry: a new game pushes exactly one entry, and Back is Esc.
+    // Fresh page on the first of the old entries: a new game adds only the one it is short of.
     t.setGame(true);
-    expect(t.entries.length).toBe(2);
-    t.back();
-    expect(t.escapes).toBe(1);
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
+    expect(t.idx).toBe(2);
     expect(t.left).toBe(false);
   });
 
@@ -1382,7 +1413,7 @@ describe("Decision 11: a reload on the app's own entry adopts it, and the dead-B
     expect(t.pressesToLeave()).toBe(1);
   });
 
-  it("forward onto the app's old entry from the menu is undone, so a game started after it still keeps one entry", () => {
+  it("forward onto the app's old entry from the menu is undone, so a game started after it still keeps two entries", () => {
     const t = new Tab();
     t.setGame(true);
     t.setGame(false);
@@ -1392,7 +1423,7 @@ describe("Decision 11: a reload on the app's own entry adopts it, and the dead-B
     expect(t.idx, "forward to the stale game entry is undone").toBe(0);
     expect(t.escapes).toBe(0);
     t.setGame(true);
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     t.back();
     expect(t.escapes).toBe(1);
   });
@@ -1400,23 +1431,26 @@ describe("Decision 11: a reload on the app's own entry adopts it, and the dead-B
   it("the app's state value is the marker an adoption reads, by value", () => {
     const t = new Tab();
     t.setGame(true);
-    expect((t.entries[1] as Entry).state).toEqual(GAME_ENTRY);
+    expect(t.entries.map((e) => entryNumber(e.state))).toEqual([0, 1, 2]);
     // A structured clone (what history.state returns) of the marker still adopts.
-    const hist = { state: JSON.parse(JSON.stringify(GAME_ENTRY)) as unknown, pushState: () => { throw new Error("pushed over an adopted entry"); }, back: () => { throw new Error("took an adopted entry off"); } };
-    const sb = new SystemBack(hist, () => undefined);
-    sb.sync(true);
-    sb.sync(false);
-    sb.sync(true);
+    const hist = { state: JSON.parse(JSON.stringify(appEntry(2))) as unknown, pushState: () => { throw new Error("pushed over an adopted entry"); }, go: () => { throw new Error("took an adopted entry off"); } };
+    let on = CALLING;
+    const sb = new SystemBack(hist, () => undefined, () => on);
+    sb.input();
+    on = MENU;
+    sb.sync();
+    on = CALLING;
+    sb.sync();
   });
 
   it("a foreign history state (another script's) is not adopted: a game pushes its own", () => {
     let pushed = 0;
-    const sb = new SystemBack({ state: { other: 1 }, pushState: () => void pushed++, back: () => undefined }, () => undefined);
-    sb.sync(true);
-    expect(pushed).toBe(1);
-    const nul = new SystemBack({ state: null, pushState: () => void pushed++, back: () => undefined }, () => undefined);
-    nul.sync(true);
+    const sb = new SystemBack({ state: { other: 1 }, pushState: () => void pushed++, go: () => undefined }, () => undefined, () => CALLING);
+    sb.input();
     expect(pushed).toBe(2);
+    const nul = new SystemBack({ state: null, pushState: () => void pushed++, go: () => undefined }, () => undefined, () => CALLING);
+    nul.input();
+    expect(pushed).toBe(4);
   });
 });
 
@@ -1427,24 +1461,26 @@ describe("Decision 11: after a reload the browser traverses same-document (Chrom
     return t;
   };
 
-  it("Back in a game after a reload is Esc, no page load, and the entry returns", () => {
+  it("Back in a game after a reload is Esc, no page load, and the entry returns at a touch", () => {
     const t = tab();
     t.setGame(true);
     t.reload();
     t.setGame(true); // Continue, on the adopted entry
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     const loads = t.loads;
     t.back();
     expect(t.escapes).toBe(1);
     expect(t.loads, "no reload").toBe(loads);
     expect(t.left).toBe(false);
-    expect(t.entries.length, "the entry is back").toBe(2);
-    expect((t.entries[t.idx] as Entry).state).toEqual(GAME_ENTRY);
+    t.touch();
+    expect(t.entries.length, "the entry is back").toBe(3);
+    expect((t.entries[t.idx] as Entry).state).toEqual(appEntry(2));
     // And it keeps working: more Backs are more Escs.
     t.back();
+    t.touch();
     t.back();
     expect(t.escapes).toBe(3);
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     expect(t.left).toBe(false);
   });
 
@@ -1454,11 +1490,11 @@ describe("Decision 11: after a reload the browser traverses same-document (Chrom
     for (let i = 0; i < k; i++) {
       t.reload();
       t.setGame(true);
-      expect(t.entries.length, `after reload ${i + 1}`).toBe(2);
+      expect(t.entries.length, `after reload ${i + 1}`).toBe(3);
     }
     t.back();
     expect(t.escapes).toBe(1);
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     expect(t.left).toBe(false);
   });
 
@@ -1489,14 +1525,16 @@ describe("Decision 11: after a reload the browser traverses same-document (Chrom
     expect(t.escapes).toBe(0);
   });
 
-  it("after Quit, one Back leaves: after a reload and one Back (Esc) in the game, whose re-pushed entry Quit takes off", () => {
+  it("after Quit, one Back leaves: after a reload and one Back (Esc) in the game, what is left from before it takes one more at most", () => {
     const t = tab();
     t.setGame(true);
     t.reload();
     t.setGame(true);
-    t.back(); // Esc, entry re-pushed by this page
+    t.back(); // Esc; the touch that quits puts an entry of this page on, and Quit takes it off
     t.setGame(false); // Quit
-    expect(t.pressesToLeave()).toBe(1);
+    t.flush();
+    expect(t.idx).toBe(1);
+    expect(t.pressesToLeave()).toBe(2);
   });
 
   it("after a reload and Quit with no Back in between, leaving takes at most 2 presses, with no Esc", () => {
@@ -1509,17 +1547,17 @@ describe("Decision 11: after a reload the browser traverses same-document (Chrom
     expect(t.escapes).toBe(0);
   });
 
-  it("a new game after a reload and Quit keeps the one-entry rule and Back is Esc", () => {
+  it("a new game after a reload and Quit keeps the entry rules and Back is Esc", () => {
     const t = tab();
     t.setGame(true);
     t.reload();
     t.setGame(true);
     t.setGame(false);
     t.setGame(true);
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     t.back();
     expect(t.escapes).toBe(1);
-    expect(t.entries.length).toBe(2);
+    expect(t.entries.length).toBe(3);
     expect(t.left).toBe(false);
   });
 

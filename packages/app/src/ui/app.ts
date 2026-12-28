@@ -24,7 +24,7 @@ import { paintMenuField, type BoardBox } from "./menu-field";
 import { artWindow, callingStage, displayK, heroBandHeight, playStageWide, STAGE, STAGE_CAMERA_PAD, stageCamera, stageCameraBase, stageCardWidth, stageFrameKind, windowedArt, type StageFrameKind } from "./stage";
 import { callingReturn, canvasCamera, stackedBoardCamera, canvasSpan, lerp, lerpSpan, markAt, PHONE, PHONE_BAR_FIT_STEPS, phoneCardBox, reachLine, rowGuarded, shortFit, shortGeometry, shortLayout, STRIP_FIT_MORE, STRIP_FIT_STEPS, stackedFit, stackedGeometry, stackedLayout, swipePage, thisPlayFit, tileColumns, tileSpans, tossCamera, type ShortGeometry, type Span, type StackedFit, type StackedGeometry, type TileMeasure, NOTHING_GONE, type CallHold } from "./phone";
 import { hoverAllowed, nextInputMode, type InputMode, type InputSignal, firstInputMode } from "./input";
-import { SystemBack } from "./back";
+import { SystemBack, type BackLevel } from "./back";
 import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnWouldPlay, type PageFit } from "./viewport";
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
@@ -470,6 +470,9 @@ type Overlay =
   // Slice 4 (F10): the trade screen and its partner list over it.
   | { readonly id: "trade"; readonly t: TradeFront }
   | { readonly id: "tradePartner"; sel: number; readonly t: TradeFront };
+
+/** The screens where Esc opens a menu (Pause, Draft menu, Franchise menu) instead of closing one. */
+const ESC_OPENS: ReadonlySet<Overlay["id"]> = new Set<Overlay["id"]>(["game", "halftime", "draft", "draftRecap", "hub", "weekResults"]);
 
 /** F10 while the trade screen is open: the offer as built, both rosters and the worker's latest replies. */
 interface TradeFront {
@@ -1279,7 +1282,7 @@ export class App {
   private tileKeyless = false;
   /** The pointerType of the last pointerdown or pointermove; undefined before any (a mouse, for hover). */
   private lastPointer: string | undefined;
-  /** Decision 11: the system and browser Back do what Esc does in a game. */
+  /** The browser's and phone's Back: Esc on every screen past the main menu (m2-close-and-back.md). */
   private systemBack: SystemBack | undefined;
   /** The element whose padding is the safe-area insets (styles.css .safe-probe). */
   private insetProbe: HTMLElement | undefined;
@@ -1418,9 +1421,18 @@ export class App {
       this.releaseTile();
       this.applyTileKeyless();
     });
-    // Decision 11: Back in a game is Esc; the app keeps one history entry only while a game is on.
-    this.systemBack = new SystemBack(window.history, () => this.systemEscape());
-    window.addEventListener("popstate", () => this.systemBack?.pop(() => uiMode(this.game) === "game"));
+    // Back is Esc past the main menu: one history entry for each screen over it (m2-close-and-back.md).
+    this.systemBack = new SystemBack(window.history, () => this.systemEscape(), () => this.backLevel());
+    window.addEventListener("popstate", () => this.systemBack?.pop());
+    // What counts as his touch is what the browser counts: a tap or click let go, or a key that isn't Esc or
+    // the browser's own (Alt and Left is Back itself).
+    for (const type of ["pointerup", "click"] as const)
+      window.addEventListener(type, (e) => {
+        if (e.button === 0) this.systemBack?.input();
+      }, { capture: true });
+    window.addEventListener("keydown", (e) => {
+      if (!["Escape", "Alt", "Control", "Meta", "Shift", "BrowserBack"].includes(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) this.systemBack?.input();
+    }, { capture: true });
     // Decision 12: a hidden tab freezes the play; it carries on from the same frame on return.
     document.addEventListener("visibilitychange", () => this.onVisibility(document.hidden));
     this.onVisibility(document.hidden);
@@ -6193,7 +6205,21 @@ export class App {
     e.preventDefault();
   }
 
-  /** Close, and the system or browser Back in a game (Decision 11, PH17): exactly what Esc does on this screen. */
+  /**
+   * How many screens Back closes to reach the main menu (m2-close-and-back.md, Browser and phone Back): each
+   * one over it, and the later call screens, the player card, replay mode and the draft room's player sheet.
+   * `spare`: Esc opens a menu here. A play keeps the calling screen's, so no play steps through history.
+   */
+  private backLevel(): BackLevel {
+    const top = this.top();
+    if (this.fatal !== null || top === undefined) return { level: 0, spare: false };
+    const later = this.stack[0]?.id === "game" ? (this.game?.menu?.screens.length ?? 1) - 1 : 0;
+    const sheet = this.fr.room?.detailUp === true && this.stack.some((o) => o.id === "draft") ? 1 : 0;
+    const over = later + sheet + (this.markCard === null ? 0 : 1) + (this.replay == null ? 0 : 1);
+    return { level: this.stack.length - (this.stack[0]?.id === "title" ? 1 : 0) + over, spare: ESC_OPENS.has(top.id) && over === 0 };
+  }
+
+  /** Close, and the browser's or phone's Back: exactly what Esc does on this screen. */
   private systemEscape(): void {
     // The file picker's guard is for the Esc key that closed it; this is no key.
     this.backup.noKey();
@@ -8855,7 +8881,7 @@ export class App {
     this.root.main.hidden = hidden.layout;
     // Decision 11: no pull to refresh or bounce in a game (styles.css html.in-game).
     document.documentElement.classList.toggle("in-game", mode === "game");
-    this.systemBack?.sync(mode === "game");
+    this.systemBack?.sync();
   }
 
   /** Where the current screen's rows are: #main-menu in menu mode, the game panel in game mode. */
