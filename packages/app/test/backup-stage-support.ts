@@ -90,7 +90,7 @@ export class PageEl extends FakeEl {
     return this.elements.at(-1) ?? null;
   }
   scrollIntoView(): void {}
-  removeAttribute(k: string): void {
+  override removeAttribute(k: string): void {
     this.attrs.delete(k);
   }
   override focus(): void {

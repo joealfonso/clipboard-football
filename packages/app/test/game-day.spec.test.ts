@@ -45,7 +45,7 @@ class GdEl extends FakeEl {
     let set = 0;
     Object.defineProperty(this, "clientHeight", { get: () => (this.has("matchup-art") ? artHeight : set), set: (v: number) => void (set = v) });
   }
-  removeAttribute(k: string): void {
+  override removeAttribute(k: string): void {
     this.attrs.delete(k);
   }
   override prepend(...nodes: FakeEl[]): void {
@@ -854,7 +854,7 @@ describe("GD45: the franchise hub on the wide stage", () => {
   };
   const dock = (root: FakeEl): FakeEl => root.querySelector(".rows")?.parentElement as FakeEl;
 
-  it("the week, the face-off, your season, then the commands, the status and the legend, in that DOM order", () => {
+  it("the week, the face-off, the status, your season, then the commands and the legend, in that DOM order", () => {
     const hub = f.frame();
     expect(hub.has("menu-frame")).toBe(true);
     const title = hub.querySelectorAll(".sf-title").find((e) => /week/i.test(e.textContent));
@@ -862,7 +862,7 @@ describe("GD45: the franchise hub on the wide stage", () => {
     const all = hub.all();
     const table = all.findIndex((e) => e.tagName === "table");
     const [band, rowsAt, status, foot] = positions(hub, [".faceoff", ".rows", ".status", ".panel-foot"]) as [number, number, number, number];
-    expect(ascending([all.indexOf(title as FakeEl), band, table, rowsAt, status, foot])).toBe(true);
+    expect(ascending([all.indexOf(title as FakeEl), band, status, table, rowsAt, foot])).toBe(true);
     // GD35: the band takes the hero height inline.
     expect((hub.querySelector(".faceoff") as FakeEl).style["--fo-h"]).toBe("396px");
     // Your record and standing, the division table and the playoff line are content, not commands.

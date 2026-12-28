@@ -3,7 +3,7 @@
 // The game itself is the engine's step-wise loop (packages/sim loop/session.ts): startSession,
 // answerSession, replaySession, sessionRecord. A save is the seed plus the engine's answer log.
 
-import { decisionAnswerSchema, decisionRequestSchema, winProbabilityReplySchema, type GameData, type StaffConfig, type TeamPool, type WinProbabilityReply, type WpModel } from "@clipboard-football/shared";
+import { decisionAnswerSchema, decisionRequestSchema, winProbabilityReplySchema, type ClockSense, type GameData, type StaffConfig, type TeamPool, type WinProbabilityReply, type WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
   GameLoopError,
@@ -11,18 +11,17 @@ import {
   Rng,
   applyPlay,
   asksDefenseEarly,
-  averageCoachFor,
   boxScore,
   coachView,
   kickView,
   leagueFromSeed,
+  playCoaches,
   playerBoxScore,
   prepareGame,
   ratingRanks,
   sessionRecord,
   setupGame,
   stateValue,
-  styledCoaches,
   toSituation,
   winProbabilitySeries,
   withStyles,
@@ -131,6 +130,8 @@ export function isSaveReplay(v: unknown): v is SaveReplay {
 export interface Prepared {
   readonly data: GameData;
   readonly kit: GameKit;
+  /** data/game/clock-sense.json, for both teams' coaches. "off" only in tests: loadData always gives the rules. */
+  readonly clockSense: ClockSense | "off";
   readonly dataHash: string;
   readonly codeHash: string;
   /** data/teams/codes.json by nickname: display only, in no hash (engine/data.ts). */
@@ -141,15 +142,14 @@ export interface Prepared {
   readonly recommend: RecommendFiles | null;
   /** Whether games here are played with coach styles: the playable game's setting, given the coordinators' data. The app always has it (engine/data.ts STAFF_FILES); a test may leave it out. */
   readonly coachStyles: boolean;
-  /** Each team's coach in a league. */
+  /** Each team's coach in a league: its coordinators' (with styles on), with clock sense over him. */
   coaches(leagueSeed: number): (team: { readonly name: string }) => CoachPolicies;
   league(leagueSeed: number): readonly LeagueTeam[];
   ranks(leagueSeed: number): RatingRanks;
 }
 
-export function prepare(data: GameData, dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null, recommend: RecommendFiles | null = null, staff: StaffConfig | null = null): Prepared {
-  const average = averageCoachFor(data);
-  const styled = staff === null ? null : { game: data, staff: withStyles(staff, PLAY_COACH_STYLES) };
+export function prepare(data: GameData, clockSense: ClockSense | "off", dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null, recommend: RecommendFiles | null = null, staff: StaffConfig | null = null): Prepared {
+  const coordinators = staff === null ? null : withStyles(staff, PLAY_COACH_STYLES);
   const leagues = new Map<number, readonly LeagueTeam[]>();
   const ranks = new Map<number, RatingRanks>();
   const league = (seed: number): readonly LeagueTeam[] => {
@@ -163,13 +163,17 @@ export function prepare(data: GameData, dataHash: string, codeHash: string, team
   return {
     data,
     kit: prepareGame(data, { standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }),
+    clockSense,
     dataHash,
     codeHash,
     teamCodes,
     wp,
     recommend,
-    coachStyles: styled?.staff.enabled === true,
-    coaches: (leagueSeed) => (styled === null ? () => average : styledCoaches(styled, leagueSeed, average)),
+    coachStyles: coordinators?.enabled === true,
+    // From this object's own fields: a copy with `clockSense` "off" plays without it.
+    coaches(leagueSeed) {
+      return playCoaches({ game: this.data, clockSense: this.clockSense, staff: coordinators }, leagueSeed);
+    },
     league,
     ranks(seed) {
       let r = ranks.get(seed);
@@ -182,7 +186,7 @@ export function prepare(data: GameData, dataHash: string, codeHash: string, team
   };
 }
 
-/** The setup of one game: which league teams meet, from the seed (the M1 pairing rule). */
+/** The setup of one game: which league teams meet, from the seed (the M1 pairing rule), each with its own coach. */
 export function matchupOf(p: Prepared, leagueSeed: number, seed: number, gameType: GameType = "regularSeason"): GameSetup {
   return setupGame(p.league(leagueSeed), leagueSeed, seed, p.coaches(leagueSeed), gameType);
 }

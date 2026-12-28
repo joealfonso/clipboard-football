@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseState, Recommendation, StaffConfig } from "@clipboard-football/shared";
 import { createFranchise, gameSetup, styledCoaches, withStyles, averageCoachFor } from "@clipboard-football/sim";
-import { loadFranchise } from "../../../scripts/franchise/data";
+import { loadFranchise, withoutClockSense } from "../../../scripts/franchise/data";
 import { loadStaffConfig } from "../../../scripts/recommend/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import { loadData, STAFF_FILES } from "../src/engine/data";
@@ -27,7 +27,7 @@ beforeAll(async () => {
 /** Plays a quick game's first `answers` answers in a session of its own, with or without styles. */
 function quick(withStaff: StaffConfig | null, answers: number, seed = 41): { step: Step; events: unknown[]; session: Session; sent: FromWorker[] } {
   const sent: FromWorker[] = [];
-  const session = new Session(prepare(prepared().data, "d", "c", undefined, undefined, undefined, withStaff), (m) => sent.push(m));
+  const session = new Session(prepare(prepared().data, prepared().clockSense, "d", "c", undefined, undefined, undefined, withStaff), (m) => sent.push(m));
   const events: unknown[] = [];
   session.handle({ t: "newGame", leagueSeed: 2026, seed, human: "home" });
   for (let i = 0; ; i++) {
@@ -186,13 +186,14 @@ describe("franchises", () => {
     const s = made.fs.current as FranchiseState;
     expect(teamsOf(s).length).toBe(32);
     const game = s.season.schedule[0] as Parameters<typeof gameSetup>[2];
-    const on = gameSetup(s, data, game, "regularSeason");
+    // Clock sense goes over the styled coach (clock-sense-styles.test.ts); off, he is the styled coach himself.
+    const plain = withoutClockSense(data);
+    const on = gameSetup(s, plain, game, "regularSeason");
     const coaches = styledCoaches({ game: data.game, staff: withStyles(staff, true) }, s.seed);
     const text = (c: object): string => Object.values(c).map(String).join();
     expect(text(on.home.coach)).toBe(text(coaches({ name: on.home.name })));
-    const off = gameSetup({ ...s, settings: { ...s.settings, coachStyles: false } }, data, game, "regularSeason");
+    const off = gameSetup({ ...s, settings: { ...s.settings, coachStyles: false } }, plain, game, "regularSeason");
     expect(off.home.coach).toBe(off.away.coach);
     expect({ ...on, home: { ...on.home, coach: null }, away: { ...on.away, coach: null } }).toEqual({ ...off, home: { ...off.home, coach: null }, away: { ...off.away, coach: null } });
   });
 });
-

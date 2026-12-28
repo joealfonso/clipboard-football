@@ -141,11 +141,12 @@ His position's group first, then any other group he has a stat in, in the order 
 
 ## Player card
 
-One line under the last rating bar and any stamina help: **[S3]**
+A "This season" row ("Since week 6" when `from` is set) in the card's stat table, with what it covers and his starts under it (changed 2026-12-27; m2-player-cards.md has its columns and words): **[S3]**
 
-> **This season:** 5 starts. 130 of 198, 1,502 yds, 11 TD, 4 INT.
+> This season: CMP 130, ATT 198, YDS 1,502, TD 11, INT 4, SCK 9
+> Regular season. 5 starts.
 
-The same words and numbers as his Roster row. A man with no stat has only his starts, with no dash: "This season: 3 starts." It wraps and is never cut. It isn't drawn during the draft. Every card opened from a franchise roster has it, yours or another team's, whichever view was open.
+The same numbers as his Roster row, read from the same reply. A man with no stat reads "No stats yet", with his starts under it; no starts, no count. It isn't drawn during the draft. Every card opened from a franchise roster has it, yours or another team's, whichever view was open.
 
 ## Your guy
 
@@ -165,12 +166,12 @@ Check them in this order. `kept: false` must come before `from`, because a seaso
 
 | State | How the screen knows | Leaders | Roster stats | Card |
 | --- | --- | --- | --- | --- |
-| Loading | No reply yet | "Working..." in the sheet. The last tab's content never lingers | Table with Pos, Depth and Name, and "Working..." on the coverage line | "This season: loading..." |
+| Loading | No reply yet | "Working..." in the sheet. The last tab's content never lingers | Table with Pos, Depth and Name, and "Working..." on the coverage line | "Working..." in the row |
 | No stats this season | `kept` false | "This season started before stats were kept." | Same sentence on the coverage line | Same sentence |
-| Before week 1, or this team hasn't played | No rows in any list, or `players` empty; `from` null | "No games played yet." | Same sentence on the coverage line | "This season: no games played yet." |
+| Before week 1, or this team hasn't played | No rows in any list, or `players` empty; `from` null | "No games played yet." | Same sentence on the coverage line | Same sentence |
 | Older franchise, nothing counted yet | As above, `from` set | "Stats start with week 6. Nothing counted yet." | Same | Same |
-| Older franchise, counting | `from` set | Label reads "Since week 6" | "Season stats. Since week 6." | "Since week 6: 3 starts. ..." |
-| Whole season | `from` null | "Regular season" | "Season stats. Regular season." | "This season: ..." |
+| Older franchise, counting | `from` set | Label reads "Since week 6" | "Season stats. Since week 6." | Row "Since week 6"; "Since week 6. 3 starts." under it |
+| Whole season | `from` null | "Regular season" | "Season stats. Regular season." | "Regular season. 3 starts." |
 | Playoffs, or season complete | `phase` | The label adds ". Playoff games aren't counted." | Same | Unchanged: no room for a rule on every card |
 | One list is empty, others aren't | That list has no rows | "Nobody has one yet." Under Passer rating: "Nobody qualifies yet." | n/a | n/a |
 | Error | The worker refuses | Today's sim error screen, as for every League request. The save is untouched | Same | n/a |

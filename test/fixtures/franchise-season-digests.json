@@ -4,31 +4,31 @@
     {
       "seed": 1,
       "drafted": "8aa669634627f4ae1541180d106bbe4e96eaf98c14d45289f305aa6e35988770",
-      "regularSeason": "4ee5f01397a524f7fad5ceb581322e5c3d33dbc91aa01370d690ead94de256e0",
-      "final": "c0fe3db69b452d6187e49f757e1a697757abda0bf223ac8e9fe64a51bf74eadd",
+      "regularSeason": "9f80bd012555396ce555d2293897ca0ee32199cf29abcdf30071d42be6cee567",
+      "final": "f8dbf2db4c2f2d1837c5f484cc0e7eba06fc59faa17344888326a157fe339708",
       "withoutStats": {
-        "regularSeason": "42c28fe2da122bc925a55be008f2192c2eae24e8c6aba3373a9766c8d8627745",
-        "final": "59cd1b8813fbf5c528802929dd3ad333f4397d4d22a0cb0957d7177c1114c634"
+        "regularSeason": "b5f782d944266a229c40b90b3e7610350200fa628c948881fec9ee789c1b5159",
+        "final": "c6cbd8bf2f845fcdd6f082e7ed0294b754902927c9e23ba7bb885d964f52dd7f"
       }
     },
     {
       "seed": 2,
       "drafted": "c9d02e88d89ef49294ed8c918733af85398da8e6a83eba38bf759aca9d99af53",
-      "regularSeason": "14deb48b194ce818d3c59655dc296d5fc200a6c6adc22b2e9e2c8da69f138ba6",
-      "final": "309fd78a0d37a5120fc85c58e80c7f4710c73327e3dfef4cd3b142bda6deb176",
+      "regularSeason": "1e0d09e37e1701929ddbf8f5a14ba1ca1b31f5c27e2e2b6e8c3e0ee6af56f07e",
+      "final": "865ac566898802788f2c29f2dd6afff7276faea0cf235efcf897e0908f7fe5d7",
       "withoutStats": {
-        "regularSeason": "b70fc1d20acc5a426f6d5d2fd149983a2e19d622d4a184cdc2704c21a5913394",
-        "final": "6d498d2ef4f18eaa70ee188281f764c838277594190dc20f77cbaca80ab37920"
+        "regularSeason": "7d9aa0545db7ffa28ceb2d6faa8900c3fe851c49d32f3f6b74436fab88c5264b",
+        "final": "8b0b685f256a964b50b10e884d60549a213f7c205e523957855f8e6398ca8766"
       }
     },
     {
       "seed": 3,
       "drafted": "1e2df24b285955fe378a822ce6ab911ac14c3db62bafe79cf9522305a2038e48",
-      "regularSeason": "6994d668137bbf821a4ddbb87855645e69e8c0622cdfba76e9aa10fb1ca5c465",
-      "final": "04eaa74c38f933004624582ffdc21a5d2433cfcf50c22c8a331080ee2297d4c6",
+      "regularSeason": "465e057a7c97b46575fece4a6975d5a8ea65d2dec1ffc7785d4301a9a06a14ec",
+      "final": "b5cd1970f77b8fafbd35980e32b042ed8e96742a18d33c555ddb68739678e5bd",
       "withoutStats": {
-        "regularSeason": "8ec688b0e11dfaf75d3c1330add5f36336b5f903f13622c61276dd63271b2ab1",
-        "final": "84387574bd96dcd696820f4d76eaf111d20ba98759215266a4e390d5cf4dc54d"
+        "regularSeason": "167a547b4652f88dc175dd3c26ed408596413ce4558874e5c3e502de1e8e4d42",
+        "final": "983ef2bdbc7b0c07d3e49e4a15c1436a34d7c685b5a0c03de7ae51cefc6b084d"
       }
     }
   ]

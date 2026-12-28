@@ -149,6 +149,7 @@ def render_header(report: Report) -> list[str]:
         *render_licenses(),
         *render_situation_fields(),
         *render_win_probability_fields(),
+        *render_row_order(),
     ]
 
 
@@ -251,6 +252,23 @@ def render_win_probability_fields() -> list[str]:
         "when regular-season overtime went to 10 minutes). Timeouts left in overtime are at most 2. `location` is Home or "
         "Neutral; 3 to 7 games a season are at a neutral site. The fit gives neutral-site rows, and every 2020 row, a home "
         "feature of 0.",
+        "",
+    ]
+
+
+def render_row_order() -> list[str]:
+    """AI coach clock sense (pipeline/game/clock_sense.py): which column orders the rows. Counted on
+    the cached 2016-2023 play-by-play on 2026-12-25 and written here by hand."""
+    return [
+        "## Row order in play-by-play",
+        "",
+        "`order_sequence` puts a game's rows in order; `play_id` does not always. Counted on the cached 2016-2023 "
+        "regular seasons on 25 December 2026: 4,257 rows have a lower `order_sequence` than a row with a lower "
+        "`play_id`, 3,836 of them timeouts (3,604 in 2022-2023) and 323 of them scrimmage snaps. Example: "
+        "2018_12_SEA_CAR play 4050, a kneel with 43 s left in the 4th quarter, has a `play_id` after the end of the "
+        "game and `order_sequence` 3965. `order_sequence` is non-null on every row. The clock sense counts "
+        "(pipeline/game/clock_sense.py, docs/CLOCK_REPORT.md) sort by it, then move timeouts into clock order; the "
+        "older game pipeline (pipeline/game/load.py) sorts by `play_id` and does only the second step.",
         "",
     ]
 

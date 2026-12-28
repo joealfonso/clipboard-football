@@ -128,7 +128,7 @@ describe("F3: a resume in a second sim, with its own data and caches", () => {
     vi.stubGlobal("fetch", repoFetch());
     const l = await loadData(() => {});
     const sent: FromWorker[] = [];
-    const other = new Session(prepare(l.data, l.dataHash, save.codeHash, l.teamCodes, l.wp, l.recommend, l.staff), (m) => void sent.push(structuredClone(m)));
+    const other = new Session(prepare(l.data, l.clockSense, l.dataHash, save.codeHash, l.teamCodes, l.wp, l.recommend, l.staff), (m) => void sent.push(structuredClone(m)));
     const send = (m: ToWorker): FromWorker[] => {
       other.handle(m);
       return sent.splice(0);
