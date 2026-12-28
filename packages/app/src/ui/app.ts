@@ -11161,10 +11161,12 @@ export class App {
 
   /** The pointer came to a row that a message lies over: the message goes. */
   private uncover(row: HTMLElement): void {
-    const el = this.status === "" ? null : (row.closest<HTMLElement>(".ov-menu")?.querySelector<HTMLElement>(".no-room") ?? null);
-    if (el === null || el.classList.contains("quiet")) return;
-    if (this.rectOf(row).bottom <= this.rectOf(el).top) return;
-    this.status = "";
+    const el = row.closest<HTMLElement>(".ov-menu")?.querySelector<HTMLElement>(this.homeDesk() ? ".brief .status" : ".no-room") ?? null;
+    if (el === null || el.textContent === "" || el.classList.contains("quiet")) return;
+    const [over, under] = [this.rectOf(el), this.rectOf(row)];
+    if (under.bottom <= over.top || under.top >= over.bottom) return;
+    if (this.homeDesk()) this.clearHomeStatus();
+    else this.status = "";
     this.renderStatus();
   }
 

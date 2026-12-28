@@ -542,6 +542,29 @@ describe("Home on desktop: the rest", () => {
     expect(css.find((x) => x.includes(".status.no-room.quiet:not(:empty)"))).toContain("clip-path: inset(50%)");
   });
 
+  it("where the reason has one line, a longer message grows up over the last pick, which still takes the pointer and clears it", async () => {
+    const r = await new Rig(full("offenseCall")).open();
+    await r.advise(full("offenseCall").advice);
+    r.paint();
+    const menu = r.one("ov-menu");
+    r.one("home-advice").classList.add("brief");
+    const status = menu.querySelector(".status") as FakeEl;
+    const rows = menu.querySelectorAll("button[data-i]") as unknown as FakeEl[];
+    const app = r.h.app as unknown as { status: string };
+    Object.assign(r.h.app, { rectOf: (e: FakeEl) => (e === status ? { top: 90, bottom: 130 } : e === rows[2] ? { top: 60, bottom: 100 } : e === rows[1] ? { top: 0, bottom: 60 } : { top: 130, bottom: 160 }) });
+    app.status = "The coach couldn't make this call. Make it yourself.";
+    status.textContent = app.status;
+    for (const clear of [rows[1], rows[3]]) {
+      r.h.call("uncover", clear);
+      expect(app.status).not.toBe("");
+    }
+    r.h.call("uncover", rows[2]);
+    expect(app.status).toBe("");
+    const rule = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8").split("}").find((x) => x.includes(".brief > .home-why > .status {"));
+    expect(rule).toContain("inset: auto 0 0");
+    expect(rule).toContain("pointer-events: none");
+  });
+
   it("a tall wide panel stacks the cards, by its own height alone; a desk card never does", () => {
     const stacked = (height: number, text = 1, stage: "wide" | "desk" = "wide"): boolean => homeForm({ height, lines: 2, text, leastArt: 64, stage }).stacked;
     // Under the heading at 1280x720, 1440x900 and 1920x1080, then 1440x900 at 125%.
