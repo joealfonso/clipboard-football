@@ -15,7 +15,9 @@ import type { FromWorker, Matchup, ToWorker } from "../src/engine/protocol";
 import type { SaveData } from "../src/engine/session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, Team } from "../src/engine/types";
 import { statLine } from "../src/ui/app";
+import { NO_PLAY_STAT } from "../src/ui/ratings";
 import { drawingStubs, flush, installBrowser, playsOf, type GameNow } from "./auto-defense-support";
+import { cardRow, cardText, lastPlay, wantRow } from "./card-reader";
 import { appHarness, type FakeEl } from "./fake-dom";
 import { prepared, scriptedAnswer } from "./support";
 import { openFranchise, savedFranchise, startWorker, type TestWorker } from "./worker-harness";
@@ -132,6 +134,13 @@ function halfStats(g: Walk): Stats {
 const lineOf = (s: Stats, id: string): string | null => {
   const l = s.players.find((x) => x.id === id);
   return l === undefined ? null : statLine(l);
+};
+
+/** The row a player's card should have for his line in these stats. */
+const cardLineOf = (r: Rig, s: Stats, id: string): string | null => {
+  const l = s.players.find((x) => x.id === id);
+  const p = [r.game.matchup.home, r.game.matchup.away].flatMap((t) => t.pool.players).find((x) => x.id === id);
+  return l === undefined || p === undefined ? null : wantRow(p.position, l);
 };
 
 // ---------------------------------------------------------------- the App over the worker
@@ -477,7 +486,7 @@ interface Place {
   open(r: Rig, id: string): Promise<void>;
   close(r: Rig): Promise<void>;
   line(r: Rig): string;
-  /** The items under This play, which only the card on the field has. */
+  /** The items of Last play, which only the card on the field has. */
   thisPlay(r: Rig): string[];
   text(r: Rig): string;
 }
@@ -491,12 +500,9 @@ const field: Place = {
     await r.key("Escape");
     expect(r.h.app["markCard"]).toBeNull();
   },
-  line: (r) => {
-    const els = r.h.call<FakeEl[]>("markCardContent").flatMap((e) => e.elements);
-    return els[els.findIndex((e) => e.textContent === "This game") + 1]?.textContent ?? "";
-  },
-  thisPlay: (r) => r.h.call<FakeEl[]>("markCardContent").flatMap((e) => e.all()).filter((e) => e.tagName === "li").map((e) => e.textContent),
-  text: (r) => textOf(r.h.call<FakeEl[]>("markCardContent")),
+  line: (r) => cardRow(r.h.call<FakeEl[]>("markCardContent"), "game"),
+  thisPlay: (r) => lastPlay(r.h.call<FakeEl[]>("markCardContent"), NO_PLAY_STAT),
+  text: (r) => cardText(r.h.call<FakeEl[]>("markCardContent")),
 };
 const roster: Place = {
   async open(r, id) {
@@ -521,9 +527,9 @@ const roster: Place = {
     expect(r.top.id).toBe("game");
     return Promise.resolve();
   },
-  line: (r) => /Today: (.*)$/.exec(textOf(r.body()))?.[1] ?? "",
+  line: (r) => cardRow(r.body(), "game"),
   thisPlay: () => [],
-  text: (r) => textOf(r.body()),
+  text: (r) => cardText(r.body()),
 };
 const PLACES = [["the field", field], ["the roster", roster]] as const;
 
@@ -540,7 +546,7 @@ describe.each(MODES)("3. a player's card: %s", (mode) => {
         await place.open(r, id);
         expect(place.line(r), `after answer ${to}, before the reply`).toMatch(/loading/i);
         await r.deliverBoxes();
-        expect(place.line(r), `after answer ${to}`).toBe(lineOf(statsAt(g, to), id));
+        expect(place.line(r), `after answer ${to}`).toBe(cardLineOf(r, statsAt(g, to), id));
         await place.close(r);
       }
     });
@@ -548,8 +554,8 @@ describe.each(MODES)("3. a player's card: %s", (mode) => {
     it.each(["plays out", "is skipped"])("during a play says it's shown after it and gives nothing away; once it %s, the new line", async (how) => {
       const g = walks[mode].kicks;
       const { k, id } = playFor(g, mode);
-      const [was, now] = [lineOf(statsAt(g, k - 1), id) as string, lineOf(statsAt(g, k), id) as string];
       const r = await open(g, mode, k - 1);
+      const [was, now] = [cardLineOf(r, statsAt(g, k - 1), id) as string, cardLineOf(r, statsAt(g, k), id) as string];
       await place.open(r, id);
       await r.deliverBoxes();
       expect(place.line(r)).toBe(was);
@@ -564,7 +570,7 @@ describe.each(MODES)("3. a player's card: %s", (mode) => {
       for (const when of ["as it opens", "after any reply"]) {
         expect.soft(place.line(r), when).toBe(DURING);
         expect.soft(place.text(r), when).not.toContain(now);
-        for (const x of place.thisPlay(r)) expect.soft(before, `This play, ${when}`).toContain(x);
+        for (const x of place.thisPlay(r)) expect.soft(before, `Last play, ${when}`).toContain(x);
         await r.deliverBoxes();
       }
       await place.close(r);
@@ -592,7 +598,7 @@ describe.each(MODES)("3. a player's card: %s", (mode) => {
     expect(r.animating).toBe(false);
     expect(field.line(r)).toMatch(/loading/i);
     await r.deliverBoxes();
-    expect(field.line(r)).toBe(lineOf(statsAt(g, k), id));
+    expect(field.line(r)).toBe(cardLineOf(r, statsAt(g, k), id));
   });
 
   it("during a play that ends in a ruling to make, it says it's shown after the play too", async () => {
@@ -602,7 +608,7 @@ describe.each(MODES)("3. a player's card: %s", (mode) => {
     const r = await open(g, mode, k - 1);
     await field.open(r, id);
     await r.deliverBoxes();
-    expect(field.line(r)).toBe(lineOf(statsAt(g, k - 1), id));
+    expect(field.line(r)).toBe(cardLineOf(r, statsAt(g, k - 1), id));
     await field.close(r);
     r.holdPlay();
     await r.answer(k - 1);

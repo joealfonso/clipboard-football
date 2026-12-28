@@ -3443,6 +3443,22 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Engine run 17, 2026-12-25 (post hoc; a holdout run, made with the path fix in place): run in full, output not committed, so data/engine/validation.json and docs/ENGINE_REPORT.md still hold run 16 and the run table above stops at 16. The next engine run is 18. It was meant to be pins only, metrics matching run 16, and it did not match: nflverse re-released its play-by-play files (2016-2020 on 2026-11-28, 2021-2025 on 2026-12-17, by their Last-Modified dates) and the run downloaded them fresh. The code before the fix, run on the same downloads without validation, gives the same five generated files byte for byte, so the data moved the numbers, not the fix. baseline.scrimmage.json, baseline.penalties.json and matchup.centered.json changed; 37 of 118 holdout and 56 of 114 in-sample metrics moved (largest 0.015 yards), no status changed, 0 gated failures.
 - Consequence: no copy of the older files was found on Joseph's PC or Mac, so no engine run can reproduce run 16 exactly. The next change to code the engine validation's hash covers has to adopt the revised data (new engine tables, then a new game calibration). Keep a dated copy of the downloads when that happens.
 
+## Player cards: portrait, stat table, ratings grid
+
+- Date: 2026-12-27 (Joseph)
+- Request: "include player cards like this", with a screenshot of a baseball sim's card: the man first, then a stat table with the row that applies now highlighted, then the detail in columns.
+- Decision: one card in the game, on the quick-play roster and on the franchise roster (docs/specs/m2-player-cards.md): a header with his field figure cropped to head and shoulders, a stat table by position, his last play, and the ratings in up to three columns. `packages/app/src/ui/playerCard.ts` builds all three. The draft room's detail pane keeps its bars.
+- The spec's defaults stand on its open questions, until Joseph says otherwise.
+- During a play the card shows nothing of its result: "This game" reads "Shown after the play" until the play ends, even when the worker's reply is already here. Season totals asked for during a game's last play, which the worker has already added this game to, read "Loading..." until it ends, as any pending reply does: other words would tell that the game is ending.
+- A franchise shows no league ranks (Decision 13), in the game too, where the old card showed them.
+- On the franchise roster the card's table replaces the "This season: 5 starts. ..." sentence of S3's screens. It reads the season reply Roster already has, so a card sends no request, and there is no season before the draft is over. A card in a franchise game still asks for its own.
+- One wording for a state on Roster's season stats and on its card, and it is Roster's: "Working...", "No games played yet.", "Stats start with week 6. Nothing counted yet.", "This season started before stats were kept.", "Since week 6." Why: they are one tap apart and read one reply. A card in a game keeps "Loading...", the word of its "This game" row.
+- No count of starts at zero, where the sentence said "0 starts.".
+- A season counted from a later week names its row "Since week 6", in a game and on the roster: "This season" would claim games that aren't in it. The caption stays as it was.
+- Another man's card starts at its top. Only the same man's card, redrawn, keeps its scroll.
+- Tests: the halftime stats and season stats tests that read the old card lines now read the table through packages/app/test/card-reader.ts, whose columns and words are written by hand. The same facts are checked.
+- Tests: two cases in under-the-lights.test.ts read the old markup (the rating table's selectors, the header helper's source) and now check the same rules on the new card. No rule was dropped.
+
 ## QB star play: the deep ball (2026-12-26)
 
 - Go-ahead: asked to approve docs/specs/m5-qb-star-play.md, including a pins-only calibration rerun on the 2024-2025 holdout, Joseph answered "Continue". The lead read that as approval to build.

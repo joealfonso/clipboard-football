@@ -45,7 +45,7 @@ class GdEl extends FakeEl {
     let set = 0;
     Object.defineProperty(this, "clientHeight", { get: () => (this.has("matchup-art") ? artHeight : set), set: (v: number) => void (set = v) });
   }
-  removeAttribute(k: string): void {
+  override removeAttribute(k: string): void {
     this.attrs.delete(k);
   }
   override prepend(...nodes: FakeEl[]): void {

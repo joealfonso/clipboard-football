@@ -15,7 +15,7 @@ import { readDetail, type DecisionAnswer, type DecisionRequest, type GameEvent, 
 import { Animator, emptyTimeline, withScene, type PlayOpts } from "./animator";
 import { BOARD_ROUTE_ALPHA, boardViewOf, ownLinedUpYs } from "./board";
 import { pendingKey, pendingPlay, unruledPlay, type PendingPlay, stillAtHalf } from "./pending";
-import { bar, h, markRoad, swatch } from "./dom";
+import { h, markRoad, swatch } from "./dom";
 import { downTagReachPx, drawField, drawFrame, markPositions, teamScene, type FieldInk, type FieldScene, type FrameDrawn, type FrameOpts, type SideInk, type View } from "./field";
 import { knownSpeed, nextSpeed, speedDescription, speedOrder } from "./speed";
 import { FIGURES } from "./sprites";
@@ -183,6 +183,7 @@ import {
   dropColumns,
   ratingColumns,
   ratingLabel,
+  BASE,
   recapRows,
   revealStep,
   shortName,
@@ -193,7 +194,7 @@ import {
   turnAnnouncement,
   type CompareSort,
 } from "./draftRoom";
-import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, franchiseCard, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
+import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
 import {
   bracketColumns,
   bracketGames,
@@ -266,7 +267,7 @@ import {
 } from "./trade";
 import { offerSide, partnerLine, tradeTable, valueMeter } from "./tradeDom";
 import { boxView, bracketTable, bracketView, championBlock, drawBracketLinks, hubDivisionTable, hubSeedsTable, myScheduleTable, pictureTable, progressBar, standingsTable, teamsTable, weekResultsTable, weekScheduleTable } from "./seasonDom";
-import { cardSeason, coversText, LEADER_VIEWS, leaderRows, rosterCovers, rosterSay, statsState, type StatsState } from "./stats";
+import { coversText, LEADER_VIEWS, leaderRows, rosterCovers, rosterSay, statsState, type StatsState } from "./stats";
 import { leadersTable, rosterStatsTable } from "./statsDom";
 import { MotionError, parseMotion, parseTemplates, type Motion, type Templates } from "./templates";
 import { isSentence,
@@ -312,6 +313,7 @@ const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPo
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, qbHurtLine, qbHurtWords, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, withoutOwnQb, type Named, type OrderKeys, type QbLineFor } from "./lineup";
 import { candidateText, creditText, defaultDrill, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, guyHead, hubGuy, keepTradedAway, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
+import { fitPlayerCards, lineOrNone, playerCard, rosterSeason, seasonPart, type NoLine, type PlayerCardModel, type SeasonPart, type SeasonReply } from "./playerCard";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
 import { shortResult, type ResultCtx } from "./resulttag";
@@ -319,7 +321,7 @@ import { fitDenseTable, fitFranchiseTable, franchiseRule, tableOver } from "./de
 import { fitPhoneTitles, fitTabs } from "./phoneFit";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, isRoad, matchupInk, matchupSwatches, setTeamColors, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, fieldInk, isRoad, matchupInk, matchupSwatches, setTeamColors, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { fitWpChart, newWpHold, wpKeyTarget, wpSectionFor, type WpGame, type WpHold } from "./wpchart";
 import { asWpQuickPush, wpFranchiseAnswer, wpReadRequest } from "./wpWire";
@@ -405,6 +407,11 @@ const SAVE_NOT_KEPT = "Couldn't keep your old save, so no new game was started. 
 /** A menu row as displayed: its reason already in words. */
 /** What scrolls by itself in a desktop frame: its content, the key table in the Controls dock, or the title column of Back up and Load confirm. */
 const FRAME_SCROLL = ".sf-body, .sf-keys, .sf-head[tabindex]";
+
+/** The man whose player card is drawn inside `root`, or null with none. */
+const cardMan = (root: HTMLElement): string | null => root.querySelector("[data-player]")?.getAttribute("data-player") ?? null;
+/** Whether a rebuild of `root` put another man's card where `was`'s stood. */
+const paged = (root: HTMLElement, was: string | null): boolean => was !== null && cardMan(root) !== null && cardMan(root) !== was;
 
 interface FrameScroll {
   readonly screen: unknown;
@@ -691,7 +698,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameFinish" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead" | "rosterStats" | "seasonLeaders";
+type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameFinish" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead" | "rosterStats" | "seasonLeaders" | "cardStats";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1165,6 +1172,8 @@ export class App {
   private startOnMatchup = false;
   private game: GameView | null = null;
   private animating = false;
+  /** A franchise game's open card: its team's season lines, the request it waits for, and its reply. `over`: the worker's game had ended when it answered. */
+  private cardSeason: { readonly teamId: TeamId; readonly id: number; reply: SeasonReply | "failed" | null; over: boolean } | null = null;
   /** Q1: the app answered Continue itself and the next play hasn't started: the calling screen stays hidden. */
   private autoAdvancing = false;
   /** Q1: the next play to animate was auto-advanced (the rail says "This play (auto)"). */
@@ -1278,6 +1287,8 @@ export class App {
   private tileKeyless = false;
   /** The pointerType of the last pointerdown or pointermove; undefined before any (a mouse, for hover). */
   private lastPointer: string | undefined;
+  /** The last press was a finger's or a pen's, on the player card itself. */
+  private cardTapped = false;
   /** Decision 11: the system and browser Back do what Esc does in a game. */
   private systemBack: SystemBack | undefined;
   /** The element whose padding is the safe-area insets (styles.css .safe-probe). */
@@ -1404,6 +1415,7 @@ export class App {
     // Input mode (phone layout spec, Decision 6), in the capture phase so a row's own pointer
     // handlers already see the mode this press or move sets.
     window.addEventListener("pointerdown", (e) => this.noteInput({ type: "pointerdown", pointerType: e.pointerType }), { capture: true });
+    window.addEventListener("pointerdown", (e) => this.noteCardTap(e), { capture: true });
     window.addEventListener("pointermove", (e) => this.noteInput({ type: "pointermove", pointerType: e.pointerType }), { capture: true });
     // A press is over (in the bubble phase, after a row's own release): no tile is held any more,
     // even if the lift landed off the panel (on the board, say), and tiles take the input mode now.
@@ -1451,10 +1463,10 @@ export class App {
     root.canvas.addEventListener("mousemove", (e) => this.onFieldHover(e));
     root.canvas.addEventListener("mouseleave", (e) => {
       // Moving onto the card itself (it sits over the field) keeps it open.
-      if (!(e.relatedTarget instanceof Node && root.markCard.contains(e.relatedTarget))) this.closeMarkCard();
+      if (!(e.relatedTarget instanceof Node && root.markCard.contains(e.relatedTarget))) this.leaveMarkCard();
     });
     root.markCard.addEventListener("mouseleave", (e) => {
-      if (e.relatedTarget !== root.canvas && e.relatedTarget !== this.board) this.closeMarkCard();
+      if (e.relatedTarget !== root.canvas && e.relatedTarget !== this.board) this.leaveMarkCard();
     });
     // Stacked: tap a mark for his player card (Decision 10); a sideways swipe on the card pages it.
     root.canvas.addEventListener("pointerup", (e) => this.onFieldTap(e));
@@ -1640,6 +1652,11 @@ export class App {
           this.fr.intents.delete(m.franchiseId);
           // Nobody waits for it: it was meant for a franchise replaced since.
           if (intent === undefined) return;
+          // Only the card's season row waited for it.
+          if (intent === "cardStats") {
+            this.onCardStats(m.franchiseId, null);
+            return;
+          }
           if (intent === "backup") {
             this.fr.asks.get(m.franchiseId)?.reject(new Error(m.error.message));
             this.fr.asks.delete(m.franchiseId);
@@ -1924,6 +1941,8 @@ export class App {
           if (read !== null && read.id === id) read.reply = wpFranchiseAnswer(res);
         }
         break;
+      case "cardStats":
+        return this.onCardStats(id as number, res);
       case undefined:
         break;
     }
@@ -3180,7 +3199,9 @@ export class App {
       case "fCard":
         if (top.id === "fRoster") {
           const lines = this.rosterLines(top);
-          if (lines.length > 0) this.openOverlay({ id: "fCard", players: lines.map((l) => l.p), index: Math.min(top.sel, lines.length - 1), teamId: top.teamId });
+          if (lines.length > 0) {
+            this.openOverlay({ id: "fCard", players: lines.map((l) => l.p), index: Math.min(top.sel, lines.length - 1), teamId: top.teamId });
+          }
         }
         return true;
       case "fPrev":
@@ -5005,12 +5026,6 @@ export class App {
     return matchupInk(s.away, s.home);
   }
 
-  /** A team's colors in the matchup on screen, or null with none. */
-  private teamInkOf(team: TeamSummary): TeamInk | null {
-    const m = this.game?.matchup ?? this.matchup;
-    return m === null || m === undefined ? null : this.inks(m)[m.home === team ? "home" : "away"];
-  }
-
   /** The field layout the canvas draws: the play stage's centered column (DESIGN.md Play screen). */
   private fieldLayout(): Layout {
     // Stacked: the column is the width less the side insets, full bleed (Layout, Stacked).
@@ -5236,6 +5251,8 @@ export class App {
     g.hurtShown = true;
     // A card or box score left open through the play gets its numbers now.
     this.askStats();
+    // And a season line, once the season has this game.
+    if (this.markCard !== null && g.state?.phase === "final") this.askCardSeason(this.cardTeam(this.markCard));
     if (m.request === null && g.state?.phase === "final") {
       bumpLog((l) => l.gamesFinished++);
       this.stack = [{ id: "game" }, { id: "end" }];
@@ -6808,6 +6825,8 @@ export class App {
   }
 
   private requestRanks(id: string): void {
+    // A franchise shows no ranks (Decision 13).
+    if (this.game?.franchise !== undefined) return;
     if (!this.ranks.has(id)) this.client.send({ t: "ranks", playerId: id, leagueSeed: this.game?.matchup.leagueSeed ?? this.leagueSeed });
   }
 
@@ -8519,25 +8538,66 @@ export class App {
     if (id !== this.markCard) this.openMarkCard(id);
   }
 
+  private noteCardTap(e: Pick<PointerEvent, "pointerType" | "target">): void {
+    this.cardTapped = e.pointerType !== "mouse" && e.target instanceof Node && this.root.markCard.contains(e.target);
+  }
+
+  /** The pointer left the field and the card. A tapped Next is rebuilt away from under the finger, which reads as leaving: that must not close the card. A tap anywhere else, or a mouse, does. */
+  private leaveMarkCard(): void {
+    if (this.cardTapped && this.lastPointer !== "mouse") return;
+    this.closeMarkCard();
+  }
+
   private openMarkCard(id: string): void {
     // A run doesn't stop for a card: neither M, a hover nor a tap opens one.
     if (this.game?.run != null) return;
     if (this.markCard === null) this.cardTrail.open("markCard", document.activeElement);
+    const paged = this.markCard !== null && this.cardTeam(this.markCard) === this.cardTeam(id);
     this.markCard = id;
     this.animator.pause();
     this.requestRanks(id);
     this.askStats();
+    if (!paged) this.askCardSeason(this.cardTeam(id));
     this.render();
     this.animator.redraw();
     this.root.markCard.querySelector<HTMLElement>(".mark-card")?.focus({ preventScroll: true });
   }
 
-  /** A player's line for the game so far, or why it isn't here: never an older one. */
-  private gameLine(id: string, none: string): string {
+  /** A player's line for the game so far, or why it isn't here: never an older one, and none while a play runs. */
+  private gameLine(id: string): PlayerLine | NoLine {
     const now = this.boxNow();
-    if (now === null && (this.animating || this.game?.events.some((e) => e.t === "play") === true)) return this.statsWait();
-    const line = now?.players.find((l) => l.id === id);
-    return line === undefined ? none : statLine(line);
+    if (now === null && (this.animating || this.game?.events.some((e) => e.t === "play") === true)) return this.animating ? "after" : "loading";
+    return lineOrNone(now?.players.find((l) => l.id === id));
+  }
+
+  /** The franchise team of a man in the game on screen, or null in quick play. */
+  private cardTeam(id: string): TeamId | null {
+    const g = this.game;
+    const play = this.franchisePlay();
+    const team = this.playerById(id)?.team;
+    return g?.franchise === undefined || play === null || team === undefined ? null : play.game[g.matchup.home === team ? "home" : "away"];
+  }
+
+  /** Asks for a team's season lines, for the card opening on it: never an earlier opening's, as the week may have moved on. Null: quick play has none. */
+  private askCardSeason(teamId: TeamId | null): void {
+    this.cardSeason = teamId === null ? null : { teamId, id: this.frSend({ op: "teamStats", teamId }, "cardStats"), reply: null, over: false };
+  }
+
+  /** The season lines' reply, or null for a request that failed. One the open card no longer waits for changes nothing. */
+  private onCardStats(id: number, res: FranchiseReply | null): void {
+    const c = this.cardSeason;
+    if (c == null || c.id !== id) return;
+    c.reply = res?.op === "teamStats" && res.teamId === c.teamId ? res : "failed";
+    c.over = this.franchisePlay()?.result != null;
+    this.render();
+  }
+
+  /** The season row of a man in a franchise game. */
+  private gameSeason(g: GameView, id: string): SeasonPart {
+    const c = this.cardSeason ?? null;
+    const before = g.matchup.gameType === "regularSeason" && g.state?.phase !== "final";
+    // Asked for during the game's last play: the worker has already added this game. It reads as a reply on its way, so its words don't tell that the game is ending.
+    return seasonPart(id, before && c?.over === true && c.reply !== "failed" ? null : (c?.reply ?? null), before);
   }
 
   private closeMarkCard(): void {
@@ -8551,6 +8611,23 @@ export class App {
     else if (this.root.panel.hidden) this.root.main.focus({ preventScroll: true });
   }
 
+  /** Before a render rebuilds the card: the footer button in focus, -1 for the rest of the card, null when focus is elsewhere; and the scroll, kept only for the man already drawn (a reply arriving, a resize): a new man starts at the top. */
+  private markCardHeld(): { readonly focus: number | null; readonly at: number } {
+    const box = this.root.markCard;
+    const active = document.activeElement;
+    const focus = this.markCard === null || active === null || !box.contains(active) ? null : [...box.querySelectorAll<HTMLElement>(".bar-btn")].indexOf(active as HTMLElement);
+    return { focus, at: cardMan(box) === this.markCard ? box.scrollTop : 0 };
+  }
+
+  /** Puts back what the rebuild dropped. Focus only when the card had it: a reply never pulls it in. */
+  private keepMarkCard(was: { readonly focus: number | null; readonly at: number }): void {
+    const box = this.root.markCard;
+    if (was.focus !== null) (box.querySelectorAll<HTMLElement>(".bar-btn")[was.focus] ?? box.querySelector<HTMLElement>(".mark-card"))?.focus({ preventScroll: true });
+    // Fitted first, so the card is as tall as it was.
+    fitPlayerCards(box, this.settings.textSize >= 150);
+    box.scrollTop = was.at;
+  }
+
   /** M cycles the player cards over the marks on the field, offense and defense alike. */
   private cycleMarkCard(): void {
     // U1: when the board shows, M cycles the marks on the board; else the field's.
@@ -8561,43 +8638,53 @@ export class App {
     this.markCardHovered = false;
   }
 
-  /** The card: name, number, position; every rating with its league rank; this play's credited roles; game totals. */
+  /** The card over a mark (docs/specs/m2-player-cards.md): who he is, his stats, his last play, his ratings. */
   private markCardContent(): HTMLElement[] {
     const id = this.markCard;
     if (id === null) return [];
     const found = this.playerById(id);
     if (found === null) return [];
-    const { p, team } = found;
-    const ranks = this.ranks.get(id);
-    const plural = POSITION_PLURAL[p.position] ?? `${p.position}s`;
-    // At large text on a phone the words over the ratings leave no room for the ratings.
-    const big = this.phone() && this.settings.textSize >= 150;
-    // The header band in the team's fill, its text in the slot's outline color (DESIGN.md card.panel).
-    const ink = this.teamInkOf(team);
-    // One row per rating: name, value, league rank. "of N TEs" goes once in the header, not on every row.
-    let of: number | undefined;
-    const ratings = [...Object.entries(p.ratings), ...Object.entries(p.skills)].map(([k, v]) => {
-      const r = ranks?.[k];
-      if (r !== undefined) of = r.of;
-      return h("tr", {}, h("th", { scope: "row" }, RATING_NAME[k] ?? k), h("td", { class: "val" }, String(v)), h("td", { class: "rank" }, r === undefined ? "" : ordinalRank(r.rank)));
-    });
-    const ratingHead = h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col", class: "val" }, ""), h("th", { scope: "col", class: "rank" }, ...(of === undefined ? [""] : big ? ["Rank", h("span", { class: "sr-only" }, ` of ${of} ${plural}`)] : [`Rank of ${of} ${plural}`])));
+    const { p } = found;
     const play = playLines(id, this.game?.lastPlay ?? null);
     return [
       h(
         "section",
-        { class: "mark-card", role: "dialog", tabindex: "-1", "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
-        teamHead(ink, h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
-        h("h3", big ? { class: "sr-only" } : {}, "Ratings"),
-        h("table", { class: "ratings" }, h("thead", {}, ratingHead), h("tbody", {}, h("tr", { class: "overall" }, h("th", { scope: "row" }, "Overall"), h("td", { class: "val" }, this.templates === null ? "" : String(overallRating(p, this.templates.overallWeights))), h("td", { class: "rank" }, "")), ...ratings)),
-        h("h3", {}, "This play"),
-        play.length === 0 ? h("p", { class: "soft" }, NO_PLAY_STAT) : h("ul", {}, ...play.map((x) => h("li", {}, x))),
-        h("h3", {}, "This game"),
-        h("p", {}, this.gameLine(id, "No stats yet")),
+        { class: "mark-card", role: "dialog", tabindex: "-1", "data-player": id, "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
+        ...playerCard({ ...this.gameCardModel(found), lastPlay: play.length === 0 ? NO_PLAY_STAT : play.join("; ") }, this.cardPixels()),
         // Stacked: the footer's buttons are the card's controls (Decision 10).
         this.phone() ? this.cardFooter() : h("p", { class: "hint" }, "M: next player. Esc or Enter: close."),
       ),
     ];
+  }
+
+  /** The card of a man in the matchup on screen, over his mark or on the quick-play roster. */
+  private gameCardModel({ p, team }: { readonly p: TeamPool["players"][number]; readonly team: TeamSummary }): PlayerCardModel {
+    const g = this.game;
+    const m = (g?.matchup ?? this.matchup) as Matchup;
+    const side: Team = m.home === team ? "home" : "away";
+    const slots = this.slots(m);
+    const ranks = g?.franchise === undefined ? this.ranks.get(p.id) : undefined;
+    const of = Object.values(ranks ?? {})[0]?.of;
+    return {
+      name: p.name,
+      position: p.position,
+      number: p.number,
+      overall: this.templates === null ? null : overallRating(p, this.templates.overallWeights),
+      team: { nickname: team.nickname, block: this.inks(m)[side], figure: fieldInk(slots.away, slots.home)[side] },
+      facts: [],
+      game: this.gameLine(p.id),
+      ...(g?.franchise === undefined ? {} : { season: this.gameSeason(g, p.id) }),
+      ratingsHead: of === undefined ? "Ratings" : `Ratings, rank of ${of} ${POSITION_PLURAL[p.position] ?? `${p.position}s`}`,
+      ratings: [...Object.entries(p.ratings), ...Object.entries(p.skills)].map(([k, value]) => {
+        const r = ranks?.[k];
+        return { label: RATING_NAME[k] ?? k, value, ...(r === undefined ? {} : { rank: ordinalRank(r.rank) }) };
+      }),
+    };
+  }
+
+  /** Device pixels per CSS px, for the card's portrait. */
+  private cardPixels(): number {
+    return (window.devicePixelRatio || 1) * this.pageK();
   }
 
   /** The stacked player card's footer (Decision 10): Previous, Next and Back, under the thumb. */
@@ -8798,13 +8885,16 @@ export class App {
     const scrubFocus = this.scrubFocus();
     const wpFocused = this.wpFocused();
     const scrolled = this.frameScroll(p);
+    const manWas = cardMan(p);
     p.replaceChildren(...this.panelContent());
     fitWpChart(p);
     const newLog = p.querySelector<HTMLElement>(".game-log");
     if (newLog !== null && newLog === oldLog) newLog.scrollTop = logScroll;
     this.sheetMotion(p);
+    const cardWas = this.markCardHeld();
     this.root.markCard.replaceChildren(...this.markCardContent());
     this.placeOverlays();
+    this.keepMarkCard(cardWas);
     // The chart's period labels are placed in px: again once the panel has its width (a resize).
     if (this.desk === true) fitWpChart(p);
     this.stageEnter(p);
@@ -8826,9 +8916,13 @@ export class App {
     // fitBoard drew the bar before updatePreview set the frame (Esc back from state 2 restores the whistle frame here).
     this.syncScrub();
     this.placeCallingCard();
+    fitPlayerCards(this.root.markCard, this.settings.textSize >= 150);
+    this.root.markCard.scrollTop = cardWas.at;
+    fitPlayerCards(p, this.settings.textSize >= 150);
     this.fitTracker();
     this.placeHighlights();
     this.keepFrameScroll(p, scrolled);
+    if (paged(p, manWas)) this.toTop(p);
     this.revealHighlight();
     const onContent = this.keepFrameFocus(p, scrolled);
     this.renderRail();
@@ -9100,6 +9194,7 @@ export class App {
     const scrolled = this.frameScroll(menu);
     // The same player card drawn again (Move up, Automatic, its save) stays where it was scrolled to.
     const cardAt = same && top?.id === "fCard" && !this.revealPending ? menu.scrollTop : null;
+    const manWas = cardMan(menu);
     const frame = this.menuFrame();
     markSentences(frame);
     menu.replaceChildren(frame);
@@ -9107,6 +9202,7 @@ export class App {
     fitBackupFoot(menu);
     this.fitClipboard(frame);
     this.fitPhoneTables(frame);
+    fitPlayerCards(frame, this.settings.textSize >= 150);
     this.menuMotion(frame, top);
     this.fitCommands(frame);
     this.drawMenuField(frame);
@@ -9116,7 +9212,8 @@ export class App {
     this.root.markCard.replaceChildren();
     this.renderStatus();
     // After the status: its words make the page tall enough to hold the place.
-    if (cardAt !== null) menu.scrollTop = cardAt;
+    if (paged(menu, manWas)) this.toTop(menu);
+    else if (cardAt !== null) menu.scrollTop = cardAt;
     if (top?.id === "fRoster" && top.found?.scroll === null) top.found.scroll = menu.scrollTop;
     this.drawMenuArt();
     this.placeRoomScroll(this.phone() ? byKey : this.revealPending);
@@ -10315,15 +10412,25 @@ export class App {
     const hurt = hurtOf(facts, p.id);
     // Kickers and punters play no run or pass snap: nothing about them follows from stamina. A quarterback plays every one.
     const stamina = p.position === "K" || p.position === "P" ? undefined : facts?.stamina?.[p.id];
-    const card = franchiseCard(p, team, positionSkills(p.position, this.templates?.overallWeights ?? {}), {
-      hurt: hurt === undefined ? null : hurtText(hurt),
-      snaps: snapsLine(facts, p.id),
-      season: roster === undefined || !this.pastDraft() ? null : cardSeason(this.rosterStatsState(roster), roster.season?.players[p.id], p.position),
-      ...(stamina === undefined ? {} : { stamina, ...(p.position === "QB" ? {} : { staminaHelp: STAMINA_HELP }) }),
-    });
-    // At large text a phone has no room for a rating's words beside its bar: each label takes its own line.
-    if (this.phone() && this.settings.textSize >= 150) card.classList.add("labels-over");
-    return [card];
+    const own = team === undefined ? null : ownInk(team.id, team.nickname);
+    const rated = (k: string, value: number | undefined): PlayerCardModel["ratings"][number] => ({ label: ratingLabel(k), value: value ?? 0 });
+    const model: PlayerCardModel = {
+      name: p.name,
+      position: p.position,
+      number: p.number,
+      overall: p.overall,
+      team: team === undefined || own === null ? null : { nickname: team.nickname, block: own, figure: own },
+      facts: [hurt === undefined ? null : hurtText(hurt), snapsLine(facts, p.id)].filter((x): x is string => x != null),
+      ...(roster === undefined || !this.pastDraft() ? {} : { season: rosterSeason(this.rosterStatsState(roster), roster.season?.players[p.id]) }),
+      ratingsHead: "Ratings",
+      ratings: [
+        ...BASE.map((k) => rated(k, (p.ratings as Readonly<Record<string, number>>)[k])),
+        ...positionSkills(p.position, this.templates?.overallWeights ?? {}).map((k) => rated(k, p.skills[k])),
+        ...(stamina === undefined ? [] : [rated("Stamina", stamina)]),
+      ],
+      ...(stamina === undefined || p.position === "QB" ? {} : { help: STAMINA_HELP }),
+    };
+    return [h("div", { class: "card franchise-card", "data-player": p.id }, ...playerCard(model, this.cardPixels()))];
   }
 
   /**
@@ -11425,6 +11532,13 @@ export class App {
     return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
   }
 
+  /** A screen and the frame part that scrolls inside it, back at their top. */
+  private toTop(root: HTMLElement): void {
+    root.scrollTop = 0;
+    const body = root.querySelector<HTMLElement>(FRAME_SCROLL);
+    if (body !== null) body.scrollTop = 0;
+  }
+
   /** After a rebuild of the same screen its parts stay where they were scrolled. Before revealHighlight, which moves them only as far as a new selection, or a new window, needs. */
   private keepFrameScroll(root: HTMLElement, was: FrameScroll | null): void {
     if (was === null || was.screen !== this.clickScreen()) return;
@@ -12470,19 +12584,7 @@ export class App {
 
   private cardBody(id: string): HTMLElement[] {
     const found = this.playerById(id);
-    if (found === null) return [];
-    const { p, team } = found;
-    const ranks = this.ranks.get(id);
-    const plural = POSITION_PLURAL[p.position] ?? `${p.position}s`;
-    const bars = [...Object.entries(p.ratings), ...Object.entries(p.skills)].map(([k, v]) => {
-      const r = ranks?.[k];
-      const fill = r === undefined ? 0 : r.of <= 1 ? 1 : (r.of - r.rank) / (r.of - 1);
-      return bar(RATING_NAME[k] ?? k, v, fill);
-    });
-    return [
-      h("div", { class: "card" }, teamHead(this.teamInkOf(team), h("span", { class: "name" }, p.name), h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)), h("p", { class: "soft" }, `Compared with other ${plural}${ranks === undefined ? " (loading)" : ""}`), ...bars),
-      h("p", {}, `Today: ${this.gameLine(id, "no stats")}`),
-    ];
+    return found === null ? [] : [h("div", { class: "card", "data-player": id }, ...playerCard(this.gameCardModel(found), this.cardPixels()))];
   }
 
   private ratingDetailBody(id: string): HTMLElement[] {
@@ -12849,17 +12951,6 @@ function teamChips(t: RefText, inks: { readonly away: TeamInk; readonly home: Te
     markRoad(el, ink.fill, ink.ring);
     return el;
   });
-}
-
-/** A player card's header band: the team fill with its outline color for text, or plain without a team. The name comes first, in the DOM too, so screen readers read it first. */
-function teamHead(ink: TeamInk | null, ...children: HTMLElement[]): HTMLElement {
-  const el = h("div", { class: ink === null ? "card-head" : "card-head team-band" }, ...children);
-  if (ink !== null) {
-    el.style.background = ink.fill;
-    el.style.color = ink.ring;
-    markRoad(el, ink.fill, ink.ring);
-  }
-  return el;
 }
 
 /**

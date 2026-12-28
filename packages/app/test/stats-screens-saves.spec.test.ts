@@ -6,7 +6,7 @@ import type { FranchiseState } from "@clipboard-football/shared";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { installFakeDom } from "./fake-dom";
 import { ME, Rig, drafted, prepare, worker } from "./m5-roster-spec-support";
-import { VIEWS, cardLine, covers, leadersOf, listsDrawn, oldBuild, rosterDrawn, statsOf } from "./stats-screens-spec-support";
+import { VIEWS, cardSeason, seasonLabel, covers, leadersOf, listsDrawn, oldBuild, rosterDrawn, statsOf } from "./stats-screens-spec-support";
 
 vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
@@ -78,7 +78,7 @@ describe("saves: what the numbers cover is said, and a part is never shown as th
       expect(rosterDrawn(r).rows[1]?.sel).toBe(true);
       await r.key("Enter");
       expect(r.top.id).toBe("fCard");
-      expect(cardLine(r)).toContain(card);
+      expect(cardSeason(r)).toEqual({ row: "", note: card });
     }
   }
   /** Leaders in every view, both rosters and a card, all say from when they count. */
@@ -95,8 +95,9 @@ describe("saves: what the numbers cover is said, and a part is never shown as th
       await statsOf(r, teamId);
       expect(covers(r)).toBe(`Season stats. ${label}.`);
       await r.key("Enter");
-      expect(cardLine(r)).toMatch(new RegExp(`^${label === "Regular season" ? "This season" : label}: \\d+ start`));
-      if (label !== "Regular season") expect(r.text()).not.toContain("This season:");
+      expect(cardSeason(r).note).toMatch(new RegExp(`^${label}\\. \\d+ starts?\\.$`));
+      // The row never claims the whole season when it counts from a later week.
+      expect(seasonLabel(r)).toBe(label === "Regular season" ? "This season" : label);
       await r.key("Escape");
       await r.key("Escape");
     }
@@ -104,7 +105,7 @@ describe("saves: what the numbers cover is said, and a part is never shown as th
   }
 
   it("a new franchise with no games: \"No games played yet.\"", async () => {
-    await nothing(fresh, "No games played yet.", "This season: no games played yet.");
+    await nothing(fresh, "No games played yet.", "No games played yet.");
   });
 
   it("a franchise that counted from the start: \"Regular season\"", async () => {

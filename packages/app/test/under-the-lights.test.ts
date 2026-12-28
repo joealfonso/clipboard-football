@@ -14,6 +14,7 @@ import { sideGlyphSvg } from "../src/ui/marks";
 import { BANNER } from "../src/ui/moments";
 import { layoutFor } from "../src/ui/layout";
 import { callingPlacement, gameScreen } from "../src/ui/overlay";
+import { playerCard } from "../src/ui/playerCard";
 import { parseTemplates } from "../src/ui/templates";
 import { callsLine, callsParts, type TextCtx } from "../src/ui/text";
 import { COLOR, matchupInk, SWATCHES, TEAM_OUTLINE } from "../src/ui/tokens";
@@ -194,8 +195,9 @@ describe("The player card (card.panel): an overlay, chalk on the dark, the name 
     expect(COLOR.overlay).toBe("#263046");
     const d = declsFor(".mark-card");
     expect(d).toMatchObject({ background: "var(--overlay)", "border-radius": "var(--radius-lg)", "box-shadow": "var(--shadow-3)", border: "1px solid var(--hairline-strong)", color: "var(--chalk)" });
-    for (const sel of [".mark-card h3", ".mark-card .ratings thead th", ".mark-card .ratings .rank", ".mark-card .hint"]) expect(declsFor(sel)["color"], sel).toBe("var(--chalk-soft)");
-    expect(declsFor(".mark-card .ratings tbody tr + tr")["border-top"]).toBe("1px solid var(--hairline)");
+    for (const sel of [".mark-card h3", ".ratings dt", ".ratings .rank", ".pc-stats .pc-table thead th", ".pc-label", ".pc-note", ".mark-card .hint"]) expect(declsFor(sel)["color"], sel).toBe("var(--chalk-soft)");
+    expect(declsFor(".ratings .val")["color"]).toBe("var(--chalk)");
+    expect(declsFor(".ratings > div")["border-bottom"]).toBe("1px solid var(--hairline)");
     expect(declsFor(".mark-card:focus-visible")).toMatchObject({ outline: "2px solid var(--chalk)", "outline-offset": "2px" });
   });
 
@@ -516,9 +518,18 @@ describe("Small review fixes", () => {
 
   it("the player card's name is first in the DOM (no CSS order), so screen readers read it first", () => {
     expect(declsFor(".card-head .name")["order"]).toBeUndefined();
-    const app = readFileSync(join(appDir, "src/ui/app.ts"), "utf8");
-    const heads = [...app.matchAll(/teamHead\([^,]+, h\("span", \{ class: "([^"]+)" \}/g)].map((m) => m[1]);
-    expect(heads).toEqual(["name", "name"]);
+    installFakeDom();
+    const ink = { fill: SWATCHES[0] as string, ring: TEAM_OUTLINE[0] as string };
+    // One builder for every card (docs/specs/m2-player-cards.md): with a team, and without one.
+    for (const team of [{ nickname: "Foxes", block: ink, figure: ink }, null]) {
+      const head = (playerCard({ name: "Al Smith", position: "QB", number: 7, overall: 80, team, facts: [], ratingsHead: "Ratings", ratings: [] }, 1) as unknown as FakeEl[])[0] as FakeEl;
+      expect(head.classes).toContain("card-head");
+      const read = head.elements.filter((e) => e.getAttribute("aria-hidden") !== "true");
+      expect(read[0]?.elements.map((e) => e.classes[0])).toEqual(["name", "pc-meta"]);
+      expect(head.textContent).toBe(`Al Smith#7 QB${team === null ? "" : " Foxes"}, 80 overall`);
+    }
+    // No screen builds a header of its own.
+    for (const f of ["app.ts", "draftDom.ts"]) expect(readFileSync(join(appDir, "src/ui", f), "utf8")).not.toContain('"card-head');
   });
 
   it("a resting pointer over a row that is not the selected one gets a quiet color.surfaceRaised fill, no bar or ring", () => {
