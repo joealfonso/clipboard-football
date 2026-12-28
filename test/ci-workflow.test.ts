@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const workflow = ["ci.yml", "pages.yml"].map((f) => readFileSync(join(root, ".github", "workflows", f), "utf8")).join("\n");
-const refs = [...workflow.matchAll(/uses:\s*([^\s@]+)@(\S+)/g)].map((m) => ({
+const [workflow, pages] = ["ci.yml", "pages.yml"].map((f) => readFileSync(join(root, ".github", "workflows", f), "utf8")) as [string, string];
+const refs = [...`${workflow}\n${pages}`.matchAll(/uses:\s*([^\s@]+)@(\S+)/g)].map((m) => ({
   action: m[1] ?? "",
   ref: m[2] ?? "",
 }));

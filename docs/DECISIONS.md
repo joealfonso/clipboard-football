@@ -3468,3 +3468,9 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - The base path comes from the Pages settings, so a custom domain needs no code change. Saves belong to the web address, so moving to a new domain leaves them behind.
 - Credits: the data licenses ask for credit, so the build ships `packages/app/public/credits.html`, linked from the last row of Controls. It opens in a new tab.
 - Known cost: a merge that changes the engine or its data makes a quick play game in progress unresumable (`checkSave`). Franchise saves load with a warning.
+
+## The live site gets m2/playable (2026-12-28)
+
+- Joseph on the live site: franchise setup didn't seem clickable, phone text was cut off, and it needed back buttons. The site publishes `m1/full-game`, which was 485 commits behind `m2/playable`, where the phone franchise screens, the Back buttons and the fix for a tap that picked a second thing already were.
+- This branch merges `m2/playable` into `m1/full-game`. In touch mode, menu rows now also carry the legend buttons' fill (DESIGN.md, Touch mode).
+- Work that lands only in `m2/playable` is not on the site until it is merged into `m1/full-game`.

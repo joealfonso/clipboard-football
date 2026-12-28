@@ -1924,6 +1924,13 @@ html.input-touch .credits-link {
   background: transparent;
   outline: none;
 }
+/* With the key and the resting highlight hidden, a menu row was bare text: by touch it takes the
+   legend buttons' fill, so it reads as a button (Joseph, 2026-12-28). An off row stays bare. */
+.input-touch .panel .rows:not(.tiles):not(.tab-strip) > .row:not(.off),
+.input-touch .menu-frame:not(.splash) .rows:not(.tiles):not(.tab-strip) > .row:not(.off),
+.input-touch .draft-overlay .rows:not(.tiles):not(.tab-strip) > .row:not(.off) {
+  background: var(--surface-raised);
+}
 
 /* Reduced motion, from the system or the in-game setting: every UI transition is 0 ms. */
 @media (prefers-reduced-motion: reduce) {

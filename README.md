@@ -7,7 +7,7 @@ I'm building it in milestones. The engine underneath is fitted to real NFL play-
 ## Status
 
 - M1 is built: a data pipeline and a headless engine that sims a full game as text, play by play, with a one-line "why" after each play and a box score. The 10,000-game calibration runs, and its results are in docs/GAME_REPORT.md.
-- M2, the playable browser UI, is built: `pnpm dev` runs it locally. Every push to `m1/full-game` publishes it to https://joealfonso.github.io/clipboard-football/ (.github/workflows/pages.yml) once GitHub Pages is switched on for the repo.
+- M2, the playable browser UI, is built: `pnpm dev` runs it locally. Every push to `m1/full-game` publishes it to https://josephalfonso.com/clipboard-football/ (.github/workflows/pages.yml).
 
 ## Run
 

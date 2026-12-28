@@ -397,9 +397,11 @@ describe("the App's chunk 5 screens", () => {
       r.app["stack"] = [{ id: "controls" }];
       const tables = r.hh.call<FakeEl[]>("screenBody", { id: "controls" }).filter((e) => e.tagName === "table");
       const keys = tables[tables.length - 1] as FakeEl;
-      expect(keys.elements).toHaveLength(CONTROL_KEYS.length);
-      expect(keys.elements[keys.elements.length - 1]?.textContent).toContain("P");
-      expect(keys.elements[keys.elements.length - 1]?.textContent).toContain("Paths");
+      // The credits link is the table's last row (credits.test.ts); the keys are every row before it.
+      expect(keys.elements).toHaveLength(CONTROL_KEYS.length + 1);
+      expect(keys.elements[keys.elements.length - 1]?.textContent).toContain("Credits");
+      expect(keys.elements[keys.elements.length - 2]?.textContent).toContain("P");
+      expect(keys.elements[keys.elements.length - 2]?.textContent).toContain("Paths");
     }
   });
 

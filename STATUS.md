@@ -60,7 +60,7 @@ Since PR 47, `m2/playable` has taken PRs 48, 49, 40 and 50 (through 6703c2a, 202
 
 ## In progress
 
-- Hosting (2026-12-27, branch `alf/funny-euler-wq505w`): `.github/workflows/pages.yml` publishes the game to GitHub Pages on every push to `m1/full-game`, and Controls links a credits page. Joseph has to set Settings > Pages > Source to "GitHub Actions" before merging. Discussed as next, not started: home screen install, then save export and import (docs/DECISIONS.md, "Hosting on GitHub Pages").
+- Hosting: live since 2026-12-27 at https://josephalfonso.com/clipboard-football/, published from `m1/full-game` on every push. Work in `m2/playable` reaches the site only when it is merged into `m1/full-game`; branch `alf/funny-euler-wq505w` (2026-12-28) does that and makes touch menu rows look like buttons. Next: home screen install.
 - Game Day UI (branch `alf/kind-fermi-jil3ff`, 2026-12-26), from Joseph's "make it seem more like a AAA studio made it". Spec docs/specs/m2-game-day-ui.md, rulings in its section 15, shots in docs/screens/2026-12-26-game-day-*.jpg. Desktop only: every rule sits in packages/app/src/game-day.css under `html[data-stage]`, layout math in ui/stage.ts; phones are unchanged. Halftime now asks for its box score as it opens (it asked on leaving, so stats were old or "Loading", on phones too). Waits on Joseph's look.
   - Team colors (docs/specs/m2-team-colors.md): a color belongs to the team's name (data/teams/colors.json), and in a clash the road team wears white. Phones too. Four or five teams still share each of the 8 colors.
   - Known and left: at 800x536 and 200% text, Continue's note runs past the clipboard's paper. The hub's season column scrolls at 1200x700.
