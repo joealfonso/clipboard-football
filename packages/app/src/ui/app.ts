@@ -6225,7 +6225,8 @@ export class App {
   /**
    * How many screens Back closes to reach the main menu (m2-close-and-back.md, Browser and phone Back): each
    * one over it, and the later call screens, the player card, replay mode and the draft room's player sheet.
-   * `spare`: Esc opens a menu here. A play keeps the calling screen's, so no play steps through history.
+   * `spare`: Esc opens a menu here. A play keeps the calling screen's; calling one from a later
+   * call screen takes those screens' entries off at the snap (history.go), which nothing shows.
    */
   private backLevel(): BackLevel {
     const top = this.top();

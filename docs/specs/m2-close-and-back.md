@@ -150,6 +150,10 @@ So the entries go on when screens open, not after a Back:
 
 Known limit (lead ruling, 2026-12-28): where Esc acts but the screen stays (Trade waiting for an answer, a backup being checked), Back uses up an entry. A second Back without a touch between may then leave early or land a level short. Accepted. The entry isn't put back at once, because Chrome's Back button would skip one added without a touch (rule 3); the next touch or key puts it back.
 
+Known limit, reloads (lead ruling, 2026-12-28): CB16's two presses hold where the browser keeps one page for the old entries, which is what Chromium does (measured). In a browser that loads the page again for each entry from before the reload, leaving takes one press per old entry plus one, so three from a menu one level deep. The phone-foundations reload tests model that browser and expect three. Not checked in Safari or Firefox.
+
+Known limit, calling screen (rules 2, 3 and 8): three Backs in a row from a game's calling screen, with no touch or key between, leave the site. The game is saved after every play.
+
 The address never changes. No save, worker or dependency change.
 
 Rejected: keeping one entry and re-adding it (above). Entries with addresses per screen: a reload or shared link would then have to open that screen, which nobody asked for.
