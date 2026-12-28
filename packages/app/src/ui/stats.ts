@@ -98,15 +98,17 @@ export function leaderSay(text: LeaderListText, r: LeaderRow, columns: readonly 
 
 // ---------------------------------------------------------------- what the numbers cover
 
+export const NOT_KEPT = "This season started before stats were kept.";
+
 /** What a stats screen has: `words` when there is nothing to show, else what the numbers cover. */
-export type StatsState = { readonly shown: false; readonly loading: boolean; readonly words: string } | { readonly shown: true; readonly covers: string; readonly note: string };
+export type StatsState = { readonly shown: false; readonly loading: boolean; readonly words: string } | { readonly shown: true; readonly from: number | null; readonly covers: string; readonly note: string };
 
 /** The states in their order: a season that started too late can send a week too, so `kept` is read first. */
 export function statsState(reply: StatsCoverage | null | undefined, empty: boolean, phase: Phase | undefined): StatsState {
   if (reply == null) return { shown: false, loading: true, words: "Working..." };
-  if (!reply.kept) return { shown: false, loading: false, words: "This season started before stats were kept." };
+  if (!reply.kept) return { shown: false, loading: false, words: NOT_KEPT };
   if (empty) return { shown: false, loading: false, words: reply.from === null ? "No games played yet." : `Stats start with week ${reply.from}. Nothing counted yet.` };
-  return { shown: true, covers: reply.from === null ? "Regular season" : `Since week ${reply.from}`, note: phase === "playoffs" || phase === "complete" ? "Playoff games aren't counted." : "" };
+  return { shown: true, from: reply.from, covers: reply.from === null ? "Regular season" : `Since week ${reply.from}`, note: phase === "playoffs" || phase === "complete" ? "Playoff games aren't counted." : "" };
 }
 
 /** "Regular season", "Since week 6. Playoff games aren't counted.": the label over Leaders. */
@@ -159,16 +161,6 @@ export function lineText(l: SeasonLine | undefined, position: Position, full = f
 
 /** "5 starts". */
 export const startsText = (l: SeasonLine | undefined): string => some(l?.starts ?? 0, "start");
-
-/** The player card's line: its bold lead, then the rest. */
-export function cardSeason(s: StatsState, l: SeasonLine | undefined, position: Position): { readonly lead: string; readonly rest: string } {
-  if (s.shown) {
-    const line = lineText(l, position);
-    return { lead: s.covers.startsWith("Since") ? `${s.covers}:` : "This season:", rest: `${startsText(l)}.${line === null ? "" : ` ${line}.`}` };
-  }
-  if (s.loading) return { lead: "This season:", rest: "loading..." };
-  return s.words === "No games played yet." ? { lead: "This season:", rest: "no games played yet." } : { lead: "", rest: s.words };
-}
 
 /** A Roster row said in full: name, position, depth, starts and his line. */
 export function rosterRowSay(p: { readonly name: string; readonly position: Position }, depth: string, stats: { readonly line: SeasonLine | undefined } | null): string {

@@ -3,6 +3,7 @@
 // already-validated data and never imports this file.
 
 import { z } from "zod";
+import { parseClockSense } from "./clock-sense-schema";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
 import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, INJURY_POSITIONS, poolCount, ROSTER_UNITS, ROTATING_POSITIONS, SEASON_LINE_COLUMNS, SEASON_LINE_GROUPS } from "./franchise";
@@ -385,6 +386,8 @@ export function positionMinimums(personnel: Pick<Personnel, "offense" | "kick" |
 }
 
 export interface FranchiseFiles {
+  /** data/game/clock-sense.json: a game file, needed by every franchise game's coaches. */
+  readonly clockSense: unknown;
   readonly league: unknown;
   readonly roster: unknown;
   readonly pool: unknown;
@@ -446,6 +449,7 @@ function checkTraining(training: TrainingConfig, game: GameData): void {
  * to rosterSize, sit inside min and max, and the pool holds at least teams x target per position.
  */
 export function parseFranchiseData(files: FranchiseFiles, game: GameData): FranchiseData {
+  const clockSense = parseClockSense(files.clockSense);
   const league: FranchiseLeagueConfig = franchiseLeagueSchema.parse(files.league);
   const roster: RosterConfig = rosterSchema.parse(files.roster);
   const pool: PoolConfig = poolSchema.parse(files.pool);
@@ -491,7 +495,7 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
     const most = (rosterPlay?.rotation.onField[p].length ?? 1) - 1;
     if (most > min[p]) throw new FranchiseDataError(`roster-play onField.${p} counts ${most} players on the field, the engine puts out at most ${min[p]}`);
   }
-  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, training, ...(snapShares === undefined ? {} : { snapShares }), ...(injuryRates === undefined ? {} : { injuryRates }), ...(rosterPlay === undefined ? {} : { rosterPlay }) };
+  return { game, clockSense, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, training, ...(snapShares === undefined ? {} : { snapShares }), ...(injuryRates === undefined ? {} : { injuryRates }), ...(rosterPlay === undefined ? {} : { rosterPlay }) };
 }
 
 // ---------------------------------------------------------------- the franchise save (milestone H)

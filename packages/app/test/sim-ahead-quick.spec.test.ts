@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boxScore } from "@clipboard-football/sim";
+import { loadClockSense } from "../../../scripts/game/clock-sense-layer";
 import { loadGameData } from "../../../scripts/game/data";
 import { loadWpModel } from "../../../scripts/game/wp-data";
 import type { FromWorker, ToWorker } from "../src/engine/protocol";
@@ -184,7 +185,7 @@ describe("the same answers give the same game, however it is cut up", () => {
   });
 
   it("the box score and the win probability chart are the ones the same calls made by hand give", async () => {
-    const withChart: Prepared = prepare(loadGameData(), "test-data-hash", "test-code-hash", {}, loadWpModel());
+    const withChart: Prepared = prepare(loadGameData(), loadClockSense(), "test-data-hash", "test-code-hash", {}, loadWpModel());
     const g = coached(5);
     /** The game from its 30th request, answered either way: its last step and its win probability. */
     const finish = (answer: (i: number, q: DecisionRequest) => ToWorker): FromWorker[] => {
@@ -277,7 +278,7 @@ describe("C1, C7: a stretch started where the game had stopped on something else
 });
 
 describe("overtime", () => {
-  it.each([["his", 24], ["theirs", 23]] as const)("the toss is %s: End of the 4th quarter stops there, and End of the game plays on to a Final", async (_whose, seed) => {
+  it.each([["his", 24], ["theirs", 117]] as const)("the toss is %s: End of the 4th quarter stops there, and End of the game plays on to a Final", async (_whose, seed) => {
     const { g, i } = where([seed], (q) => q.kind === "offenseCall" && q.state?.period === 4);
     const toss = g.steps.findIndex((s) => s.request?.state?.phase === "overtimeToss");
     const r = await open(g, i);

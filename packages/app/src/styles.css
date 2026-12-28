@@ -1734,13 +1734,13 @@ td.mono {
 .card .soft {
   color: var(--chalk-soft);
 }
-/* The header band: the flat team fill, all in the slot's outline color (set inline). The name first
-   in type.cardName, then the jersey number and position in type.note at 600, tabular. */
+/* The header band: the portrait's tile, then on the flat team fill, all in the slot's outline color
+   (set inline), the name in type.cardName over his number, position, team and overall in type.note at
+   600, tabular. Both wrap and the band grows. */
 .card-head {
   display: flex;
-  flex-wrap: wrap;
-  column-gap: 8px;
-  align-items: baseline;
+  align-items: stretch;
+  min-height: 60px;
   font-size: calc(15px * var(--text-scale));
   font-weight: 600;
   line-height: 1.4;
@@ -1748,8 +1748,34 @@ td.mono {
 }
 .card > .card-head,
 .mark-card > .card-head {
-  margin: 0 -16px 12px;
-  padding: 12px 16px;
+  margin: 0 -16px;
+}
+/* card.portrait: head and shoulders from his field figure, on turf, at the tile's bottom. It never grows with the text. */
+.pc-tile {
+  flex: none;
+  box-sizing: content-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 60px;
+  border-right: 2px solid var(--bg);
+  background: var(--turf);
+}
+.pc-face {
+  display: block;
+  flex: none;
+  image-rendering: pixelated;
+}
+.pc-who {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 12px;
+}
+.card-head:not(.team-band) .pc-who {
+  padding: 4px 16px;
 }
 /* type.cardName: display 700 28 / 1, block caps. */
 .card-head .name {
@@ -1758,12 +1784,266 @@ td.mono {
   font-size: calc(28px * var(--text-scale));
   line-height: 1;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
-.card-head .team-word {
+
+/* The plate is a graphic, as the face-off band is: its name follows the text size up to 125%. */
+.card .card-head .name,
+.mark-card .card-head .name {
+  font-size: calc(28px * min(var(--text-scale), 1.25));
+}
+
+/* The player card's body (docs/specs/m2-player-cards.md), the same in a game and on a roster. 8 px over
+   each block and none under it: a phone's card is a flex column, where margins don't collapse. Sizes in
+   the column rules are the card's own width (its content box: 34 px less in a game, 32 px on a roster). */
+.card,
+.mark-card {
+  container: player-card / inline-size;
+  line-height: 1.4;
+}
+.card h3,
+.mark-card h3 {
+  margin: 8px 0 0;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--chalk-soft);
+}
+.pc-also,
+.pc-last {
+  margin: 8px 0 0;
+  line-height: 1.3333;
+  font-size: calc(15px * var(--text-scale));
+}
+.pc-note {
+  margin: 8px 0 0;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--chalk-soft);
+}
+.pc-label {
+  margin-right: 4px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--chalk-soft);
+}
+/* What the season row counts, right under the table it explains. */
+.pc-stats + .pc-note {
+  margin-top: 2px;
+}
+/* The stat table and its band run 8 px past the text on both sides. */
+.pc-stats {
+  margin: 8px -8px 0;
+}
+.pc-stats table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: calc(15px * var(--text-scale));
+  font-variant-numeric: tabular-nums;
+}
+.pc-stats tr {
+  height: 1.8667em;
+}
+.pc-stats th,
+.pc-stats td {
+  padding: 4px 3px;
+  line-height: 1.3333;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+.pc-stats tr > :first-child {
+  padding-left: 8px;
+  text-align: left;
+}
+.pc-stats tr > :last-child {
+  padding-right: 8px;
+}
+/* Over the menu's and the panel's own table headings, wherever the card sits. */
+.pc-stats .pc-table thead th,
+.pc-stats .pc-table .pc-row {
+  font-size: calc(13px * var(--text-scale));
   font-weight: 500;
 }
-.card-head:not(.team-band) .team-word {
+.pc-stats .pc-table thead th {
   color: var(--chalk-soft);
+}
+.pc-stats .pc-table .pc-row {
+  color: inherit;
+}
+.pc-stats .pc-none {
+  text-align: left;
+}
+/* The row that applies now: a team block, its text in the slot's outline color (set inline). The tier's
+   ring is drawn a cell at a time, because a table row takes no box-shadow in Safari. */
+.pc-stats .band {
+  --band-ring: var(--chip-ring-light);
+  background: var(--team-fill);
+}
+.pc-stats .band.dark {
+  --band-ring: var(--chip-ring-dark);
+}
+.pc-stats .band.road {
+  --band-ring: currentColor;
+}
+.pc-stats .pc-table .band > * {
+  font-weight: 600;
+}
+.pc-stats:not(.pairs) .band > * {
+  box-shadow: inset 0 1px 0 var(--band-ring), inset 0 -1px 0 var(--band-ring);
+}
+.pc-stats:not(.pairs) .band > :first-child {
+  box-shadow: inset 0 1px 0 var(--band-ring), inset 0 -1px 0 var(--band-ring), inset 1px 0 0 var(--band-ring);
+}
+.pc-stats:not(.pairs) .band > :last-child {
+  box-shadow: inset 0 1px 0 var(--band-ring), inset 0 -1px 0 var(--band-ring), inset -1px 0 0 var(--band-ring);
+}
+/* Step 2: "Game" and "Season"; a screen reader still gets "This game". */
+.pc-stats .pc-span {
+  display: inline-block;
+}
+.pc-stats.short .pc-this {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pc-stats.short .pc-span::first-letter {
+  text-transform: uppercase;
+}
+/* "Since week 6" has no shorter word that is still true: it takes two lines instead. */
+.pc-stats .pc-week {
+  white-space: nowrap;
+}
+.pc-stats.short .pc-table .pc-row {
+  white-space: normal;
+}
+/* Step 3: the row's label on a line, then "CMP 12" pairs that wrap, the band behind them all. */
+.pc-stats.pairs table,
+.pc-stats.pairs tbody {
+  display: block;
+}
+.pc-stats.pairs thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pc-stats.pairs tbody tr {
+  height: auto;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.8em;
+  padding: 4px 8px;
+}
+.pc-stats.pairs .pc-table tbody tr > * {
+  padding: 0;
+}
+.pc-stats.pairs tbody th {
+  flex: 1 0 100%;
+}
+.pc-stats.pairs .pc-none {
+  white-space: normal;
+}
+.pc-stats.pairs .band {
+  box-shadow: inset 0 0 0 1px var(--band-ring);
+}
+/* The heading beside its number; the empty alternative keeps it from being read twice. */
+.pc-stats.pairs td[data-h]::before {
+  content: attr(data-h);
+  content: attr(data-h) / "";
+  margin-right: 4px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  color: var(--chalk-soft);
+}
+.pc-stats.pairs .band td[data-h]::before {
+  color: inherit;
+}
+/* The ratings: up to three columns, the label over the value and its league rank. */
+.card .ratings,
+.mark-card .ratings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 12px;
+  margin: 0;
+}
+.ratings > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.ratings dt {
+  flex: 1 0 100%;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--chalk-soft);
+}
+.ratings dd {
+  margin: 0;
+  line-height: 1.3333;
+  font-variant-numeric: tabular-nums;
+}
+.ratings .val {
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 600;
+  color: var(--chalk);
+}
+.ratings .rank {
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  color: var(--chalk-soft);
+}
+@container player-card (max-width: 325.9px) {
+  .card .ratings,
+  .mark-card .ratings {
+    column-gap: 8px;
+  }
+}
+@container player-card (max-width: 265.9px) {
+  /* Room for a passer's season line with the short row labels. */
+  .pc-stats tr > :not(:first-child) {
+    padding-left: 2px;
+  }
+  .pc-stats tr > :not(:last-child) {
+    padding-right: 2px;
+  }
+  .card .ratings,
+  .mark-card .ratings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* A narrow phone's roster card (320 to 360 px), over 100% text: the portrait gives way so a surname isn't split mid-word. */
+@container player-card (max-width: 265.9px) {
+  :root:not([style*="--text-scale: 1;"]) .card .pc-tile {
+    display: none;
+  }
+}
+/* Large text: one column, the label at the left, the value and rank at the right. */
+:root[style*="--text-scale: 1.5"] :is(.card, .mark-card) .ratings,
+:root[style*="--text-scale: 2"] :is(.card, .mark-card) .ratings {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root[style*="--text-scale: 1.5"] .ratings > div,
+:root[style*="--text-scale: 2"] .ratings > div {
+  flex-wrap: nowrap;
+}
+:root[style*="--text-scale: 1.5"] .ratings dt,
+:root[style*="--text-scale: 2"] .ratings dt {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .big {
   font-size: calc(24px * var(--text-scale));
@@ -2090,7 +2370,7 @@ td.mono {
 
 /* ---------------------------------------------------------------- the player card (card.panel) */
 /* An overlay (DESIGN.md Play cards and the player card): color.overlay, radius.lg, shadow.3, 1 px
-   hairlineStrong. Header band in the flat team fill; body 16 px padding, chalk text, chalkSoft labels. */
+   hairlineStrong. Its content is .card's too (above). */
 .mark-card {
   overflow: hidden;
   border: 1px solid var(--hairline-strong);
@@ -2101,54 +2381,11 @@ td.mono {
   color: var(--chalk);
   font-size: calc(15px * var(--text-scale));
 }
-.mark-card .card-head {
-  flex-wrap: wrap;
-  column-gap: 8px;
-}
 .mark-card .card-head:not(.team-band) {
   border-bottom: 1px solid var(--hairline);
 }
-.mark-card h3 {
-  margin: 16px 0 8px;
-  font-size: calc(13px * var(--text-scale));
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--chalk-soft);
-}
-.mark-card table.ratings {
-  border-collapse: collapse;
-  width: 100%;
-  font-variant-numeric: tabular-nums;
-}
-.mark-card .ratings th,
-.mark-card .ratings td {
-  padding: 4px 0;
-  text-align: left;
-  font-weight: 400;
-}
-.mark-card .ratings tbody tr + tr {
-  border-top: 1px solid var(--hairline);
-}
-.mark-card .ratings thead th {
-  padding: 0 0 4px;
-  font-size: calc(13px * var(--text-scale));
-  color: var(--chalk-soft);
-}
-.mark-card .ratings .val {
-  text-align: right;
-  font-weight: 600;
-  padding-right: 16px;
-  width: 3ch;
-}
-.mark-card .ratings .rank {
-  color: var(--chalk-soft);
-  white-space: nowrap;
-}
-.mark-card .ratings thead .rank {
-  white-space: normal;
-}
 .mark-card .hint {
-  margin: 16px 0 0;
+  margin: 8px 0 0;
   white-space: normal;
   color: var(--chalk-soft);
 }
@@ -2157,10 +2394,6 @@ td.mono {
 .mark-card:focus-visible {
   outline: 2px solid var(--chalk);
   outline-offset: 2px;
-}
-.mark-card ul {
-  margin: 4px 0;
-  padding-left: 1.2em;
 }
 
 /* ---------------------------------------------------------------- the main menu (menu mode) */
@@ -6206,9 +6439,15 @@ html.layout-stacked .phone-card .mark-card > .card-head {
   top: 0;
   z-index: 1;
 }
+/* At large text the pinned header would take a third of the card: it scrolls with the body. */
+html.layout-stacked[style*="--text-scale: 1.5"] .phone-card .mark-card > .card-head,
+html.layout-stacked[style*="--text-scale: 2"] .phone-card .mark-card > .card-head {
+  position: static;
+}
 html.layout-stacked .phone-card .mark-card {
   overflow: clip;
   min-height: 100%;
+  padding-bottom: 0;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   display: flex;
   flex-direction: column;
@@ -6216,11 +6455,16 @@ html.layout-stacked .phone-card .mark-card {
 .card-foot {
   display: flex;
   gap: 8px;
-  margin-top: auto;
+  /* As wide as the card, so the stat table's band never shows beside it. */
+  margin: auto -16px 0;
   position: sticky;
   bottom: 0;
-  padding: 12px 0 calc(var(--safe-bottom));
+  padding: 8px 16px calc(8px + var(--safe-bottom));
   background: var(--overlay);
+}
+.card-foot .bar-btn {
+  min-height: 44px;
+  padding: 0;
 }
 
 /* ================================================================ short: the sideways phone
@@ -6476,9 +6720,6 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
 }
 .panel:not(.phone-last-hidden) .qb-copy {
   display: none;
-}
-.card-fact {
-  margin: 4px 0;
 }
 .guy-under {
   margin: 0 0 4px;
@@ -7484,11 +7725,6 @@ html.layout-short .compare-grid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-/* The card's plate is a graphic, as the face-off band is: its name follows the text size up to 125%. */
-html.layout-stacked .card-split .card-head .name {
-  font-size: calc(28px * min(var(--text-scale), 1.25));
-}
-
 /* F3 and F4 sideways (screen table, "Rows right"): the title at the left, the sheet of rows at the right. */
 html.layout-short .menu-frame.rows-split,
 html.layout-short .menu-frame.card-split {
@@ -7923,20 +8159,12 @@ html.layout-stacked .recap-avg > .big-num {
 html.layout-stacked .recap-unit-label {
   overflow-wrap: anywhere;
 }
-/* The player's bars, on his card and in his sheet: the bar gives way to the words at large text. */
-html.layout-stacked .card-split .bar,
+/* The player's bars, in his sheet: the bar gives way to the words at large text. */
 html.layout-stacked .room-detail .bar {
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr) 3ch;
 }
-html.layout-stacked .card-split .bar-label,
 html.layout-stacked .room-detail .bar-label {
   overflow-wrap: anywhere;
-}
-html.layout-stacked .labels-over > .bar {
-  grid-template-columns: minmax(0, 1fr) 3ch;
-}
-html.layout-stacked .labels-over > .bar > .bar-label {
-  grid-column: 1 / -1;
 }
 html.layout-short .menu-frame.draft-recap {
   display: grid;
@@ -8074,11 +8302,7 @@ html.layout-stacked .mark-card > .card-foot > * {
   min-width: 0;
   padding-inline: 4px;
 }
-/* The in-game player card: its header follows the text size up to 125%, as the franchise card's name does. */
-html.layout-stacked .mark-card .card-head .name {
-  font-size: calc(28px * min(var(--text-scale), 1.25));
-}
-/* The rest of the band too (M5), so the ratings get the room. */
+/* The in-game player card: the rest of its header band stops at 125% too, as its name does (M5), so the body gets the room. */
 html.layout-stacked .mark-card .card-head {
   font-size: calc(15px * min(var(--text-scale), 1.25));
 }

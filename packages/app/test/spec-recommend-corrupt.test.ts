@@ -129,7 +129,7 @@ describe("advice data that loads and then fails in use", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     const sent: FromWorker[] = [];
     const post = (m: FromWorker): void => void sent.push(structuredClone(m));
-    const s = new Session(prepare(l.data, l.dataHash, "c".repeat(64), l.teamCodes, l.wp, files), post);
+    const s = new Session(prepare(l.data, l.clockSense, l.dataHash, "c".repeat(64), l.teamCodes, l.wp, files), post);
     const g = game((m) => {
       s.handle(m);
       return sent.splice(0);

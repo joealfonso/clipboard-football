@@ -2,6 +2,7 @@
 // request. Shared by the advice and Home tests and their 200-game run in test/recommend.
 
 import type { FactorEntry, Recommendation } from "@clipboard-football/shared";
+import { loadClockSense } from "../../../scripts/game/clock-sense-layer";
 import { loadGameData } from "../../../scripts/game/data";
 import { loadRecommendData } from "../../../scripts/recommend/data";
 import type { FromWorker, Matchup } from "../src/engine/protocol";
@@ -18,7 +19,7 @@ export function advisedData(styles = true): Prepared {
   if (p === undefined) {
     const game = loadGameData();
     const { staff, config, reasons } = loadRecommendData(game);
-    made.set(styles, (p = prepare(game, "test-data-hash", "test-code-hash", {}, null, { staff, config, reasons }, styles ? staff : null)));
+    made.set(styles, (p = prepare(game, loadClockSense(), "test-data-hash", "test-code-hash", {}, null, { staff, config, reasons }, styles ? staff : null)));
   }
   return p;
 }

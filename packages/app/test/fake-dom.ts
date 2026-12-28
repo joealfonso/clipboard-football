@@ -53,6 +53,9 @@ export class FakeEl {
   getAttributeNames(): string[] {
     return [...this.attrs.keys()];
   }
+  removeAttribute(k: string): void {
+    this.attrs.delete(k);
+  }
   getAttribute(k: string): string | null {
     return this.attrs.get(k) ?? null;
   }
@@ -143,8 +146,8 @@ export class FakeEl {
   querySelectorAll(sel: string): FakeEl[] {
     const parts = sel.trim().split(/\s+/);
     const attr = (e: FakeEl, p: string): boolean => {
-      const m = /^([a-z]+)\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(p);
-      return m !== null && e.tagName === m[1] && (m[3] === undefined ? e.attrs.has(m[2] as string) : e.attrs.get(m[2] as string) === m[3]);
+      const m = /^([a-z]*)\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(p);
+      return m !== null && (m[1] === "" || e.tagName === m[1]) && (m[3] === undefined ? e.attrs.has(m[2] as string) : e.attrs.get(m[2] as string) === m[3]);
     };
     const matches = (e: FakeEl, p: string): boolean => (p.startsWith(".") ? p.split(".").filter((x) => x !== "").every((c) => e.classes.includes(c)) : p.includes("[") ? attr(e, p) : e.tagName === p);
     let set: FakeEl[] = [this];

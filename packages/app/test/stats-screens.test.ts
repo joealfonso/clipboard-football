@@ -5,10 +5,13 @@ import { readFileSync } from "node:fs";
 import { LEADER_STATS, type FranchiseState, type LeagueLeaders, type LeaderRow, type LeaderStat, type Position, type SeasonLine, type TeamSeasonStats } from "@clipboard-football/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { leadersTable, rosterStatsTable } from "../src/ui/statsDom";
-import { cardSeason, coversText, emptyListText, LEADER_VIEWS, leaderValue, lineText, rosterCovers, rosterSay, statsState, tiedText } from "../src/ui/stats";
+import { rosterSeason } from "../src/ui/playerCard";
+import { coversText, emptyListText, LEADER_VIEWS, leaderValue, lineText, rosterCovers, rosterSay, statsState, tiedText } from "../src/ui/stats";
 import { statText } from "../src/ui/training";
+import { wantRow } from "./card-reader";
 import { FakeEl, installFakeDom } from "./fake-dom";
 import { drafted, ME, prepare, Rig, worker, type Prep } from "./m5-roster-spec-support";
+import { cardSeason } from "./stats-screens-spec-support";
 
 installFakeDom();
 let prep: Prep;
@@ -224,12 +227,13 @@ describe("Roster's stats view and the card", () => {
     await r.key("Enter");
     const got = statsOf(week3);
     const qb = r.state.players.find((p) => p.id === (r.stack.at(-1)?.["playerId"] ?? "")) ?? null;
-    const season = (all(r.frame(), ".card-season")[0] as FakeEl).textContent;
-    expect(season).toMatch(/^This season: 3 starts\. \d+ of \d+, [\d,]+ yds/);
-    expect(season).not.toMatch(/rating/i);
-    if (qb !== null) expect(season).toContain(lineText(got.players[qb.id], qb.position) as string);
+    const season = cardSeason(r);
+    expect(season.row).toMatch(/^CMP \d+, ATT \d+, YDS [\d,]+/);
+    expect(season.note).toBe("Regular season. 3 starts.");
+    expect(Object.values(season).join(" ")).not.toMatch(/rating/i);
+    if (qb !== null) expect(season.row).toBe(wantRow(qb.position, got.players[qb.id] as SeasonLine));
     await r.key("ArrowRight");
-    expect((all(r.frame(), ".card-season")[0] as FakeEl).textContent).not.toBe(season);
+    expect(cardSeason(r)).not.toEqual(season);
   });
 
   it("SS11: a player's line at every position with none, one and many", () => {
@@ -347,11 +351,13 @@ describe("states", () => {
     expect(on(null, "regularSeason")).toEqual(["Regular season", "Season stats. Regular season.", "Season stats, regular season."]);
     expect(on(6, "regularSeason")).toEqual(["Since week 6", "Season stats. Since week 6.", "Season stats, since week 6."]);
     for (const p of ["playoffs", "complete"] as const) expect(on(null, p).slice(0, 2)).toEqual(["Regular season. Playoff games aren't counted.", "Season stats. Regular season. Playoff games aren't counted."]);
-    const card = (s: ReturnType<typeof statsState>): string => Object.values(cardSeason(s, undefined, "QB")).join(" ").trim();
-    expect(card(statsState(null, true, undefined))).toBe("This season: loading...");
-    expect(card(statsState(none, true, undefined))).toBe("This season: no games played yet.");
-    expect(card(statsState({ from: 6, kept: true }, false, "regularSeason"))).toBe("Since week 6: 0 starts.");
-    expect(card(statsState({ from: 19, kept: false }, true, "playoffs"))).toBe("This season started before stats were kept.");
+    // The card says each state in Roster's words: in the row while loading, else under where it would be.
+    const card = (s: ReturnType<typeof statsState>): unknown => rosterSeason(s, undefined);
+    expect(card(statsState(null, true, undefined))).toEqual({ line: "working", kept: true, caption: "" });
+    expect(card(statsState(none, true, undefined))).toEqual({ line: "none", kept: false, caption: "No games played yet." });
+    expect(card(statsState({ from: 6, kept: true }, true, "regularSeason"))).toEqual({ line: "none", kept: false, caption: "Stats start with week 6. Nothing counted yet." });
+    expect(card(statsState({ from: 6, kept: true }, false, "regularSeason"))).toEqual({ line: "none", from: 6, kept: true, caption: "Since week 6." });
+    expect(card(statsState({ from: 19, kept: false }, true, "playoffs"))).toEqual({ line: "none", kept: false, caption: "This season started before stats were kept." });
   });
 
   it("SS14: before a counted game, no rows, no Starts or Stats, and Roster still works", async () => {
@@ -371,7 +377,7 @@ describe("states", () => {
     expect(r.row("M").on).toBe(true);
     await r.key("m");
     await r.key("Enter");
-    expect(r.text()).toContain("This season: no games played yet.");
+    expect(cardSeason(r)).toEqual({ row: "", note: "No games played yet." });
   });
 
   it("SS16: rows are said in full", () => {
