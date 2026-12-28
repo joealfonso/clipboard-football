@@ -2,7 +2,7 @@
 // CB6's arrows, CB7, CB9 and CB18. Written from the spec, not from the build.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { at, DESKTOP, GAME, MENU, PHONE, PLAYED, SIDEWAYS } from "./close-back-support";
+import { at, DESKTOP, GAME, MENU, PHONE, PLAYED, SIDEWAYS, words, type El } from "./close-back-support";
 import { each, open, SIZES, YES } from "./close-back-table";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -42,8 +42,14 @@ describe("CB9: the in-game card and replay mode on a phone", () => {
   it("the card's footer reads Previous, Next, Close, and Close closes the card only", async () => {
     const b = await at(PLAYED, { size: PHONE });
     await b.openCard();
-    const shown = (): string[] => b.buttons().map((e) => e.textContent.trim());
-    expect(shown().slice(-3)).toEqual(["Previous", "Next", "Close"]);
+    // The card itself (docs/specs/m2-player-cards.md), over the field: the man on it and its own footer.
+    const card = b.page.body.querySelector("#mark-card [data-player]") as El;
+    expect(card.getAttribute("data-player")).toBe(b.app["markCard"]);
+    const name = (card.getAttribute("aria-label") ?? "").split(",")[0] as string;
+    expect(name).not.toBe("");
+    expect(card.textContent).toContain(name);
+    expect(b.buttons().filter((e) => card.contains(e)).map(words)).toEqual(["Previous", "Next", "Close"]);
+    expect(card.contains(b.closeButton())).toBe(true);
     await b.close();
     expect([b.ids, b.app["markCard"], b.call]).toEqual(["game", null, 1]);
   });
@@ -72,8 +78,6 @@ describe("CB18: Controls says what is so", () => {
     await b.esc();
     await b.key("1");
     expect(b.call).toBe(2);
-    // The call sheet takes no tap in its first moments (motion.json, touch.rowGuardMs).
-    await new Promise((r) => setTimeout(r, 350));
     await b.tap(b.button("Back"));
     expect([b.ids, b.call]).toEqual(["game", 1]);
   });

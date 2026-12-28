@@ -113,23 +113,61 @@ describe("CB5: one tap closes one screen", () => {
   });
 });
 
-describe("CB5 as the lead asked for it (the spec only says one tap closes one screen)", () => {
-  it.each(SIZES)("a double tap on Close closes one screen (%s)", async (_w, size) => {
-    const b = await at(MENU, { size });
+describe("CB5, the lead rulings of 2026-12-28: no time passes between these presses", () => {
+  // Desktop is a mouse, phone a finger.
+  describe.each(SIZES)("%s", (_w, size) => {
+    it.each(["before", "after"] as const)("a double tap on Close closes one screen (the second tap %s the page has settled)", async (when) => {
+      const b = await at(MENU, { size });
+      await b.key("4", "5");
+      b.wait();
+      b.stopClock();
+      b.touch(b.closeButton());
+      if (when === "after") await b.settle();
+      expect(b.ids).toBe("title > settings");
+      b.touch(b.closeButton(), undefined, 2);
+      await b.settle();
+      expect(b.ids).toBe("title > settings");
+      // A separate tap counts.
+      await b.close();
+      expect(b.ids).toBe("title");
+    });
+
+    it.each(["Esc", "Back"] as const)("Close pressed at once after %s closes nothing more", async (how) => {
+      const b = await at(MENU, { size });
+      await b.key("4", "5");
+      b.wait();
+      b.stopClock();
+      if (how === "Esc") b.press("Escape");
+      else b.tab.back();
+      await b.settle();
+      expect(b.ids).toBe("title > settings");
+      b.touch(b.closeButton());
+      await b.settle();
+      expect(b.ids).toBe("title > settings");
+      await b.close();
+      expect(b.ids).toBe("title");
+    });
+  });
+
+  it.each(["Escape", "Backspace"])("%s held down closes one screen", async (k) => {
+    const b = await at(MENU);
     await b.key("4", "5");
-    b.touch(b.closeButton());
-    const next = b.closes()[0];
-    if (next !== undefined) b.touch(next, undefined, 2);
+    b.wait();
+    b.stopClock();
+    b.press(k);
+    for (let i = 0; i < 8; i++) b.press(k, { repeat: true });
     await b.settle();
     expect(b.ids).toBe("title > settings");
   });
 
-  it("Esc held down closes one screen", async () => {
+  it("two separate quick presses of Esc close two", async () => {
     const b = await at(MENU);
     await b.key("4", "5");
+    b.wait();
+    b.stopClock();
     b.press("Escape");
-    for (let i = 0; i < 8; i++) b.press("Escape", { repeat: true });
+    b.press("Escape");
     await b.settle();
-    expect(b.ids).toBe("title > settings");
+    expect(b.ids).toBe("title");
   });
 });

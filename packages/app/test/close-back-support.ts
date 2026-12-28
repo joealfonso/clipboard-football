@@ -36,6 +36,19 @@ interface Listener {
   readonly once: boolean;
 }
 
+/**
+ * The test clock, over the real one, which the plays run on: it can be moved on by hand, or stopped so
+ * that two presses come with no time between them however slow the machine is.
+ */
+const real = performance.now.bind(performance);
+const clock = { ahead: 0, stopped: null as number | null };
+performance.now = () => clock.stopped ?? real() + clock.ahead;
+/** What a person leaves between two separate actions: more than touch.rowGuardMs in data/ui/motion.json. */
+const PAUSE_MS = 400;
+type Point = { readonly clientX: number; readonly clientY: number };
+/** The top right of a phone's window, where Close and the call screen's Menu are. */
+const CORNER = { left: 300, top: 8, right: 376, bottom: 52, width: 76, height: 44, x: 300, y: 8 };
+
 /** An event with the parts the App may read. */
 export class Ev {
   defaultPrevented = false;
@@ -461,6 +474,7 @@ export class El extends Target {
     return 0;
   }
   getBoundingClientRect(): Record<string, number> {
+    if (this.localName === "button" && /^(Close|Menu)$/.test(words(this))) return CORNER;
     return { left: 0, top: 0, right: 100, bottom: 48, width: 100, height: 48, x: 0, y: 0 };
   }
   getClientRects(): unknown[] {
@@ -865,6 +879,7 @@ export class Browser {
   async load(): Promise<void> {
     if (this.worker !== undefined) this.worker.terminate();
     Browser.now = this;
+    this.wait();
     const page = (this.page = new Page());
     const [width, height] = this.size;
     const phone = width < 800 || height < 536;
@@ -938,6 +953,24 @@ export class Browser {
   }
 
   // ---- what he does
+  // key, tap, esc, back, forward, close and leave are separate actions, a person's pause before each.
+  // press, touch, down and up come at once.
+
+  /** Time passes on the test clock, which runs again if it was stopped. */
+  wait(ms = PAUSE_MS): void {
+    if (clock.stopped !== null) clock.ahead = clock.stopped - real();
+    clock.stopped = null;
+    clock.ahead += ms;
+  }
+  /** No time passes until the next wait. For menus only: a play needs the clock to run. */
+  stopClock(): void {
+    clock.stopped ??= performance.now();
+  }
+  /** The middle of an element. */
+  private middle(e: El): Point {
+    const r = e.getBoundingClientRect() as typeof CORNER;
+    return { clientX: (r.left + r.right) / 2, clientY: (r.top + r.bottom) / 2 };
+  }
 
   /** A key down and up, and what the browser does with Enter or Space on a focused button nobody stopped. */
   press(key: string, o: { repeat?: boolean } = {}): void {
@@ -949,6 +982,7 @@ export class Browser {
   }
   async key(...keys: string[]): Promise<void> {
     for (const k of keys) {
+      this.wait();
       this.press(k);
       await this.settle();
     }
@@ -963,6 +997,7 @@ export class Browser {
     const pointer = this.size === DESKTOP ? "mouse" : "touch";
     const screen = (): string => `${this.ids}|${this.call}`;
     const was = screen();
+    const point = this.middle(at);
     const [key, word] = [at.getAttribute("data-key"), words(at)];
     const hit = (): El => {
       if (shows(at)) return at;
@@ -972,7 +1007,7 @@ export class Browser {
     const go = (type: string, detail = 0): void => {
       const el = hit();
       this.page.under = el;
-      this.page.send(el, new Ev(type, { pointerType: pointer, detail }));
+      this.page.send(el, new Ev(type, { ...point, pointerType: pointer, detail }));
     };
     go("pointerdown");
     if (pointer === "mouse") go("mousedown", presses);
@@ -985,17 +1020,17 @@ export class Browser {
   down(at: El): void {
     this.tab.input = true;
     this.page.under = at;
-    this.page.send(at, new Ev("pointerdown"));
+    this.page.send(at, new Ev("pointerdown", this.middle(at)));
   }
   /** The release half, on `at`: where a browser puts the click depends on it, so the hardest case is played, the click on `at`. */
   up(at: El): void {
     this.page.under = at;
-    this.page.send(at, new Ev("pointerup"));
-    this.page.send(at, new Ev("mousedown", { detail: 1 }));
-    this.page.send(at, new Ev("mouseup", { detail: 1 }));
-    this.page.send(at, new Ev("click", { detail: 1 }));
+    const point = this.middle(at);
+    this.page.send(at, new Ev("pointerup", point));
+    for (const type of ["mousedown", "mouseup", "click"]) this.page.send(at, new Ev(type, { ...point, detail: 1 }));
   }
   async tap(at: El, then?: () => El | null): Promise<void> {
+    this.wait();
     this.touch(at, then);
     await this.settle();
   }
@@ -1004,10 +1039,12 @@ export class Browser {
   }
   /** The browser's Back button or the phone's gesture: no touch reaches the page. */
   async back(): Promise<void> {
+    this.wait();
     this.tab.back();
     await this.settle();
   }
   async forward(): Promise<void> {
+    this.wait();
     this.tab.forward();
     await this.settle();
   }

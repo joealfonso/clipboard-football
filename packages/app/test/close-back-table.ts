@@ -125,7 +125,7 @@ export const NO: readonly Bare[] = [
       b.choose(wrap(JSON.stringify((inSeason()["franchise"] as { save: unknown }).save)));
       await b.until("the question", () => b.top.id === "loadConfirm");
       // The Esc that closed the browser's own picker is not his: Esc counts again after a moment.
-      await new Promise((r) => setTimeout(r, 350));
+      b.wait();
     },
     esc: true,
   },

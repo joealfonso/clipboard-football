@@ -156,6 +156,9 @@ describe("CB14: Close and a tap at once on another row, before the browser repor
     const b = await at(MENU, { size: PHONE });
     await b.key("4");
     b.slow = true;
+    // At once: the second tap is on a row, away from where Close was.
+    b.wait();
+    b.stopClock();
     b.touch(b.closeButton());
     await b.settle();
     expect(b.ids).toBe("title");
@@ -175,21 +178,39 @@ describe("CB14: Close and a tap at once on another row, before the browser repor
     const b = await at(GAME, { size: PHONE });
     await b.key("Escape", "5");
     b.slow = true;
-    b.touch(b.closeButton());
-    await b.settle();
-    b.touch(b.closeButton());
-    await b.settle();
+    await b.close();
+    expect(b.ids).toBe("game > pause");
+    await b.close();
     expect(b.ids).toBe("game");
-    b.touch(b.button("Menu"));
-    await b.settle();
-    b.touch(b.button("Controls"));
-    await b.settle();
+    await b.tap(b.button("Menu"));
+    await b.tap(b.button("Controls"));
+    expect(b.tab.steps, "the browser has still not reported the step").toHaveLength(1);
     b.slow = false;
     await b.settle();
     expect(b.ids).toBe("game > pause > controls");
     sound(b);
     await b.back();
     expect(b.ids).toBe("game > pause");
+    await b.back();
+    expect([b.ids, b.tab.left]).toEqual(["game", false]);
+  });
+
+  it("over a game, a double tap on Close: Settings closes, Pause stays, and one Back closes it", async () => {
+    const b = await at(GAME, { size: PHONE });
+    await b.key("Escape", "5");
+    b.slow = true;
+    b.wait();
+    b.stopClock();
+    b.touch(b.closeButton());
+    await b.settle();
+    b.touch(b.closeButton(), undefined, 2);
+    await b.settle();
+    expect(b.ids).toBe("game > pause");
+    b.wait();
+    b.slow = false;
+    await b.settle();
+    expect(b.ids).toBe("game > pause");
+    sound(b);
     await b.back();
     expect([b.ids, b.tab.left]).toEqual(["game", false]);
   });
@@ -363,8 +384,6 @@ describe("Franchise entry while a backup is being checked: the first press drops
     b.choose(wrap(JSON.stringify((inSeason()["franchise"] as { save: unknown }).save)));
     for (let i = 0; i < 50 && !b.worker.keeping; i++) await b.settle();
     expect(b.worker.keeping, "the check is out").toBe(true);
-    // Past the moment the file picker's own Esc could still arrive.
-    await new Promise((r) => setTimeout(r, 350));
     await b.leave(how);
     expect([b.ids, b.tab.left]).toEqual(["title > franchise", false]);
     b.worker.release();
