@@ -7,6 +7,7 @@ import type { SavePeek } from "../engine/protocol";
 import { ordinal } from "./franchiseMenu";
 import { backupRow, loadRow } from "./backupText";
 import { DEFAULT_LABEL_CONTENT, DEFAULT_SETTINGS } from "./storage";
+import type { StretchKind } from "./stretch";
 import { clockText, periodText } from "./text";
 import type { MatchupSwatches } from "./tokens";
 
@@ -356,7 +357,7 @@ export type HubTrades = { readonly open: true; readonly note: string } | { reado
  * without it the row is not drawn (the slice 3 hub). `guy`: row 6, your guy (docs/specs/m5-your-guy-design.md),
  * the hub's last free row; not drawn until the training view is in. `hurt`: the Roster row's note (docs/specs/m5-rosters-design.md), none when everyone is healthy.
  */
-export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly trades?: HubTrades; readonly guy?: { readonly label: string; readonly note?: string } | null; readonly hurt?: string | null }): ScreenModel {
+export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly restarted?: boolean; readonly trades?: HubTrades; readonly guy?: { readonly label: string; readonly note?: string } | null; readonly hurt?: string | null }): ScreenModel {
   const s = o.state;
   const play = ((): ScreenRow => {
     switch (s) {
@@ -386,7 +387,7 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
       case "game":
         return row("2", `Sim this ${unit}`, "hubSim", { note: "your game is simmed too" });
       case "inProgress":
-        return row("2", `Sim this ${unit}`, "hubSim", { on: false, reason: "finish or quit your game first" });
+        return row("2", `Sim the rest of the ${unit}`, "hubSim", o.restarted === true ? { on: false, reason: RESTARTED_REASON } : { note: "your game goes on from where you stopped" });
       case "bye":
       case "firstRoundBye":
       case "out":
@@ -521,34 +522,43 @@ export function franchiseBoxScreen(): ScreenModel {
 
 /** F13: Pregame in a franchise: a game to start, or the one in progress to resume. */
 export interface FranchisePregame {
-  /** A game is in progress (SeasonView.inProgress): Start resumes it and Quit this game is offered. */
+  /** A game is in progress (SeasonView.inProgress): Start resumes it and Finish it for me is offered. */
   readonly resume: boolean;
   /** Both rosters have arrived (teamSummary): Start waits for them (the rosters open F9, which loads its own). */
   readonly ready: boolean;
   /** startUserGame was sent and hasn't answered. */
   readonly starting?: boolean;
+  /** Finish it for me was sent and hasn't answered. */
+  readonly finishing?: boolean;
   /** The resume row's note, from the peek (W4). */
   readonly resumeNote?: string;
+  /** This version dropped the game's answers and he has given none since: it can't be finished for him. */
+  readonly restarted?: boolean;
 }
 
+/** A game in progress whose answers this version couldn't keep (H4): the line, and why its sim rows are off. */
+export const RESTARTED_LINE = "Your game couldn't be resumed in this version. It starts again from kickoff.";
+export const RESTARTED_REASON = "it starts again from kickoff in this version";
+
 /**
- * The words for quitting a franchise game in progress (Decision 14, O7): it isn't simmed from where
- * you stopped; it is dropped and simmed from kickoff, and it can't be played again (no re-roll).
+ * The words for handing the rest of a franchise game in progress to the coach (Decision 14 as changed
+ * 2026-12-25): it goes on from where you stopped, and once final it can't be played again (no re-roll).
  */
-export const QUIT_GAME_NOTE = "it is simmed from kickoff";
-export const QUIT_GAME_ASK = "Quit this game? What you've played is dropped, the game is simmed from kickoff, and it can't be played again. Press 4 again to quit.";
+export const FINISH_GAME_NOTE = "it goes on from where you stopped";
+export const FINISH_GAME_ASK = "Finish it for me? Your coach plays the rest from where you stopped, and you can't take it back over. Press 4 again to finish it.";
 /** The same on a phone in touch mode, where the row has no key. */
-export const QUIT_GAME_ASK_TOUCH = QUIT_GAME_ASK.replace("Press 4 again to quit.", "Tap it again to quit.");
+export const FINISH_GAME_ASK_TOUCH = FINISH_GAME_ASK.replace("Press 4 again to finish it.", "Tap it again to finish it.");
 
 /**
  * Pregame. Quick play: Start, Coach the other team, New matchup, the two rosters, Esc. In a franchise
  * (F13): 1 Start (Resume with a game in progress), 2 Your roster, 3 Their roster, Esc Back; with a game
- * in progress also 4 Quit this game (abandonUserGame). No Coach the other team or New matchup.
+ * in progress also 4 Finish it for me (simGame). No Coach the other team or New matchup.
  */
 export function pregameScreen(franchise?: FranchisePregame): ScreenModel {
   if (franchise !== undefined) {
     const f = franchise;
-    const start = f.starting === true ? { on: false, reason: "starting the game" } : !f.ready ? { on: false, reason: "loading the teams" } : f.resume && f.resumeNote !== undefined && f.resumeNote !== "" ? { note: f.resumeNote } : {};
+    const busy = f.starting === true ? { on: false, reason: "starting the game" } : f.finishing === true ? { on: false, reason: "finishing your game" } : null;
+    const start = busy !== null ? busy : !f.ready ? { on: false, reason: "loading the teams" } : f.resume && f.resumeNote !== undefined && f.resumeNote !== "" ? { note: f.resumeNote } : {};
     return {
       id: "pregame",
       title: "Pregame",
@@ -556,7 +566,7 @@ export function pregameScreen(franchise?: FranchisePregame): ScreenModel {
         row("1", f.resume ? "Resume the game" : "Start", "start", start),
         row("2", "Your roster", "yourRoster"),
         row("3", "Their roster", "theirRoster"),
-        ...(f.resume ? [row("4", "Quit this game", "frQuitGame", f.starting === true ? { on: false, reason: "starting the game" } : { note: QUIT_GAME_NOTE })] : []),
+        ...(f.resume ? [row("4", "Finish it for me", "frFinishGame", busy ?? (f.restarted === true ? { on: false, reason: RESTARTED_REASON } : null) ?? { note: FINISH_GAME_NOTE })] : []),
         row("Esc", "Back", "back"),
       ],
     };
@@ -626,7 +636,8 @@ export function boxScreen(tab: BoxTab): ScreenModel {
   };
 }
 
-export type SpeedSetting = "1x" | "2x" | "skip";
+/** An animation speed: a step of data/ui/motion.json playSpeeds ("3x"), or skip (speed.ts). */
+export type SpeedSetting = `${number}x` | "skip";
 
 /** The game's seeds, so any game can be replayed (shown in the Esc menu; Joseph moved them off Pregame). */
 export function seedLine(seed: number, leagueSeed: number): string {
@@ -642,7 +653,7 @@ export function franchiseGameSeedLine(seed: number, franchiseSeed: number): stri
  * The Esc menu in a game. In a franchise (F13) row 7 is "Quit to the hub": the game stays in progress
  * (resumed, never re-rolled, O7) and the hub offers Resume the game. `touch`: no row names its key.
  */
-export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean; readonly touch?: boolean } & PaceSettings): ScreenModel {
+export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: number; readonly leagueSeed?: number; readonly franchise?: boolean; readonly touch?: boolean; /** Why Sim ahead is off. */ readonly simOff?: string | null } & PaceSettings): ScreenModel {
   const seeds = o.seed === undefined || o.leagueSeed === undefined ? null : o.franchise === true ? franchiseGameSeedLine(o.seed, o.leagueSeed) : seedLine(o.seed, o.leagueSeed);
   return {
     id: "pause",
@@ -652,10 +663,27 @@ export function pauseScreen(o: { readonly hasPlay: boolean; readonly seed?: numb
       row("1", "Resume", "resume"),
       o.hasPlay ? row("2", "Last play details", "details", o.touch === true ? {} : { note: "D" }) : row("2", "Last play details", "details", { on: false, reason: "no plays yet" }),
       row("3", "Box score", "box", o.touch === true ? {} : { note: "L" }),
-      row("4", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
+      row("4", "Sim ahead", "simAhead", o.simOff == null ? {} : { on: false, reason: o.simOff }),
       row("5", "Settings", "settings"),
       row("6", "Controls", "controls"),
       o.franchise === true ? row("7", "Quit to the hub", "frQuit", { note: "your game is kept to resume" }) : row("7", "Quit to main menu", "quit", { note: "save kept" }),
+    ],
+  };
+}
+
+/** Sim ahead (docs/specs/m3-sim-through-and-speed.md): the stretches the coach can play for you, and Defense, which Pause has no row for. */
+export function simAheadScreen(o: { readonly ends: Readonly<Record<StretchKind, string>>; readonly halfOver: boolean } & PaceSettings): ScreenModel {
+  const to = (key: string, kind: StretchKind, extra: Partial<ScreenRow> = {}): ScreenRow => row(key, `E${o.ends[kind].slice(1)}`, `sim:${kind}`, extra);
+  return {
+    id: "simAhead",
+    title: "Sim ahead",
+    rows: [
+      to("1", "drive"),
+      to("2", "quarter"),
+      to("3", "half", o.halfOver ? { on: false, reason: "use the quarter or the game" } : {}),
+      to("4", "game"),
+      row("5", "Defense", "defense", { note: DEFENSE_TEXT[o.defense ?? DEFAULT_SETTINGS.defense] }),
+      row("Esc", "Back", "back"),
     ],
   };
 }
@@ -690,7 +718,7 @@ export const LABEL_LEGEND: Readonly<Record<LabelContent, string>> = {
 export const MARK_LABEL_TEXT: Readonly<Record<MarkLabelSetting, string>> = { involved: "Named players during the play", all: "All", none: "None" };
 export const MOTION_TEXT: Readonly<Record<MotionSetting, string>> = { system: "Follow the system", on: "On", off: "Off" };
 
-/** What each Settings row changes, shown under the rows for the highlighted row (decision 7). */
+/** What each Settings row changes, shown under the rows for the highlighted row (decision 7). Animation speed's is speed.ts speedDescription, which names the data's steps. */
 export const SETTINGS_DESCRIPTION: Readonly<Record<string, string>> = {
   textSize: "Changes every screen, including this one.",
   reducedMotion: "On: plays jump to their last frame and the camera cuts instead of panning.",
@@ -698,7 +726,6 @@ export const SETTINGS_DESCRIPTION: Readonly<Record<string, string>> = {
   labelContent: "What the number beside each mark is: the player's overall rating or his jersey number.",
   gamePace: "Who calls your defense, auto-advance and animation speed.",
   defense: "Auto: the average coach calls your defense and their possession plays out fast. Played: you call it. A switches it during a game.",
-  speed: "How fast plays run: 1x, 2x, or skip to the result. S changes it during a play.",
   autoAdvance: "Plays with nothing for you to choose (their kickoffs, punts, field goals, extra points, kneels and spikes) run without waiting for Space. Off by default. The middle setting still stops when you could call a timeout.",
 };
 

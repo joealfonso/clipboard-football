@@ -71,7 +71,7 @@ import { PLAY_COACH_STYLES } from "./playSettings";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SaveFacts, SeasonView } from "./protocol";
 import { answerSession, replaySession, startSession } from "./deadBall";
 import { rosterFacts, teamHealth } from "./rosterFacts";
-import { autoDefenseAnswer, checkedReply, closedDrives, endedDrive, openDrive, resumedDrive } from "./session";
+import { checkedReply, closedDrives, coachAnswer, endedDrive, openDrive, resumedDrive } from "./session";
 import { wpKit } from "./wpText";
 
 /** The franchise data and the build it runs under, or why Franchise mode is off. */
@@ -112,12 +112,17 @@ function lean(r: SeasonResult): SeasonResult {
 }
 
 /**
- * The user's game from kickoff, or replayed from its log. This and the answer below are the only
+ * The user's game from kickoff, or replayed from its log. This and answerIn are the only
  * session calls here, and each takes the game's lineup hook (E7): without it a franchise with
  * rotation or injuries would play other men than the ones it shows.
  */
 function openSession(g: CurrentUserGame, log: readonly DecisionAnswer[]): EngineSession {
   return log.length === 0 ? startSession(g.setup, g.kit, g.side, g.lineup) : replaySession(g.setup, g.kit, g.side, log, g.lineup);
+}
+
+/** His answer or his coach's, with the game's lineup: the one place the franchise answers a session (E7). */
+function answerIn(g: CurrentUserGame, session: EngineSession, answer: DecisionAnswer): ReturnType<typeof answerSession> {
+  return answerSession(session, g.setup, g.kit, answer, g.lineup);
 }
 
 interface UserGame {
@@ -129,6 +134,14 @@ interface UserGame {
   closed: number;
 }
 
+/** Hands in the user's finished game: the franchise with it final, and its result. */
+function handIn(state: FranchiseState, data: FranchiseData, cur: CurrentUserGame, session: EngineSession): { readonly ok: true; readonly state: FranchiseState; readonly result: SeasonResult | undefined } | { readonly ok: false; readonly error: FranchiseError } {
+  const done = completeCurrentUserGame(state, data, sessionRecord(session, cur.setup, cur.kit));
+  if (!done.ok) return done;
+  const { results, playoffs } = done.value.season;
+  return { ok: true, state: done.value, result: [...results, ...playoffs.results].find((r) => r.gameId === cur.gameId) };
+}
+
 type Failure = Extract<FranchiseReply, { op: "error" }>["error"];
 
 export class FranchiseSession {
@@ -136,6 +149,8 @@ export class FranchiseSession {
   /** The id of the request being handled, echoed on its reply (protocol ToWorker franchise). */
   private replyId: number | undefined = undefined;
   private game: UserGame | null = null;
+  /** The game in progress whose answers this version dropped (H4): not simmed from kickoff until he has given a new one. */
+  private dropped: string | null = null;
   /**
    * F13: the user's game the box score reads: the one in progress, or the one just handed in (the
    * Final screen's box score). Dropped when another franchise opens.
@@ -267,7 +282,7 @@ export class FranchiseSession {
   }
 
   /** Sends the user's game as it stands; when the session has ended, hands the record in first. */
-  private step(op: FranchiseOp, data: FranchiseData, resumed: boolean, restarted: boolean): void {
+  private step(op: FranchiseOp, data: FranchiseData, resumed: boolean, restarted: boolean, stretch = false): void {
     const g = this.game as UserGame;
     const run = g.session.run;
     const from = resumed ? 0 : g.reported;
@@ -283,16 +298,14 @@ export class FranchiseSession {
     this.boxGame = g;
     const drive = req === null ? null : openDrive(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
     const closed = closedDrives(g.session, g.cur.setup, g.cur.kit, data.game.engine.rules);
-    const ended = resumed ? resumedDrive(closed, g.cur.side) : endedDrive(closed, g.closed, g.cur.side);
+    const ended = resumed ? resumedDrive(closed, g.cur.side) : endedDrive(closed, g.closed, g.cur.side, stretch);
     g.closed = closed.length;
     let result = null;
     if (req === null) {
-      const done = completeCurrentUserGame(this.state as FranchiseState, data, sessionRecord(g.session, g.cur.setup, g.cur.kit));
+      const done = handIn(this.state as FranchiseState, data, g.cur, g.session);
       if (!done.ok) return this.fail(op, done.error);
-      this.state = done.value;
-      const all = [...done.value.season.results, ...done.value.season.playoffs.results];
-      const found = all.find((r) => r.gameId === g.cur.gameId);
-      result = found === undefined ? null : lean(found);
+      this.state = done.state;
+      result = done.result === undefined ? null : lean(done.result);
       this.game = null;
     }
     this.reply({
@@ -313,6 +326,35 @@ export class FranchiseSession {
       endedDrive: ended,
       ...(injuries === undefined ? {} : { injuries }),
     });
+  }
+
+  /** `simGame` for the game in progress: the whole rest of the game or nothing, so a failure leaves the state, its log and the live session as they were. */
+  private finishUserGame(state: FranchiseState, held: NonNullable<FranchiseState["userGameInProgress"]>, data: FranchiseData, build: FranchiseBuild): void {
+    const failed = (message: string): void => this.simReply({ state, played: [], stopped: true, failed: { gameId: held.gameId, message } }, data);
+    if (held.gameId === this.dropped && held.log.length === 0) return failed("the game in progress starts again from kickoff in this version");
+    const begun = beginUserGame(state, data, build);
+    if (!begun.ok) return failed(describe(begun.error));
+    const { game, log } = begun.value;
+    // Never from kickoff: the score he had must stand.
+    if (game.gameId !== held.gameId || log.length !== held.log.length) return failed("the game in progress can't be resumed in this version");
+    try {
+      let session = openSession(game, log);
+      while (session.request !== null) {
+        const req = session.request;
+        // The opening toss is the one request a stretch leaves to him: the other team's coaches defer.
+        const answer = req.state === null ? { seq: req.seq, path: [req.kind === "toss" ? "defer" : "continue"] } : coachAnswer(session, game.setup, game.kit, req.seq, true);
+        const r = answerIn(game, session, answer);
+        if (!r.ok) return failed(`${r.error.code}: ${r.error.message}`);
+        session = r.session;
+      }
+      const done = handIn(begun.value.state, data, game, session);
+      if (!done.ok) return failed(describe(done.error));
+      if (done.result === undefined) return failed("the finished game has no result");
+      this.game = null;
+      this.simReply({ state: done.state, played: [done.result], stopped: false, failed: null }, data);
+    } catch (e) {
+      failed(e instanceof Error ? e.message : String(e));
+    }
   }
 
   /** M5: the user's game's injuries and returns from an event on, or undefined with injuries off. */
@@ -382,6 +424,7 @@ export class FranchiseSession {
         const r = createFranchiseSave(data, { seed: req.seed, userTeam: req.userTeam, draftSlot: req.draftSlot, standouts: req.standouts, closeCalls: req.closeCalls, coachStyles: PLAY_COACH_STYLES, training: true, roster: { depth: true, rotation: true, injuries: true } }, build);
         if (!r.ok) return this.fail(req.op, r.error);
         this.state = r.value;
+        this.dropped = null;
         this.game = null;
         this.boxGame = null;
         return this.reply({ op: "opened", seed: r.value.seed, userTeam: r.value.settings.userTeam, phase: r.value.phase, userGame: "none", warnings: [] });
@@ -392,6 +435,7 @@ export class FranchiseSession {
         const r = restoreFranchise(parsed.state, data, build);
         if (!r.ok) return this.reply({ op: "loadError", reason: "damaged", message: describe(r.error), error: r.error });
         this.state = r.value.state;
+        this.dropped = r.value.userGame === "restarted" ? (r.value.state.userGameInProgress?.gameId ?? null) : null;
         this.game = null;
         this.boxGame = null;
         const s = r.value.state;
@@ -494,6 +538,7 @@ export class FranchiseSession {
           if (log.length === 0) throw e;
           // A log this build can't replay: the game starts again from kickoff, and the reply says so.
           restarted = true;
+          this.dropped = game.gameId;
           const cleared = recordUserGameLog(next, []);
           if (!cleared.ok) return this.fail(req.op, cleared.error);
           next = cleared.value;
@@ -511,27 +556,29 @@ export class FranchiseSession {
         if (req.op === "answerUserGame") answer = req.answer;
         else {
           try {
-            answer = autoDefenseAnswer(g.session, g.cur.setup, g.cur.kit, req.seq);
+            answer = coachAnswer(g.session, g.cur.setup, g.cur.kit, req.seq, req.stretch);
           } catch (e) {
             return this.reply({ op: "answerError", code: "autoFailed", message: (e as Error).message });
           }
         }
-        const r = answerSession(g.session, g.cur.setup, g.cur.kit, answer, g.cur.lineup);
+        const r = answerIn(g.cur, g.session, answer);
         if (!r.ok) return this.reply({ op: "answerError", code: r.error.code, message: r.error.message });
         const logged = recordUserGameLog(state, r.session.inputs);
         if (!logged.ok) return this.fail(req.op, logged.error);
         g.session = r.session;
         this.state = logged.value;
-        return this.step(req.op, data, false, false);
+        return this.step(req.op, data, false, false, req.op === "autoAnswerUserGame" && req.stretch === true);
       }
       case "peekUserGame":
         return this.reply({ op: "userGamePeek", peek: this.peekUserGame(state, data)?.peek ?? null });
       case "abandonUserGame": {
         this.state = abandonUserGame(state);
+        this.dropped = null;
         this.game = null;
         return this.reply({ op: "season", view: this.seasonView(this.state, data) });
       }
       case "simGame": {
+        if (state.userGameInProgress?.gameId === req.gameId) return this.finishUserGame(state, state.userGameInProgress, data, build);
         const r = simFranchiseGame(state, data, req.gameId);
         return r.ok ? this.simReply({ state: r.value.state, played: [r.value.result], stopped: false, failed: null }, data) : this.fail(req.op, r.error);
       }

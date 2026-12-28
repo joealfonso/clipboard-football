@@ -30,15 +30,17 @@ import {
   SETTINGS_DESCRIPTION,
   SETTINGS_NOT_STORED,
   settingsScreen,
+  simAheadScreen,
   simErrorScreen,
   titleScreen,
   type ScreenModel,
   type ScreenRow,
 } from "../src/ui/screens";
 import { clipDiagramView, paintRules, paintSplash, pointAlong, splashBounds, splashClock, SPLASH_LOOP, splashFrame, splashPlay } from "../src/ui/splash";
+import { speedDescription } from "../src/ui/speed";
 import { DEFENSE_CALLS, DT, randomCall, rng, type SplashCall, type SplashScript } from "../src/ui/splashSim";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "../src/ui/storage";
-import { parseTemplates } from "../src/ui/templates";
+import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { COLOR, FONT_DISPLAY, matchupSlots, TEAM_MARKER } from "../src/ui/tokens";
 
 const root = join(import.meta.dirname, "../../..");
@@ -541,13 +543,15 @@ describe("MM9, decision 6: Settings reaches every setting", () => {
     for (const speed of ["1x", "2x", "skip"] as const) expect(paceOf({ speed }).rows.find((r) => r.label === "Animation speed")?.note).toBe(speed);
   });
 
-  // docs/specs/m2-auto-defense.md: Defense took the pause menu's row 4 from Animation speed.
-  it("the pause menu's row 4 is Defense, noting Auto or Played as Game pace does, with no speed row", () => {
+  // docs/specs/m3-sim-through-and-speed.md: Sim ahead took the pause menu's row 4 from Defense, now its row 5.
+  it("the pause menu's row 4 is Sim ahead, whose row 5 is Defense, noting Auto or Played as Game pace does, with no speed row", () => {
     for (const [defense, note] of [["auto", "Auto"], ["played", "Played"]] as const) {
       const pause = pauseScreen({ hasPlay: false, defense });
       const paceRow = paceOf({ defense }).rows[0];
       expect(pause.rows).toHaveLength(7);
-      expect(pause.rows[3]).toMatchObject({ key: "4", label: "Defense", note, action: paceRow?.action });
+      expect(pause.rows[3]).toMatchObject({ key: "4", label: "Sim ahead" });
+      const ahead = simAheadScreen({ defense, halfOver: false, ends: { drive: "end of this drive", quarter: "end of the 1st quarter", half: "end of the half", game: "end of the game" } });
+      expect(ahead.rows[4]).toMatchObject({ key: "5", label: "Defense", note, action: paceRow?.action });
       expect(paceRow?.note).toBe(note);
       expect(pause.rows.some((r) => r.label === "Animation speed")).toBe(false);
     }
@@ -593,7 +597,7 @@ describe("decision 7: Settings preview in words", () => {
     "Reduced motion": "On: plays jump to their last frame and the camera cuts instead of panning.",
     "Mark labels": "Which marks keep their label while a play runs. Every mark gets its label back at the whistle.",
     "Mark label shows": "What the number beside each mark is: the player's overall rating or his jersey number.",
-    "Animation speed": "How fast plays run: 1x, 2x, or skip to the result. S changes it during a play.",
+    "Animation speed": "How fast plays run: 1x, 2x, 3x, 4x, 6x, or skip to the result. S changes it during a play.",
     // docs/specs/m2-auto-defense.md, Switching (Game pace's own line is not in the spec).
     Defense: "Auto: the average coach calls your defense and their possession plays out fast. Played: you call it. A switches it during a game.",
     "Game pace": "Who calls your defense, auto-advance and animation speed.",
@@ -604,7 +608,7 @@ describe("decision 7: Settings preview in words", () => {
   it("each row's description line is the spec's", () => {
     for (const r of [...settingsOf().rows, ...paceOf().rows]) {
       if (r.key === "Esc") continue;
-      expect(SETTINGS_DESCRIPTION[r.action], r.label).toBe(SPEC_DESCRIPTION[r.label]);
+      expect(r.action === "speed" ? speedDescription(parseMotion(readJson("data/ui/motion.json")).playSpeeds.steps) : SETTINGS_DESCRIPTION[r.action], r.label).toBe(SPEC_DESCRIPTION[r.label]);
     }
   });
 

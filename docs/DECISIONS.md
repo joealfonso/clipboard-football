@@ -2276,6 +2276,8 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 
 ### Quitting a franchise game sims it at once (2026-12-07; designed; approved by Joseph 2026-12-12)
 
+Replaced 2026-12-25: the game goes on from where he stopped (Sim ahead and speed steps, below).
+
 - Found in review of F13: after "Quit this game" (`abandonUserGame`) the hub turned Play this game back on, and the deterministic engine let a player replay the same game from kickoff and change the call that went wrong. That is the re-roll O7 and Decision 14 exist to prevent.
 - Built: quitting sims that game from kickoff straight away (`simGame`, its seed comes from the game id, so the result equals a later sim) and saves; the game is then final and Play is off. Keeping Play off without simming would live only in memory and a reload would undo it; storing it would need a save change.
 - Remaining narrow path: if that sim fails (`failed` or an `error` reply), the game is saved as dropped, not final, and Play comes back on with the same seed. It needs an engine failure on that exact game, which also blocks Sim, so playing it is the only way forward. Accepted.
@@ -2714,6 +2716,64 @@ These compare the model's out-of-season (leave-one-season-out) or training-seaso
 
 H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season with every game's win probability series, play text included, measures 4.37 to 4.41 MB (0.80 MB without series). Joseph chose this over dropping AI games' play text.
 
+## Sim ahead and speed steps (Joseph, 2026-12-25)
+
+- Approved: docs/specs/m3-sim-through-and-speed.md, with its recommended answers.
+- A stretch doesn't stop early for a big call. It ends at the drive, quarter, half or game he picked, and Take over is always there.
+- In a franchise, "Quit this game" becomes "Finish it for me" and plays on from where he stopped, not from kickoff. This changes the 2026-12-12 rule and reverses the 2026-12-06 default that a half-played game can't be simmed.
+- The Defense row moves from Pause into Sim ahead, because Pause is full.
+
+### Speed steps, as built (milestone A, 2026-12-25)
+
+- data/ui/motion.json is version 10 with a required `playSpeeds` block: `steps` 1, 2, 3, 4, 6 and `holdCap` 2, both designed. It is in the save's data hash, so shipping it makes a quick game in progress "older" and restarts a franchise game in progress from kickoff. Any later change to the steps does the same.
+- Replay runs at the step from the set to the end, its hold included: it shows no moment and stops on the whistle frame, so there is nothing to miss. The cap covers live plays and moments.
+- Past the cap the camera takes several ball samples a frame, as many as 1x would, so the last frame is the same as at 1x. 1x and 2x take one, as before.
+- The run-off's last second is now always shown. A frame that stepped past the end of the run-off used to leave up to a second (of a 40 second run-off) on the clock until the whistle, which 6x would have made up to 6.
+- What would change it: the visual pass settling other steps, before release.
+
+### The worker answers a stretch, as built (milestone B, 2026-12-26)
+
+- `autoAnswer` and `autoAnswerUserGame` take an optional `stretch`. Without it the worker still refuses what Defense on Auto doesn't own. With it, the same function (`coachAnswer`) answers every request after the opening toss. The Sim ahead screen sends it (milestone C, below).
+- Measured with `node --experimental-transform-types --import ./scripts/engine/register.mjs scripts/game/stretch-report.ts --from 1 --games 4000 --check`, and again with `--from 4001` (league 2026, seeds 1 to 8,000, standouts and close calls on). Measured again on 2026-12-26 after M2's defensive timeouts were merged, which Auto now calls; these are the new figures. Gated, designed bounds:
+
+| Per game | Headless | Answered | Difference | Standard error | Bound |
+|---|---|---|---|---|---|
+| Win rate | 0.503 | 0.498 | -0.006 | 0.0075 | 0.02 |
+| Points | 21.59 | 21.52 | -0.08 | 0.14 | 1.0 |
+
+- Both pass. The win rate's 95% range is -0.020 to +0.009, so a cost of 2 points is only just ruled out. The two halves read +0.003 and -0.015.
+- An answered team calls 3.1 timeouts a game against 3.4, and games run as many plays (162.8 each way). Before the merge it called 1.9, games ran 1.5 plays short and points read -0.27.
+- The late cost, reported and not gated: trailing by 1 to 8 with under 4:00 left, an answered team wins 17.9% against 18.7% headless (-0.7 points, standard error 0.4, 4,369 states, 4 finishes each way), against -1.5 before the merge. The two halves read -0.2 and -1.2. It is under the 3 points that would go to Joseph. On defense it is -1.0 points (standard error 0.5), from -1.9.
+- Likely cause of what is left, not isolated: a session asks for his offense call before the run-off where the headless loop asks after it.
+- One timeout a dead ball, dropped ones included (`packages/app/src/engine/deadBall.ts`). A timeout called with the clock running lets the clock run first. When that reaches the two-minute warning or the end of the 1st or 3rd quarter, the sim drops the timeout uncharged and asks again with timeout still on, and a second one threw and left the save stuck. The app now shows it off ("one timeout per dead ball") and refuses it, for the coach and the player. It is fixed in the app because a sim edit changes the code hash and with it every game in progress.
+- What would change it: the late cost passing 3 points, or a sim change that asks before the run-off on both sides.
+
+### Sim ahead, as built (milestone C, 2026-12-26)
+
+- A stretch is a run of Defense on Auto with every request in scope, so the two share one path for waiting, sending, cutting and taking over (`AutoRun` in ui/app.ts; where each kind ends is in ui/stretch.ts).
+- During a stretch a cut play moves the ball to its new spot, with no players drawn. Its whistle frame needs the play's whole drawing, which was most of the page's time an answer. The last play gets its frame and its replay when the stretch ends. Over four games measured in the cloud container, that took a whole game from 14 to 26 seconds beyond the animated plays to 10 to 13 (docs/PERF.md). The 50 ms wait is unchanged. Defense on Auto still cuts to every whistle frame.
+- "Simmed" counts every play in the log, kicks and tries included, and the points scored in the stretch, his team first. The label says so. One drive, either team's, reads as its drive summary.
+- The one live message at the end is the summary, then who got hurt in it, because the screen shows both.
+- A simmed franchise answer goes through the same session call as his own, with the game's lineup hook, so rotation, injuries, his depth order and the player in training are the ones he would play with. Tested by playing a simmed game's answers by hand: same plays, injuries, result and franchise state (sim-ahead-franchise.test.ts).
+- Sim ahead shows in franchise games already, because the two modes share the pause menu. "Finish it for me" and the hub's row are milestone D.
+- What would change it: Joseph missing the players on the field while it sims, or 50 ms being too short to take over.
+- After review (2026-12-27): a press on Take over within `touch.rowGuardMs` (300 ms) of a stretch ending does nothing, so a double tap can't flip Defense. The stretch's line goes when a play runs after it. Quitting where a stretch stopped lets go of the game (`leaveGame`).
+
+### Finish it for me, as built (milestone D, 2026-12-27)
+
+- The worker's `simGame` finishes a game in progress: it replays the saved answers, then answers the rest as a stretch does, and hands the game in. Nothing is kept until it is final, so a failure leaves the game at its last saved answer. One rule in the worker, because the hub can still hold an older season for a moment after Quit to the hub.
+- The hub's row 2 sends his game first. If it can't be finished the others aren't simmed, and the status line says "Your game couldn't be finished. It is still in progress where you stopped."
+- Pregame's row 4 asks once ("you can't take it back over"), as Quit this game did. While it runs, nothing on Pregame starts or leaves.
+- Tested (sim-ahead-finish.test.ts): the same digest, box score, win probability series, season stats and franchise as End of the game from the same save, and the same as those answers given by hand; a playoff game goes to overtime until someone wins.
+- A game left at the opening toss defers, as the other teams' coaches do. The toss is the one call Sim ahead leaves to him.
+- `abandonUserGame` is still in the worker, and the app no longer sends it.
+- After review (2026-12-27), a game this version starts again from kickoff (H4): both rows are off, "it starts again from kickoff in this version", and the hub and Pregame say "Your game couldn't be resumed in this version. It starts again from kickoff.", until his first answer. Before, both rows simmed it from kickoff while saying it went on from where he stopped. The worker's `simGame` refuses it too.
+- Known limit: the restart is remembered only while the page is open. A save made before his first answer holds an empty log under this build (H4), the same as a game left at the opening toss, so after a reload the rows are on again and the game is simmed from its toss.
+- "Finish it for me" asks again once its question has left the screen, and a second press within `touch.rowGuardMs` (300 ms) asks again too.
+- A held number key picks once, on every screen. (New franchise: holding 2 no longer runs through the draft positions; hold Right on that row instead.) On touch or by mouse, a press that starts within `touch.rowGuardMs` of Sim ahead opening, or of the question, picks nothing. A press too soon on the question starts the guard over, so hammering the row never finishes the game.
+- Rulings (2026-12-27): "End of the quarter" chosen at the overtime toss plays to the end of overtime; a game left at the coin toss defers; the drive summary after a quarter or half stretch stays. All as built.
+- Wording ruled 2026-12-27: "finish or quit your game first" is now "finish your game first" (Trades, Propose, Move up and Automatic), because a game can no longer be quit.
+
 ## Stats on screen, and leaving a game (PR 89 review, 2026-12-27)
 
 - One rule for the game's stats on Halftime, Final, the box score and a player's card (`boxNow` in app.ts): the box score of this game at the last play that is over. During a play a card and the box score say "Shown after the play" and nothing is asked, because the worker has already counted that play. A screen left open is asked for again as each step ends, once per step at most; a reply never asks for another. An older reply never replaces a newer one, judged by game and event count.
@@ -2966,6 +3026,16 @@ Later in the season (same eight leagues, margin 2; D5's seeds 7 and 11 are liste
 - Tuning, seeds 100011 to 100022: 0.005 gives a median leader of 9, on the bound; 0 gives 8, the real 7.5 over 17 games. Expected on the check seeds at 0: a median near 8, 2.3 men a season with 7 or more, 11 with 5 or more.
 - Check run 1, and the only one, seeds 1 to 20: every row passes. The leader's median is 8 and the most 13, on its bound; 2.35 men a season have 7 or more, 13.45 have 5 or more. The balance gate passes on the same seeds with every league figure unchanged but star plays, now +5.7% (SE 2.1%) against everything off, from +10.8%.
 - Cost: under 90, Ball Skills no longer decide who gets the pick, only how likely one is.
+
+### Your quarterback's injury line (2026-12-27, engineer; for the lead's review)
+
+- Joseph: "Build the QB injury line". Built from docs/specs/m5-qb-injury.md with its two recommendations: the line stays until he is back or the game ends, and it says "Your QB" without his number. App only: no sim, data or save change.
+- The line is worked out from the game's injury notices each time it is drawn, so a reload says the same.
+- "Plays hurt" also ends as soon as a quarterback comes back: the sentence would be false then.
+- "Plays hurt" counts its 4 plays from the man's own latest injury. A quarterback already out before kickoff misses the whole game, so his stays up while he plays. No notice names him: the app reads the hub's hurt list as the game opens (code review, 2026-12-27).
+- On a game's last play the sim names no replacement because there is no next snap. The live message keeps the old words there, without "No healthy quarterback is left."
+- Wide stage: the last play strip stacks while the line is up, because the design puts it under the result. The board gives up 31 px.
+- Sideways on a phone, where the note line is hidden, the line takes the call sheet's title spot, as the injury line did. It stays longer, so the title ("Play type") is covered by sight, not for screen readers, while he is out.
 
 ## Defense on Auto or Played (Joseph, 2026-12-25)
 

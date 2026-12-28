@@ -6,7 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Matchup, ToWorker } from "../src/engine/protocol";
 import { teamScene, type FieldScene } from "../src/ui/field";
 import { PLAYER_GRIDS } from "../src/ui/playerGrids";
@@ -538,14 +538,35 @@ describe("the card's scroll, through the App's own render", () => {
 });
 
 describe("leaving the card", () => {
-  it("closes it for a mouse, never after a tap (Next is rebuilt from under the finger)", () => {
-    for (const [pointer, left] of [["touch", qb.id], ["mouse", null]] as const) {
-      const r = rig();
-      r.open(qb);
-      Object.assign(r.app, { inputMode: pointer, lastPointer: pointer });
+  beforeEach(() => void vi.stubGlobal("Node", FakeEl));
+  afterEach(() => void vi.unstubAllGlobals());
+  /** A card open on the quarterback, with a button on it to press (this rig's render draws nothing). */
+  const opened = (): { readonly r: ReturnType<typeof rig>; readonly next: FakeEl } => {
+    const r = rig();
+    r.open(qb);
+    const next = new FakeEl("button");
+    r.h.markCard.append(next);
+    return { r, next };
+  };
+
+  it("closes it for a mouse and for a tap elsewhere, never for a tap on the card (Next is rebuilt from under the finger)", () => {
+    for (const [pointer, on, stays] of [["touch", "card", true], ["pen", "card", true], ["touch", "page", false], ["pen", "page", false], ["mouse", "card", false], ["mouse", "page", false]] as const) {
+      const { r, next } = opened();
+      const target = on === "card" ? next : new FakeEl("div");
+      r.h.call("noteInput", { type: "pointerdown", pointerType: pointer });
+      r.h.call("noteCardTap", { pointerType: pointer, target });
       r.h.call("leaveMarkCard");
-      expect(r.app["markCard"], pointer).toBe(left);
+      expect(r.app["markCard"], `${pointer} on the ${on}`).toBe(stays ? qb.id : null);
     }
+  });
+
+  it("a mouse that moves in after a tap on the card closes it by leaving", () => {
+    const { r, next } = opened();
+    r.h.call("noteInput", { type: "pointerdown", pointerType: "touch" });
+    r.h.call("noteCardTap", { pointerType: "touch", target: next });
+    r.h.call("noteInput", { type: "pointermove", pointerType: "mouse" });
+    r.h.call("leaveMarkCard");
+    expect(r.app["markCard"]).toBeNull();
   });
 });
 
