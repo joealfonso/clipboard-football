@@ -1,5 +1,5 @@
-// The Why sheet's parts on a desktop window (docs/specs/m3-calling-screen-playbook-and-routes.md, "First
-// slice", The Why sheet; game-day.css, "The Why sheet"): a dialog over the whole command panel, in the player card's dress. It
+// The Why sheet's parts (docs/specs/m3-calling-screen-playbook-and-routes.md, "First
+// slice", The Why sheet; game-day.css, "The Why sheet"; styles.css on phones): a dialog over the whole command panel, in the player card's dress. It
 // is read only: its buttons are the tabs and Close, and none of them is a row, so none can call a play.
 
 import type { RecommendCoach } from "@clipboard-football/shared";
@@ -17,6 +17,8 @@ export interface WhySheet {
   readonly coach: RecommendCoach | null;
   readonly onTab: (at: number) => void;
   readonly onClose: (e: MouseEvent) => void;
+  /** On a phone, Close is at the foot, where the thumb is. */
+  readonly foot: boolean;
 }
 
 const button = (props: Readonly<Record<string, string>>, run: (e: MouseEvent) => void, ...content: (HTMLElement | string)[]): HTMLElement => {
@@ -34,20 +36,21 @@ function noteLine({ size, text, lead }: WhyNote): HTMLElement {
   return h("p", lead ? { class: "why-lead" } : {}, ...(size === "" ? [text] : [h("span", { class: "why-size" }, size), text === "" ? "." : `. ${text}`]));
 }
 
-export function whySheet({ picks, at, coach, onTab, onClose }: WhySheet): HTMLElement {
+export function whySheet({ picks, at, coach, onTab, onClose, foot }: WhySheet): HTMLElement {
   const pick = picks[at] as HomePick;
   const { why } = pick;
   const tabs = picks.length < 2 ? null : h("div", { class: "tabs", role: "tablist", "aria-label": "Picks" }, ...picks.map((p, i) => button({ class: i === at ? "tab sel" : "tab", role: "tab", "aria-selected": String(i === at) }, () => onTab(i), h("span", { class: "why-key" }, p.key), ` ${p.title}`)));
   const rows = why.rows.map(({ title, notes }) => h("div", { class: "why-row" }, h("h3", {}, title), ...notes.map(noteLine)));
   // The clock's sentence comes right after the reason, which is over the rows or leads the first one.
   const lead = why.reason === "" ? rows.shift() : h("p", { class: "why-lead" }, why.reason);
+  const close = button({ class: "why-close", "aria-keyshortcuts": "Escape" }, onClose, h("kbd", {}, "Esc"), h("span", { class: "chip-label" }, "Close"));
   return h(
     "section",
     { class: "mark-card why-sheet", role: "dialog", tabindex: "-1", "aria-label": whyTitle(pick.title) },
     h(
       "div",
       { class: "why-top" },
-      h("div", { class: "card-head" }, h("h2", { class: "name" }, whyTitle(pick.title)), button({ class: "why-close", "aria-keyshortcuts": "Escape" }, onClose, h("kbd", {}, "Esc"), h("span", { class: "chip-label" }, "Close"))),
+      h("div", { class: "card-head" }, h("h2", { class: "name" }, whyTitle(pick.title)), foot ? null : close),
       tabs,
     ),
     h(
@@ -60,5 +63,6 @@ export function whySheet({ picks, at, coach, onTab, onClose }: WhySheet): HTMLEl
       ...rows,
       h("p", { class: "hint" }, FOOTER),
     ),
+    foot ? h("div", { class: "why-foot" }, close) : null,
   );
 }

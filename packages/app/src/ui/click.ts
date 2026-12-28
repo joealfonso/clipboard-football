@@ -101,6 +101,49 @@ export class LaterClicks {
   }
 }
 
+/** Touch, in ms and px. A finger's second tap comes later and lands wider than a mouse's second click, and no browser counts it. */
+const TAP = { gap: 500, near: 48, swipe: 24, swipeMs: 400 } as const;
+
+type Tap = Pick<PointerEvent, "timeStamp" | "clientX" | "clientY">;
+
+/**
+ * The later taps of a double tap. A tap soon after the last one, in the same place, goes on from it: it
+ * does nothing when the screen has changed since the first of them, until LAST_CLICK after that one. A tap in
+ * another place is one of its own. `screen`: all that says what is under the finger, compared part by part.
+ */
+export class TapRun {
+  private first: { readonly screen: readonly unknown[]; upAt: number } | null = null;
+  private last: { readonly x: number; readonly y: number; at: number } | null = null;
+  private from: Tap | null = null;
+  /** The press now down, or the last one, was meant for a screen that is gone: its release and its click count no more than it. */
+  stray = false;
+
+  down(e: Tap, screen: readonly unknown[]): boolean {
+    const { first, last } = this;
+    const goesOn = first !== null && last !== null && e.timeStamp - last.at < TAP.gap && Math.hypot(e.clientX - last.x, e.clientY - last.y) <= TAP.near;
+    this.stray = goesOn && e.timeStamp - first.upAt < LAST_CLICK && screen.some((x, i) => x !== first.screen[i]);
+    if (!this.stray) this.first = { screen, upAt: e.timeStamp };
+    this.last = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    this.from = { timeStamp: e.timeStamp, clientX: e.clientX, clientY: e.clientY };
+    return this.stray;
+  }
+
+  /** The finger lifts. True when it was a swipe, not a tap or a hold. */
+  up(e: Tap): boolean {
+    const { first, last, from } = this;
+    if (last !== null) last.at = e.timeStamp;
+    if (!this.stray && first !== null) first.upAt = e.timeStamp;
+    this.from = null;
+    return from !== null && e.timeStamp - from.timeStamp < TAP.swipeMs && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > TAP.swipe;
+  }
+
+  /** Another pointer: the run is over. */
+  over(): void {
+    this.first = null;
+    this.stray = false;
+  }
+}
+
 /**
  * Whether a click event on a row picks: only when no pointer made it (`detail` 0: Space on a
  * focused row, assistive tech). Mouse, touch and pen clicks were already picked on pointer up.

@@ -29,10 +29,11 @@ import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnW
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
 import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
-import { ClickPicker, ClickRun, LaterClicks, clickPicks } from "./click";
+import { ClickPicker, ClickRun, LaterClicks, TapRun, clickPicks } from "./click";
 import { choiceTitle, HomeAdvice, homeKey, isPickOption, pickOption, readingOrder, type HomePick } from "./home";
 import { whySheet } from "./whyDom";
-import { adviceUnder, fillPick, fixedRow, homeForm, homeParts, pickNote, sayHome, sayHomeStatus, type HomeWords } from "./homeDom";
+import { adviceUnder, fillPick, fixedRow, homeForm, homeParts, LONGEST, pickNote, sayHome, sayHomeStatus, type HomeWords } from "./homeDom";
+import { canKick, emptySlots, fillPickTile, fitCoachLine, LONGEST_REASON, phoneTop, pickWords, tileCell } from "./homePhone";
 import { breadcrumb, current, EARLIER_CALL, isFirstScreen, MAX_ROWS, onHome, openMenu, press, rows as menuRows, title as menuTitle, type MenuData, type MenuExtra, type MenuKey, type MenuState, type Row } from "./menu";
 import { SAVE_WONT_OPEN } from "./backupText";
 import { BackupFlow, fitBackupFoot, type BackupOverlay } from "./backupFlow";
@@ -394,6 +395,11 @@ const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace"
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
 const STORAGE_BLOCKED = "This game can't be saved in this browser window.";
 /** The stacked call sheet's one-time help (phone layout spec, Layout, Stacked). */
+/** The most of a phone's Why sheet its heading and tabs hold while the reasons scroll. */
+const WHY_HEAD_MOST = 0.35;
+/** A finger down this soon after a scroll stops the scroll, and calls nothing. */
+const SCROLL_STOP_MS = 120;
+const DEFENSE_PLAYED = "Defense: Played. You have it from the next dead ball.";
 const TOUCH_HELP = "Hold a row to see it on the field. Lift to call it, slide off to cancel.";
 /** Statuses the calling screen can show (crumbStatusTexts holds room for them in short mode). */
 const AUTO_FAILED = "Auto defense couldn't make this call. Make it yourself.";
@@ -883,6 +889,21 @@ function bugNote(text: string, sw: MatchupSwatches): HTMLElement {
 }
 
 /** A row without its note (a phone tile shows only a personnel line or an off reason under its label). */
+/** The advised row's note as its tile's bottom line, with no brackets (a phone builds none). */
+function pickTileNote(r: Parameters<typeof pickNote>[0]): HTMLElement {
+  const n = pickNote(r);
+  for (const p of n.querySelectorAll(".paren")) p.remove();
+  n.classList.remove("note");
+  n.classList.add("tile-sub");
+  return n;
+}
+
+/** Whether the coordinator may have clock advice now: its rules are for the end of a half (sim recommend/clock.ts). */
+function clockSoon(s: Pick<GameState, "period" | "clock">): boolean {
+  return s.period >= CLOCK_LATE.period || (s.period === CLOCK_LATE.half && s.clock <= CLOCK_LATE.seconds);
+}
+const CLOCK_LATE = { period: 4, half: 2, seconds: 180 } as const;
+
 function withoutNote<T extends { note?: string }>(r: T): T {
   if (r.note === undefined) return r;
   const out = { ...r };
@@ -1236,6 +1257,13 @@ export class App {
   private readonly whyRun = new ClickRun();
   /** The later clicks of a double click, on a screen the first one never saw (restOfPick). */
   private readonly laterClicks = new LaterClicks();
+  /** The taps of a double tap, with Home on (tapDown). */
+  private readonly taps = new TapRun();
+  /** When the advice on screen came, and when something last scrolled under a finger (tooSoon). */
+  private advisedAt = -Infinity;
+  private scrolledAt = -Infinity;
+  /** The room a pick's tile takes on phones (fitHomeTiles), measured once for a cell, a text size and a kind of request. */
+  private pickRoom: { readonly key: string; readonly height: number } | null = null;
   private queue: Promise<void> = Promise.resolve();
   /**
    * The play rail's text for the play on the field (DESIGN.md Play screen): the calls, shown from
@@ -1466,6 +1494,10 @@ export class App {
     // The same rule on the main menu (main menu spec MM21).
     for (const t of ["mousedown", "click"] as const) window.addEventListener(t, (e) => this.afterWhy(e), { capture: true });
     window.addEventListener("mousedown", (e) => this.restOfPick(e), { capture: true });
+    window.addEventListener("pointerdown", (e) => this.tapDown(e), { capture: true });
+    window.addEventListener("pointerup", (e) => this.tapUp(e), { capture: true });
+    window.addEventListener("click", (e) => this.tapClick(e), { capture: true });
+    window.addEventListener("scroll", () => (this.scrolledAt = performance.now()), { capture: true, passive: true });
     for (const el of [root.panel, root.menu]) {
       el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
       el.addEventListener("pointermove", (e) => this.tileMove(e));
@@ -5463,12 +5495,13 @@ export class App {
     // The highlight is Home's only while nothing is open over it.
     const m = this.game?.menu;
     if (m != null && onHome(m) && this.top()?.id === "game" && (this.highlight !== 0 || this.heldKey != null)) this.home?.touch();
-    if (this.home?.reply(seq, advice) === true) this.adviceChanged();
+    if (this.home?.reply(seq, advice) !== true) return;
+    this.advisedAt = performance.now();
+    this.adviceChanged();
   }
 
-  /** The try's two rows and Continue on a desktop window: today's screens, where the advice comes while they show (FS3). */
+  /** The try's two rows and Continue : today's screens, where the advice comes while they show (FS3). */
   private advisedScreen(m: MenuState): "try" | "clock" | null {
-    if (this.phone()) return null;
     return current(m) === "offense.try" ? "try" : m.request.kind === "continue" ? "clock" : null;
   }
 
@@ -5513,9 +5546,23 @@ export class App {
     return true;
   }
 
-  /** The line under Home's picks; nothing on any other screen. */
-  private homeLine(g: GameView): HTMLElement[] {
-    return g.menu === null || !onHome(g.menu) ? [] : [h("p", { class: "home-line" }, this.homeText(g))];
+  /** The screen's advice on a phone: Home's, or the try's and Continue's when some can come; null on any other screen. */
+  private phoneAdvice(g: GameView): "home" | "try" | "clock" | null {
+    if (g.menu === null || g.request === null) return null;
+    if (onHome(g.menu)) return "home";
+    return this.home?.asks(g, g.request) === true ? this.advisedScreen(g.menu) : null;
+  }
+
+  /** A phone's reason line at rest: the best pick's, or by keyboard the highlighted one's. "" with no picks. */
+  private restText(g: GameView): string {
+    const here = this.phoneAdvice(g);
+    if (here === "try") return this.home?.tries(g, g.request).best?.reason ?? "";
+    if (here !== "home" || (this.home?.picks(g, g.request).length ?? 0) === 0) return "";
+    const key = this.inputMode === "touch" && (this.heldKey ?? "") === "" ? "" : (this.currentRows()[this.highlight]?.key ?? "");
+    const line = this.home?.line(g, g.request, key) ?? "";
+    const whole = `${this.home?.close(g, g.request, key) ?? ""}${line}`;
+    // The line keeps the longest reason's height, so a lead that doesn't fit with it is left out.
+    return whole.length <= LONGEST_REASON.length ? whole : line;
   }
 
   private homeText(g: GameView): string {
@@ -5531,10 +5578,10 @@ export class App {
     return b;
   }
 
-  /** What the Why sheet can be about now, on a desktop window: Home's picks, or the try's two options. */
+  /** What the Why sheet can be about now: Home's picks, or the try's two options. */
   private whyPicks(g = this.game): readonly HomePick[] {
     if (g?.menu == null || this.top()?.id !== "game") return [];
-    if (onHome(g.menu)) return this.phone() ? [] : (this.home?.picks(g, g.request) ?? []);
+    if (onHome(g.menu)) return this.home?.picks(g, g.request) ?? [];
     return this.advisedScreen(g.menu) === "try" ? (this.home?.tries(g, g.request).picks ?? []) : [];
   }
 
@@ -5569,7 +5616,7 @@ export class App {
     const el = whySheet({ picks, at, coach: this.home?.coach(g, g.request) ?? null, onTab: (i) => this.turnWhy(i), onClose: (e) => {
       this.whyRun?.closed(e);
       this.closeWhy();
-    } });
+    }, foot: this.phone() });
     this.why = { picks, at, el };
     this.render();
     this.root.markCard.scrollTop = 0;
@@ -5617,6 +5664,49 @@ export class App {
     if (this.home?.on !== true) return;
     this.laterClicks.shows(this.readyScreen());
     if (this.laterClicks.stray(e.detail)) this.clicks.cancel();
+  }
+
+  /**
+   * With Home on, a finger's press, before anything on the page hears it: the second tap of a double tap on
+   * what the first one brought up goes no further, and nor does its release or its click.
+   */
+  private tapDown(e: PointerEvent): boolean {
+    if (this.home?.on !== true) return false;
+    if (e.pointerType !== "touch") this.taps.over();
+    else if (e.isPrimary && this.taps.down(e, this.tapScreen())) this.stopTap(e);
+    return this.taps.stray;
+  }
+
+  private tapUp(e: PointerEvent): boolean {
+    if (this.home?.on !== true || e.pointerType !== "touch" || !e.isPrimary) return false;
+    if (this.taps.up(e)) this.clicks.cancel();
+    if (this.taps.stray) this.stopTap(e);
+    return this.taps.stray;
+  }
+
+  private tapClick(e: MouseEvent): void {
+    if (this.home?.on === true && this.taps.stray && e.detail > 0) this.stopTap(e);
+  }
+
+  private stopTap(e: Event): void {
+    this.clicks.cancel();
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  /** All that says what a finger is on: the screen, the Why sheet over it, and Home's picks. */
+  private tapScreen(): unknown[] {
+    const g = this.game;
+    const picks = g?.menu != null && onHome(g.menu) ? (this.home?.picks(g, g.request) ?? []) : [];
+    return [this.readyScreen(), this.whyOpen() !== null, picks[0] ?? null];
+  }
+
+  /** With Home on, a press by touch that was not meant for its tile: a pick that has only just come, or a finger that stops a scroll. */
+  private tooSoon(tile: HTMLElement | null): boolean {
+    if (this.home?.on !== true) return false;
+    const now = performance.now();
+    const pick = tile !== null && isPickOption((this.currentRows()[Number(tile.dataset["i"] ?? "0")] as Row | undefined)?.option);
+    return now - this.scrolledAt < SCROLL_STOP_MS || (pick && now - this.advisedAt < (this.motion?.touch.rowGuardMs ?? 0));
   }
 
   /** The screen whose rows can be picked now, null while a play is drawn. */
@@ -5882,7 +5972,7 @@ export class App {
     }
     this.flipDefense();
     const auto = this.settings.defense === "auto";
-    this.status = auto ? "Defense: Auto." : "Defense: Played. You have it from the next dead ball.";
+    this.status = auto ? "Defense: Auto." : DEFENSE_PLAYED;
     const g = this.game;
     if (g === null) return;
     if (!auto && g.run?.waiting != null) return this.handOver(g);
@@ -6786,7 +6876,7 @@ export class App {
   /** Which rows have the coordinator's note: the try's by its choice, the others by the clock advice (FS5). */
   private menuAdvice(g: GameView): Pick<MenuExtra, "advice"> {
     const m = g.menu;
-    if (m === null || this.home?.asks(g, g.request) !== true || this.phone()) return {};
+    if (m === null || this.home?.asks(g, g.request) !== true) return {};
     const here = this.advisedScreen(m);
     if (here === "try") return { advice: { path: this.home.tries(g, g.request).best?.path.slice(0, 1) ?? [], wait: true } };
     const wait = here === "clock" || onHome(m);
@@ -7755,6 +7845,7 @@ export class App {
     // The second half of a double click on the Why sheet's Close is not a press on the row under it (a slower one: afterWhy).
     if (this.whyJustClosed()) key = null;
     if (tile !== null && rowGuarded({ now: performance.now(), appearedAt: this.callingAt, guardMs: this.motion?.touch.rowGuardMs ?? 0, touch: e.pointerType === "touch" })) key = null;
+    if (e.pointerType === "touch" && this.tooSoon(tile)) key = null;
     // The second tap of a double tap is no pick on what the first one brought up: Sim ahead's rows, Finish it for me's question.
     const late = (at: number | null | undefined, id: string): boolean => at != null && performance.now() - at < (this.motion?.touch.rowGuardMs ?? 0) && this.top()?.id === id;
     if (late(this.simAheadAt, "simAhead")) key = null;
@@ -7882,7 +7973,7 @@ export class App {
 
   /** Stacked: a tap on a mark opens his player card (the M key's touch path); a tap on empty field does nothing. */
   private onFieldTap(e: PointerEvent): void {
-    if (!this.phone() || uiMode(this.game) !== "game" || e.button !== 0) return;
+    if (!this.phone() || uiMode(this.game) !== "game" || e.button !== 0 || this.whyOpen() !== null) return;
     const rect = this.rectOf(this.root.canvas);
     const p = this.pointOf(e);
     const hit = markAt(this.phoneMarks(), p.x - rect.left, p.y - rect.top, this.layoutNow.markPx);
@@ -7954,7 +8045,7 @@ export class App {
     if (this.short()) return this.shortBoardCamera();
     const canvas = this.phoneCanvas();
     const s = this.layoutNow.s;
-    const board = this.phoneFit?.board ?? null;
+    const board = this.boardWindow();
     const f = this.animator.shown();
     const t = this.templates;
     const g = this.game;
@@ -7977,6 +8068,12 @@ export class App {
     return canvasCamera(cam, board.top, canvas.top, s);
   }
 
+  /** The stacked board's window: under the Why sheet it is as low as the board may be, and the sheet has the rest. */
+  private boardWindow(): Span | null {
+    const board = this.phoneFit?.board ?? null;
+    return board === null || this.phoneGeo === null || this.whyOpen() === null ? board : { top: board.top, bottom: Math.min(board.bottom, Math.ceil(board.top + PHONE.boardMinYards * this.phoneGeo.s)) };
+  }
+
   /** Where the phone field's visible window goes on the current screen; null: the field is hidden. Short: the whole field column on both screens. */
   private phoneTarget(): Span | null {
     const canvas = this.phoneCanvas();
@@ -7985,7 +8082,7 @@ export class App {
     // Replay mode: the field under the strip, over the scrub panel (stacked); short, the whole column.
     if (this.phoneScreen === "replay") return this.stacked() ? (this.replayWin ?? this.phoneGeo?.play ?? canvas) : canvas;
     // Short: the whole column on the calling screen too, whether or not fitPhone has run yet, so the field never hides.
-    if (this.phoneScreen === "calling") return this.short() ? canvas : (this.phoneFit?.board ?? null);
+    if (this.phoneScreen === "calling") return this.short() ? canvas : this.boardWindow();
     return null;
   }
 
@@ -8137,19 +8234,26 @@ export class App {
     // under a finger.
     const note = sheet.querySelector<HTMLElement>(".note-line");
     const noteStatus = note?.querySelector<HTMLElement>(".status") ?? null;
-    if (note !== null && noteStatus !== null) {
+    const holdNote = (): void => {
+      if (note === null || noteStatus === null) return;
       this.writeStatus(noteStatus);
       note.style.height = "";
       const nh = note.offsetHeight;
       if (typeof nh === "number" && nh > 0) note.style.height = `${nh}px`;
-    }
+    };
+    holdNote();
     // The sheet's own top, without the return's 8 px rise: the panel runs to the window's bottom and
     // the sheet is docked at its bottom.
     const sheetTop = (): number => {
       const hgt = sheet.offsetHeight;
       return typeof hgt === "number" ? this.rectOf(panel).bottom - hgt : this.rectOf(sheet).top;
     };
-    if (tiles !== null) {
+    const home = tiles?.classList.contains("home-tiles") === true;
+    if (tiles !== null && home) {
+      this.fitHomeTiles(g, sheet, tiles, ts, last);
+      // A tight sheet has a tighter note line.
+      holdNote();
+    } else if (tiles !== null) {
       const list = [...tiles.querySelectorAll<HTMLElement>(":scope > button[data-key]")];
       // Decision 5: three tiles per line from 600 px of the sheet's own inner width (the tiles' box,
       // inside the sheet's insets and padding), set before the pairing is measured.
@@ -8189,8 +8293,13 @@ export class App {
       last.dataset["form"] = form;
       return this.rectOf(last).height;
     };
-    if (geo === null) this.fitShort(g, panel, sheet, tiles, last, height);
+    if (geo === null) this.fitShort(g, panel, sheet, home ? null : tiles, last, height);
     else this.fitStacked(g, geo, panel, last, tracker, ts, sheetTop, height);
+    // A sheet that scrolls takes the finger's drag on Home's tiles too.
+    if (home) {
+      tiles?.classList.toggle("drags", sheet.scrollHeight > sheet.clientHeight + 1);
+      this.fitCoach(sheet);
+    }
     const strip = panel.querySelector<HTMLElement>(".phone-strip");
     if (strip !== null) fitStrip(strip);
     // The coin toss stage: the field from the first frame, no lines on it (Every screen, Coin toss stage).
@@ -8198,6 +8307,90 @@ export class App {
       this.tossFor = g;
       this.animator.idle({ ...this.sceneFor("home", 50, null), lines: false }, false, false);
     }
+  }
+
+  /**
+   * The tiles of Home, the try and Continue: never under 48 px, so no reach step (FS-19), and the picks' places
+   * as tall as the tallest pick from the start. `.tight`: where the board would go, or in the side column, the
+   * clock's line takes the breadcrumb's place and the coordinator goes (the Why sheet has both).
+   */
+  private fitHomeTiles(g: GameView, sheet: HTMLElement, tiles: HTMLElement, ts: number, last: HTMLElement | null): void {
+    const big = ts > PHONE.maxBoardText;
+    const inner = tiles.clientWidth;
+    const columns = big ? 1 : typeof inner === "number" ? tileColumns(inner) : 2;
+    tiles.classList.toggle("three", columns === 3);
+    tiles.classList.toggle("scrolls", big);
+    for (const b of tiles.querySelectorAll<HTMLElement>(":scope > *")) b.classList.toggle("wide", big);
+    sheet.classList.remove("note-off", "tight", "big");
+    fitCoachLine(sheet.querySelector<HTMLElement>(".home-who"));
+    if (typeof inner === "number" && g.request !== null && this.ui !== null) {
+      const cell = tileCell(inner, columns, ts);
+      tiles.style.setProperty("--tile-pad", `${cell.pad}px`);
+      tiles.style.setProperty("--cols", String(columns));
+      if (this.phoneAdvice(g) === "home") tiles.style.setProperty("--pick-h", `${this.pickHeight(g.request, tiles, cell.width, ts)}px`);
+    }
+    for (const n of tiles.querySelectorAll<HTMLElement>(".pick-note:not(.place)")) {
+      n.classList.remove("short");
+      const full = n.querySelector<HTMLElement>(".pick-room");
+      n.classList.add("measuring");
+      const over = full !== null && full.scrollWidth > n.clientWidth;
+      n.classList.remove("measuring");
+      n.classList.toggle("short", over);
+    }
+    // Where the advised row's words would make its line of tiles taller, they keep that room from the start.
+    tiles.classList.remove("roomy");
+    const plain = tiles.offsetHeight;
+    tiles.classList.add("roomy");
+    const roomy = tiles.offsetHeight > plain;
+    tiles.classList.toggle("roomy", roomy);
+    // A held tile's heavier label may take a line more: its room is there before the finger is.
+    for (const b of tiles.querySelectorAll<HTMLElement>("button")) {
+      b.style.minHeight = "";
+      const was = b.classList.contains("held");
+      b.classList.remove("held");
+      const { height } = this.rectOf(b);
+      b.classList.add("held");
+      tiles.classList.add("roomy");
+      const held = this.rectOf(b).height;
+      b.classList.toggle("held", was);
+      tiles.classList.toggle("roomy", roomy);
+      if (held > height) b.style.minHeight = `${held}px`;
+    }
+    const geo = this.phoneGeo;
+    if (last !== null) last.dataset["form"] = "hidden";
+    // Measured with all that may come in the breadcrumb's line, so the advice changes nothing here.
+    const room = this.stacked() && geo !== null ? geo.height - geo.stripBottom - PHONE.boardMinYards * geo.s : 0;
+    sheet.classList.add("sizing");
+    const tight = big || sheet.scrollHeight > room;
+    sheet.classList.remove("sizing");
+    sheet.classList.toggle("tight", tight);
+    sheet.classList.toggle("big", big);
+  }
+
+  /** The coordinator's line shows in a tight sheet only where it takes no more height (the Why sheet has it too). */
+  private fitCoach(sheet: HTMLElement): void {
+    const coach = sheet.querySelector<HTMLElement>(".home-coach");
+    const top = sheet.querySelector<HTMLElement>(".home-top");
+    const crumbs = sheet.querySelector<HTMLElement>(".crumbs");
+    if (coach === null || top === null || crumbs === null || !sheet.classList.contains("tight")) return;
+    coach.hidden = true;
+    const without = top.offsetHeight;
+    coach.hidden = false;
+    coach.hidden = top.offsetHeight > without || this.rectOf(coach).top < this.rectOf(crumbs).bottom - 1;
+  }
+
+  /** The height of the tallest pick this request can have, in a cell this wide. */
+  private pickHeight(request: DecisionRequest, tiles: HTMLElement, width: number, ts: number): number {
+    const words = pickWords(request, this.menuData(), this.ui?.presetPackage ?? {});
+    const key = JSON.stringify([width, ts, this.tileKeyless, document.fonts?.status, words]);
+    if (this.pickRoom?.key === key) return this.pickRoom.height;
+    const tries = words.map(({ title, sub }) => h("div", { class: "row two-part held home-sizer", "aria-hidden": "true" }, h("span", { class: "key" }, "1"), h("span", { class: "label" }, title), h("span", { class: "tile-sub" }, sub)));
+    for (const t of tries) t.style.width = `${width}px`;
+    tiles.append(...tries);
+    const height = Math.ceil(Math.max(0, ...tries.map((t) => this.rectOf(t).height)));
+    for (const t of tries) t.remove();
+    this.pickRoom = { key, height };
+    return height;
   }
 
   /** The stacked fit steps on the measured Last play line and tracker (Layout, Stacked; PH8). */
@@ -8299,22 +8492,37 @@ export class App {
       const m = g.menu;
       const crumbs = breadcrumb(m, this.menuData());
       const req = g.request;
-      const crumbLine = h("h2", { class: "section-label crumbs" }, crumbs === "" ? menuTitle(m) : `${menuTitle(m)}, ${crumbs}`);
+      const here = this.phoneAdvice(g);
+      const heading = here === "home" && this.home?.choice(g, req) === true ? choiceTitle(s?.down ?? 0) : menuTitle(m);
+      const crumbLine = h("h2", { class: "section-label crumbs" }, crumbs === "" ? heading : `${heading}, ${crumbs}`);
       // Short, once the note line hides (fit step 2): the status takes the breadcrumb's place while it
       // shows, in one cell, so the tiles under it don't move (renderNoteLine).
       // Every status the cell can show on this menu sits in it too, unseen, so it is as tall as the
       // tallest from the fit on and no tile moves when one shows (PH10).
       const cands = short ? this.crumbStatusTexts(g, m).map((t) => h("p", { class: "crumb-cand", "aria-hidden": "true" }, ...this.noteNodes(g, t))) : [];
-      out.push(short ? h("div", { class: "crumb-cell" }, crumbLine, h("p", { class: "crumb-status", "aria-hidden": "true" }), ...cands) : crumbLine);
+      const crumbCell = short ? h("div", { class: "crumb-cell" }, crumbLine, h("p", { class: "crumb-status", "aria-hidden": "true" }), ...cands) : crumbLine;
+      out.push(here === null ? crumbCell : this.phoneAdviceTop(g, here, crumbCell));
       if (req.kind === "continue") out.push(h("p", { class: "lineup" }, continueText(req.about, this.textCtx(g))));
       if (req.kind === "challenge") out.push(h("p", { class: "lineup" }, `Close call: ${req.closeCall.question} ${req.challengesLeft} challenge${req.challengesLeft === 1 ? "" : "s"} left; ${req.failedCostsTimeout ? `a failed challenge costs a timeout (${req.timeoutsLeft} left)` : "a failed challenge costs nothing"}.`));
       const list = menuRows(m, this.menuData(), this.menuExtra(g)).map((r: Row) => (r.on ? r : { ...r, reason: r.reasonText ?? reasonText(r.reason) }));
       // A tile's bottom line is the personnel line (formation and package tiles) or the off reason (R3);
       // any other row note moves to the note line (DESIGN.md Call tiles).
       const kind = cardKind(current(m));
-      const tileRows = kind === "formation" || kind === "package" ? this.withPersonnel(m, list) : list.map((r) => withoutNote(r));
-      const tiles = this.rowsGroup(menuTitle(m), tileRows, m, true);
+      const tileRows = kind === "formation" || kind === "package" ? this.withPersonnel(m, list) : here === "home" ? list.map((r) => fixedRow(r)) : list.map((r) => (r.pick === undefined ? withoutNote(r) : r));
+      const tiles = this.rowsGroup(heading, tileRows, m, true);
       tiles.classList.add("tiles");
+      if (here !== null) tiles.classList.add("home-tiles");
+      if (here === "home") {
+        const picks = this.home?.picks(g, req) ?? [];
+        const tileOf = (key: string): HTMLElement | null => tiles.querySelector<HTMLElement>(`button[data-key="${key}"]`);
+        for (const p of picks) {
+          const b = tileOf(p.key);
+          if (b !== null) fillPickTile(b, p);
+        }
+        const kids = [...tiles.children];
+        kids.splice(kids.findIndex((e) => e === tileOf("4")), 0, ...emptySlots(picks.length, this.home?.line(g, req, "") ?? ""));
+        tiles.replaceChildren(...kids);
+      }
       // A first screen's Esc row ("Menu") is the strip's Menu button on a phone; Back rows stay tiles. The
       // others keep their places in the whole list, which the highlight, the board and the notes go by.
       if (isFirstScreen(m)) tiles.querySelector('button[data-key="Esc"]')?.remove();
@@ -8325,12 +8533,25 @@ export class App {
     // Read where the Last play line, whose name says it, is hidden (styles.css); the drawn one is the note line's.
     const qb = this.qbLine(g);
     if (qb !== null) out.push(h("p", { class: "visually-hidden qb-copy" }, qb));
-    out.push(...this.homeLine(g), this.noteLine(g));
+    out.push(this.noteLine(g));
     const last = this.phoneLastPlay(g);
     // The return's rise (the Last play line and the sheet, 40 ms apart) is set in placePhoneField,
     // after fitPhone, from the same fit as the misfire guard.
     const sheet = h("section", { class: "ov-menu sheet phone-call", "aria-label": "Your call" }, ...out);
     return [this.phoneStrip(g, s, true), tracker, last, short ? null : h("div", { class: "board-gap", "aria-hidden": "true" }), sheet].filter((x): x is HTMLElement => x !== null);
+  }
+
+  /** The breadcrumb's line where there is advice: the coordinator, the Why button (not for the clock) and the clock's line. */
+  private phoneAdviceTop(g: GameView, here: "home" | "try" | "clock", crumbs: HTMLElement): HTMLElement {
+    const s = g.state;
+    return phoneTop({
+      crumbs,
+      coach: here === "home" ? (this.home?.coach(g, g.request) ?? null) : null,
+      clock: here === "try" ? null : (this.home?.clock(g, g.request) ?? null),
+      clockSoon: here !== "try" && s !== null && clockSoon(s),
+      choice: here === "home" && g.request !== null && canKick(g.request) ? choiceTitle(s?.down ?? 0) : null,
+      ask: this.whyPicks(g).length === 0 ? null : this.askButton(),
+    });
   }
 
   /**
@@ -8430,16 +8651,24 @@ export class App {
   private noteLine(g: GameView): HTMLElement {
     const line = h("div", { class: "note-line" }, h("p", { class: "status", role: "status" }));
     const m = g.menu;
+    const here = this.phoneAdvice(g);
+    const reasons = here === "home" ? (this.home?.picks(g, g.request) ?? []) : here === "try" ? (this.home?.tries(g, g.request).picks ?? []) : [];
     if (m !== null)
       menuRows(m, this.menuData(), this.menuExtra(g)).forEach((r, i) => {
+        const pick = reasons.find((p) => p.key === r.key);
+        if (pick !== undefined) return line.append(h("p", { class: "note-cand", "data-note": String(i), "aria-hidden": "true" }, pick.reason));
         // An off tile's reason is on the tile itself (R3), so the line holds only descriptions, and a
         // row note that has no place on its tile (a timeout's "3 left").
         const kind = cardKind(current(m));
-        const extra = r.note !== undefined && kind !== "formation" && kind !== "package" ? `${r.label}: ${r.note}.` : "";
+        const extra = r.note !== undefined && r.pick === undefined && here !== "home" && kind !== "formation" && kind !== "package" ? `${r.label}: ${r.note}.` : "";
         const n = [this.tileNote(r), extra].filter((x) => x !== "").join(" ");
         if (n !== "") line.append(h("p", { class: "note-cand", "data-note": String(i), "aria-hidden": "true" }, n));
       });
     if (!this.touchHintSeen) line.append(h("p", { class: "note-cand", "data-note": "help", "aria-hidden": "true" }, TOUCH_HELP));
+    // What it says at rest, and the longest reason's room from the start.
+    if (reasons.length > 0) line.append(h("p", { class: "note-cand home-line", "data-note": "rest" }, this.restText(g)));
+    const longest = here === "try" ? LONGEST.try.line : here === "clock" ? DEFENSE_PLAYED : LONGEST_REASON;
+    if (here !== null && this.home?.asks(g, g.request) === true) line.append(h("p", { class: "note-sizer", "aria-hidden": "true" }, longest));
     // R14: each status part it can show, one at a time, never seen here: they hold the line at the
     // tallest single text (the storage warning always among them).
     for (const t of this.crumbStatusTexts(g, m)) line.append(h("p", { class: "note-sizer", "aria-hidden": "true" }, ...this.noteNodes(g, t)));
@@ -8489,7 +8718,10 @@ export class App {
     const cands = [...line.querySelectorAll<HTMLElement>(".note-cand")];
     const first = parts.find((p) => p.kind === "working") ?? parts.find((p) => p.kind === "press") ?? (held === null ? (parts.find((p) => p.kind === "warning") ?? parts.find((p) => p.kind === "hurt") ?? parts.find((p) => p.kind === "note")) : undefined);
     // A held tile with no description leaves the line blank at its height; the help never comes back (gap ruling 7).
-    const on = first !== undefined ? null : held !== null ? (cands.some((c) => c.dataset["note"] === held) ? held : null) : this.touchHintSeen ? null : "help";
+    const rest = cands.find((c) => c.dataset["note"] === "rest") ?? null;
+    if (rest !== null && this.game !== null) rest.textContent = this.restText(this.game);
+    const quiet = rest !== null ? "rest" : null;
+    const on = first !== undefined ? null : held !== null ? (cands.some((c) => c.dataset["note"] === held) ? held : quiet) : (quiet ?? (this.touchHintSeen ? null : "help"));
     status.classList.toggle("on", first !== undefined);
     for (const p of spans) p.classList.toggle("vis", first?.el === p);
     for (const c of cands) c.classList.toggle("on", on !== null && c.dataset["note"] === on);
@@ -11565,7 +11797,7 @@ export class App {
   private rowButton(r: { key: string; label: string; on: boolean; reason?: string; note?: string; pick?: boolean; option?: string; swatches?: ScreenRow["swatches"]; swatch?: string }, i: number, onClick: () => void, tile = false): HTMLElement {
     const keyText = r.key === "Esc" ? "Esc" : r.key === "Space" ? "Space" : r.key === "Left" ? "←" : r.key === "Right" ? "→" : r.key;
     const bug = r.note !== undefined && r.swatches !== undefined;
-    const sub = !tile ? null : !r.on ? h("span", { class: "tile-sub reason" }, r.reason ?? "not now") : r.note !== undefined && !bug ? h("span", { class: "tile-sub personnel" }, r.note) : null;
+    const sub = !tile ? null : r.on && r.pick !== undefined ? pickTileNote(r) : !r.on ? h("span", { class: "tile-sub reason" }, r.reason ?? "not now") : r.note !== undefined && !bug ? h("span", { class: "tile-sub personnel" }, r.note) : null;
     const b = h(
       "button",
       // U5: Earlier call's accessible name carries its key ("5, Earlier call: Under center, Inside run").
@@ -11578,6 +11810,8 @@ export class App {
         : [r.pick !== undefined && this.desk === true ? pickNote(r) : r.note === undefined ? null : r.swatches !== undefined ? bugNote(r.note, r.swatches) : r.swatch !== undefined ? h("span", { class: "note team-note" }, swatch(r.swatch), r.note) : bracketed("note", r.note, this.desk === true), r.on ? null : bracketed("reason", r.reason ?? "not now", this.desk === true)]),
     );
     if (sub !== null) b.classList.add("two-part");
+    // A tile drawn again under a finger that holds it stays held.
+    if (tile && this.home?.on === true && this.heldKey === r.key) b.classList.add("held");
     const pr = this.pressed;
     if (pr !== null && r.on && pr.key === r.key && pr.screen === this.clickScreen()) {
       const elapsed = performance.now() - pr.at;
@@ -11658,7 +11892,7 @@ export class App {
     const g = this.game;
     const line = g?.menu != null && onHome(g.menu) ? this.root.panel.querySelector<HTMLElement>(".home-line") : null;
     if (this.homeDesk(g)) sayHome(this.root.panel, this.homeWords(g));
-    else if (g !== null && line !== null) line.textContent = this.homeText(g);
+    else if (g !== null && line !== null) line.textContent = this.restText(g);
     if (this.homeShown != null) this.homeShown.highlight = this.highlight;
     this.placeHighlights();
   }
@@ -12760,6 +12994,7 @@ export class App {
     const menu = this.root.panel.querySelector<HTMLElement>(".ov-menu");
     const open = (this.markCard !== null || this.whyOpen() !== null) && !this.animating && this.stack[0]?.id === "game" && this.top()?.id === "game";
     if (menu !== null) menu.inert = open;
+    if (this.phone() && this.home?.on === true) this.placePhoneWhy(open);
     // Stacked: placeOverlays places the card by its mark (Decision 10).
     if (!open || menu === null || this.root.panel.hidden || this.phone()) return;
     const foot = this.root.panel.querySelector<HTMLElement>(".panel-foot");
@@ -12771,6 +13006,20 @@ export class App {
     if (why === null) this.position(this.root.markCard, box.left, this.wide === true ? stageCardWidth(r.width) : box.width, box.top, box.maxHeight, "top");
     // The Why sheet covers the panel or the call card to its last edge, when that is in the window.
     else this.placeWhy(why.el, { left: r.left, width: r.width, top: box.top, height: box.top === r.top && r.bottom <= legendTop + 1 ? r.height : box.maxHeight });
+  }
+
+  /** The Why sheet on a phone: from under the board, or with none from under the bug, to the window's bottom; short, over the side column. The strip and the last play it leaves in sight can't be pressed. */
+  private placePhoneWhy(open: boolean): void {
+    const why = this.whyOpen();
+    for (const el of this.root.panel.querySelectorAll<HTMLElement>(".phone-strip, .phone-last")) el.inert = open && why !== null;
+    const geo = this.phoneChrome();
+    if (!open || why === null || geo === null) return;
+    const top = (this.stacked() ? this.boardWindow()?.bottom : undefined) ?? geo.bandBottom;
+    this.position(this.root.markCard, geo.left, geo.width, top, geo.height - top, "top");
+    this.root.markCard.style.height = `${geo.height - top}px`;
+    // A heading and tabs that would leave the reasons too little room scroll with them.
+    const head = why.el.querySelector<HTMLElement>(".why-top");
+    why.el.classList.toggle("loose", head !== null && head.offsetHeight > (geo.height - top) * WHY_HEAD_MOST);
   }
 
   /** The Why sheet in its box: its rows apart when that leaves nothing to scroll, its heading and tabs held in sight when they leave half of it, and the legend's scroll keys only when they do something. */

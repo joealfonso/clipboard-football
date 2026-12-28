@@ -9,6 +9,7 @@ import type { FromWorker, ToWorker } from "../src/engine/protocol";
 import type { DecisionRequest } from "../src/engine/types";
 import { ClickPicker, TapRun } from "../src/ui/click";
 import { HomeAdvice, NO_PICKS, PICKS_COMING, REPLY_WAIT_MS, type HomePick } from "../src/ui/home";
+import { fitCoachLine } from "../src/ui/homePhone";
 import { layoutFor } from "../src/ui/layout";
 import { current, HOME, type MenuState, type Row } from "../src/ui/menu";
 import { drawingStubs, flush, installBrowser, isStep, type GameNow, type Step } from "./auto-defense-support";
@@ -235,6 +236,27 @@ describe("Home on phones", () => {
     r.h.call("releaseTile");
     expect(rest()).toContain(one.reason);
     expect(r.answers()).toBe(r.sent.filter((m) => m.t === "answer").length);
+  });
+
+  it("the coordinator's line stays one line: a long name drops the rating, then the line isn't drawn, and it is still read", async () => {
+    const r = await quick(41);
+    await r.until(onOffense);
+    const who = r.panel().find((e) => e.has("home-who")) as FakeEl;
+    const coach = who.all().find((e) => e.has("home-coach")) as FakeEl;
+    const words = coach.textContent;
+    const rated = coach.all().find((e) => e.has("home-judged")) as FakeEl;
+    expect(words).toMatch(/, Play calling \d+$/);
+    expect(words.endsWith(rated.textContent)).toBe(true);
+    let room = 0;
+    Object.defineProperty(who, "clientWidth", { get: () => room });
+    Object.defineProperty(coach, "scrollWidth", { get: () => (coach.has("short") ? 150 : 270) });
+    for (const [width, classes] of [[280, []], [200, ["short"]], [120, ["short", "bare"]], [280, []]] as const) {
+      room = width;
+      fitCoachLine(who as unknown as HTMLElement);
+      expect(["measuring", "short", "bare"].filter((c) => coach.has(c)), `${width} px`).toEqual(classes);
+      expect(coach.textContent).toBe(words);
+    }
+    expect(rule("html.layout-stacked .home-coach.bare")).toContain("clip-path: inset(50%)");
   });
 
   it("Home off: none of it", async () => {

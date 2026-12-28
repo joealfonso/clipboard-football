@@ -45,7 +45,11 @@ export function homeForm({ height, lines, text, leastArt, stage }: HomeSpace): {
 const JUDGED_BY: Readonly<Record<RecommendCoach["judgedBy"], string>> = { playCalling: "Play calling", scouting: "Scouting", gameManagement: "Game management" };
 
 /** Who gave the advice and the rating that judges it: "Jory Montclair, Play calling 71". */
-export const judgedWords = (coach: RecommendCoach): string => `${coach.name}, ${JUDGED_BY[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`;
+const judged = (coach: RecommendCoach): string => `, ${JUDGED_BY[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`;
+export const judgedWords = (coach: RecommendCoach): string => coach.name + judged(coach);
+
+/** The coordinator's line: the rating is its own span, the first part to go where the line is too long. */
+export const coachLine = (coach: RecommendCoach): HTMLElement => h("p", { class: "home-coach" }, coach.name, h("span", { class: "home-judged" }, judged(coach)));
 
 /** One line of the reason line: what leads it, and the call it is about, which `line` starts with. */
 export interface HomeLine {
@@ -137,7 +141,7 @@ export function adviceUnder(kind: keyof typeof LONGEST, words: Pick<HomeLine, "l
 }
 
 export function homeParts({ title, coach, clock, picks, cards, choice, words, lines, ask, fixed, strip }: HomeParts): HTMLElement[] {
-  const who = coach === null ? null : h("p", { class: "home-coach" }, coach.name, h("span", { class: "home-judged" }, `, ${JUDGED_BY[coach.judgedBy]} ${coach.ratings[coach.judgedBy]}`));
+  const who = coach === null ? null : coachLine(coach);
   const empty = cards && picks.length > 0 ? Array.from({ length: PICK_SLOTS - picks.length }, () => h("div", { class: "home-slot" })) : [];
   const area = h("div", { class: `home-picks${picks.length === 0 ? " none" : cards ? " cards-row" : choice ? " choice" : ""}`, role: "group", "aria-label": title }, ...(picks.length === 0 ? [h("p", { class: "home-none" }, words.none)] : [...picks, ...empty]));
   area.style.setProperty("--picks", String(picks.length));

@@ -168,6 +168,15 @@ Above 125% text PR 76 falls back to its desk layout, and Home follows it.
 - The clock line sits above the tiles and may wrap.
 - "Why" is a button at the right end of the breadcrumb line, at least 44 px each way. It opens a full sheet, like Last play. The coordinator line is under the breadcrumb and is the first thing dropped when space is short. The Why sheet repeats it.
 - Short phones (sideways) and 375 px use the same tiles and today's fit steps. The board gives up height before a tile goes under 48 px.
+- As built (2026-12-28, readings to confirm):
+  - The picks' three places are there from the start, each as tall as the tallest pick this snap can have, and the note line is as tall as the longest reason. So the advice, a reason, a message and the injury line move no tile.
+  - Why is at the right end of the breadcrumb's line, the coordinator under the breadcrumb, the clock's line under both. In a tight sheet (sideways, over 125% text, or where the board would go) the clock's line takes the breadcrumb's place, and the coordinator shows only where it adds no height. The coordinator's line is always one line: a name too long for it drops the rating, then the line isn't drawn. The Why sheet has both.
+  - The note line has the best pick's reason at rest and the held pick's while held. A held All calls, Same call or Timeout leaves the best pick's.
+  - Sideways there is no room for the note line on Home: the tiles take it, as in today's fit steps, and the reasons are on the Why sheet. Messages and the injury line show in the breadcrumb's place.
+  - Where 48 px tiles don't fit (320x480 and sideways over 100% text, all sizes at 200%), the sheet scrolls, today's last step.
+  - The try and Continue keep today's tiles, with "coordinator's pick" as the tile's second line.
+  - The Why sheet goes from under the board, held at its least height, to the window's bottom; with no board, from under the score bug; sideways, over the side column. Close is a full width button at its foot and stays in sight. The heading and tabs stay too, unless they would take over 35% of the sheet.
+  - Taps, with Home on, on every screen: a tap within 500 ms and 48 px of the last one goes on from it, and does nothing if the screen, the Why sheet or the picks changed since the first, for up to 1 second. A pick can't be tapped in the first 300 ms after it comes. A finger that moves over 24 px in under 400 ms, or that stops a scroll, calls nothing. A slow slide off and back still calls, as today.
 - Fingers lifted off a held tile call nothing, as today.
 
 ### The Why sheet
