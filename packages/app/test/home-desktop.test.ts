@@ -502,6 +502,46 @@ describe("Home on desktop: the rest", () => {
     expect(css.split("}").find((x) => x.includes(".status.no-room:not(:empty)"))).toContain("position: absolute");
   });
 
+  it.each([false, true])("over a short card's foot an off row's reason is only read, and any other message lets the pointer through and goes when it comes (Home %s)", async (on) => {
+    const s = find((x) => x.request.kind === "offenseCall" && x.request.screens[0]?.options.some((o) => !o.legal) === true);
+    const r = await new Rig(s, on).open();
+    if (on) r.key("4");
+    r.paint();
+    const menu = r.one("ov-menu");
+    const status = menu.querySelector(".status") as FakeEl;
+    status.classList.add("no-room");
+    const app = r.h.app as unknown as { highlight: number; status: string };
+    // The harness's panel isn't the app's container, so the line is written straight.
+    Object.assign(r.h.app, { renderStatus: () => r.h.call("writeStatus", status) });
+    const off = r.h.call<{ on: boolean; key: string }[]>("currentRows").findIndex((x) => !x.on);
+    const reason = r.h.call<string>("offReason", off);
+    // Hovered, then clicked, then left for another row.
+    app.highlight = off;
+    r.h.call("renderStatus");
+    expect(status.textContent).toBe(reason);
+    expect(status.classList.contains("quiet")).toBe(true);
+    app.status = reason.slice(reason.indexOf(": ") + 2, -1);
+    for (const at of [off, 0]) {
+      app.highlight = at;
+      r.h.call("renderStatus");
+      expect(status.classList.contains("quiet")).toBe(true);
+    }
+    // A message lies over the last row, and goes when the pointer comes to it, not to a row above.
+    Object.assign(r.h.app, { rectOf: (e: FakeEl) => (e === status ? { top: 90, bottom: 130 } : e === rows[0] ? { top: 0, bottom: 40 } : { top: 85, bottom: 125 }) });
+    const rows = menu.querySelectorAll("button[data-i]") as unknown as FakeEl[];
+    app.status = "Defense: Auto.";
+    r.h.call("renderStatus");
+    expect(status.classList.contains("quiet")).toBe(false);
+    r.h.call("uncover", rows[0]);
+    expect(status.textContent).toBe("Defense: Auto.");
+    r.h.call("uncover", rows.at(-1));
+    expect(app.status).toBe("");
+    expect(status.textContent).toBe("");
+    const css = readFileSync(join(import.meta.dirname, "../src/game-day.css"), "utf8").split("}");
+    expect(css.find((x) => x.includes(".status.no-room:not(:empty)"))).toContain("pointer-events: none");
+    expect(css.find((x) => x.includes(".status.no-room.quiet:not(:empty)"))).toContain("clip-path: inset(50%)");
+  });
+
   it("a tall wide panel stacks the cards, by its own height alone; a desk card never does", () => {
     const stacked = (height: number, text = 1, stage: "wide" | "desk" = "wide"): boolean => homeForm({ height, lines: 2, text, leastArt: 64, stage }).stacked;
     // Under the heading at 1280x720, 1440x900 and 1920x1080, then 1440x900 at 125%.

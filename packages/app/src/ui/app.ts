@@ -11140,6 +11140,7 @@ export class App {
   private writeStatus(el: HTMLElement): void {
     if (!this.phone()) {
       el.textContent = this.statusText();
+      if (el.classList.contains("no-room")) this.quietReason(el);
       return;
     }
     const nodes: Node[] = [];
@@ -11148,6 +11149,23 @@ export class App {
       nodes.push(h("span", { class: "part", "data-part": p.kind }, ...(p.kind === "hurt" ? this.noteNodes(this.game, p.text) : [p.text])));
     }
     el.replaceChildren(...nodes);
+  }
+
+  /** Over a card's foot, an off row's reason is for screen readers only: the row shows it itself. Any other message shows. */
+  private quietReason(el: HTMLElement): void {
+    const parts = this.statusParts();
+    const offRow = ({ kind, text }: { readonly kind: string; readonly text: string }): boolean => kind === "press" && [...this.currentRows().keys()].some((i) => this.offReason(i) === text || this.offReason(i).endsWith(`: ${text}.`));
+    el.classList.toggle("quiet", parts.every(offRow));
+    if (parts.length > 1) el.replaceChildren(...parts.map((p) => h("span", offRow(p) ? { class: "quiet" } : {}, `${p.text} `)));
+  }
+
+  /** The pointer came to a row that a message lies over: the message goes. */
+  private uncover(row: HTMLElement): void {
+    const el = this.status === "" ? null : (row.closest<HTMLElement>(".ov-menu")?.querySelector<HTMLElement>(".no-room") ?? null);
+    if (el === null || el.classList.contains("quiet")) return;
+    if (this.rectOf(row).bottom <= this.rectOf(el).top) return;
+    this.status = "";
+    this.renderStatus();
   }
 
   private renderStatus(): void {
@@ -11599,6 +11617,7 @@ export class App {
       this.keyedSinceMove = false;
       if (this.top()?.id !== "title") {
         if (this.highlight !== i) hover();
+        this.uncover(b);
         return;
       }
       if (!this.autoHighlight && this.highlight === i) return;
@@ -12284,7 +12303,7 @@ export class App {
     if (cards.length === 0) {
       if (over() > 0.5) {
         menu.classList.add("tight");
-        // No room to keep: where a reason would push the rows up, it shows over the card's foot and takes none. The storage warning stands, so it keeps its place.
+        // No room to keep: where a reason would push the rows up, the line goes over the card's foot and takes none: only a message shows there (quietReason). The storage warning stands, so it keeps its place.
         if (status !== null && status.longest !== "" && this.storageWarning == null) {
           const { el, longest } = status;
           const now = el.textContent;
@@ -12292,11 +12311,13 @@ export class App {
             el.textContent = words;
             return this.rectOf(menu).top;
           };
-          if (Math.abs(top("") - top(longest)) > 0.5) {
+          const pushes = Math.abs(top("") - top(longest)) > 0.5;
+          el.textContent = now;
+          if (pushes) {
             el.classList.add("no-room");
             el.style.minHeight = "";
+            this.writeStatus(el);
           }
-          el.textContent = now;
         }
       }
       // The place for the advice under the rows never makes the page taller, which would squeeze the header: past the window's foot the card scrolls to it.
