@@ -1,0 +1,12 @@
+[
+  {"seed":7000000,"formation":"shotgun","preset":"nickelCover1","yardLine100":65,"down":1,"distance":10,"teams":[9200,9210]},
+  {"seed":7000001,"formation":"underCenter","preset":"baseCover3","yardLine100":60,"down":1,"distance":10,"teams":[9201,9211]},
+  {"seed":7000002,"formation":"shotgun","preset":"nickelCover2","yardLine100":70,"down":2,"distance":8,"teams":[9202,9212]},
+  {"seed":7000003,"formation":"shotgun","preset":"nickelCover1Blitz","yardLine100":55,"down":3,"distance":10,"teams":[9203,9213]},
+  {"seed":7000004,"formation":"underCenter","preset":"nickelCover4","yardLine100":75,"down":1,"distance":10,"teams":[9204,9214]},
+  {"seed":7000005,"formation":"shotgun","preset":"nickel2Man","yardLine100":48,"down":2,"distance":10,"teams":[9205,9215]},
+  {"seed":7000006,"formation":"shotgun","preset":"nickelCover3","yardLine100":62,"down":1,"distance":10,"teams":[9206,9216]},
+  {"seed":7000007,"formation":"underCenter","preset":"nickelCover1","yardLine100":68,"down":2,"distance":5,"teams":[9207,9217]},
+  {"seed":7000008,"formation":"shotgun","preset":"dimeCover4","yardLine100":72,"down":3,"distance":15,"teams":[9208,9218]},
+  {"seed":7000009,"formation":"shotgun","preset":"dimeCover0Blitz","yardLine100":45,"down":3,"distance":7,"teams":[9209,9219]}
+]

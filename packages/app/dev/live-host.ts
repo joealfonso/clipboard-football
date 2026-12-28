@@ -4,13 +4,16 @@
 
 import { distributionsSchema, namesSchema, personnelSchema, ratingsSchema } from "../../shared/src/engine-schema";
 import type { Distributions, Names, Personnel, RatingsConfig, TeamPool } from "../../shared/src/engine";
-import { parseLiveData } from "../../shared/src/live-schema";
+import { livePassSchema, parseLiveData } from "../../shared/src/live-schema";
 import { parseRuleSet } from "../../shared/src/rules-schema";
 import { generateTeam } from "../../sim/src/engine/players";
 import { runLiveInsideRun } from "../../sim/src/live/index";
 import type { LiveData } from "../../sim/src/live/index";
+import { runLiveDeepPass } from "../../sim/src/live/pass/index";
+import type { LivePassData } from "../../sim/src/live/pass/index";
 import { Rng } from "../../sim/src/rng";
 import type { LiveReady, LiveReply, LiveRequest } from "./live-protocol";
+import type { PassReady, PassReply, PassRequest } from "./pass-protocol";
 
 /** The generated teams' seed when a request names no teams: offense from it, defense from it + 1. Shown on the page. */
 export const TEAM_SEED = 2026;
@@ -45,7 +48,8 @@ export interface LiveHost {
   handle(req: LiveRequest): LiveReply;
 }
 
-export function prepareLiveHost(files: LiveHostFiles): LiveHost {
+/** The validated data and a maker of generated teams. */
+function prepareSim(files: LiveHostFiles): { readonly personnel: Personnel; readonly data: LiveData; readonly team: (seed: number, id: string) => TeamPool } {
   const personnel = personnelSchema.parse(files.personnel) as unknown as Personnel;
   const data: LiveData = parseLiveData({ insideRun: files.insideRun, alignments: files.alignments, fronts: files.fronts, why: files.why }, personnel);
   const gen = {
@@ -62,6 +66,11 @@ export function prepareLiveHost(files: LiveHostFiles): LiveHost {
     teams.set(key, made);
     return made;
   };
+  return { personnel, data, team };
+}
+
+export function prepareLiveHost(files: LiveHostFiles): LiveHost {
+  const { personnel, data, team } = prepareSim(files);
   const presets = Object.keys(personnel.presetPackage);
   return {
     ready: { ready: true, formations: data.insideRun.formations, presets, teamSeed: TEAM_SEED },
@@ -78,3 +87,33 @@ export function prepareLiveHost(files: LiveHostFiles): LiveHost {
   };
 }
 
+// ---------------------------------------------------------------- the deep pass prototype
+
+export interface PassHostFiles extends LiveHostFiles {
+  readonly deepPass: unknown;
+}
+
+export const PASS_HOST_FILES: Readonly<Record<keyof PassHostFiles, string>> = { ...LIVE_HOST_FILES, deepPass: "data/live/deep-pass.json" };
+
+export interface PassHost {
+  readonly ready: PassReady;
+  handle(req: PassRequest): PassReply;
+}
+
+export function preparePassHost(files: PassHostFiles): PassHost {
+  const { data, team } = prepareSim(files);
+  const pass: LivePassData = livePassSchema.parse(files.deepPass);
+  return {
+    ready: { ready: true },
+    handle(req) {
+      try {
+        const { teams, ...call } = req;
+        const r = runLiveDeepPass({ ...call, offense: team(teams[0], "Home"), defense: team(teams[1], "Away") }, Rng.fromSeed(req.seed), data, pass);
+        if (r.record === null) throw new Error("no record");
+        return { ok: true, request: req, record: r.record, why: r.why, outcome: r.outcome, endState: r.endState, yards: r.yards };
+      } catch (e) {
+        return { ok: false, request: req, message: (e as Error).message };
+      }
+    },
+  };
+}
