@@ -8,6 +8,7 @@ import { parseFranchiseData } from "../../packages/shared/src/franchise-schema";
 import type { FranchiseFiles } from "../../packages/shared/src/franchise-schema";
 import type { GameData } from "../../packages/shared/src/game";
 import { loadGameData, REPO } from "../game/data";
+import { loadStaffConfig } from "../recommend/data";
 
 export const FRANCHISE_FILES = {
   league: "data/franchise/league.json",
@@ -17,6 +18,10 @@ export const FRANCHISE_FILES = {
   schedule: "data/franchise/schedule.json",
   playoffs: "data/franchise/playoffs.json",
   tradeAi: "data/franchise/trade-ai.json",
+  snapShares: "data/franchise/snap-shares.json",
+  injuryRates: "data/franchise/injury-rates.json",
+  rosterPlay: "data/franchise/roster-play.json",
+  training: "data/franchise/training.json",
 } as const;
 /** The overall weights have one home, read by the app and the sim (A7). */
 export const OVERALL_WEIGHTS_FILE = "data/ui/templates.json";
@@ -34,5 +39,5 @@ export function franchiseFiles(): FranchiseFiles {
 
 /** `files` replaces a file's parsed JSON (tuning uses this for designed parameters). */
 export function loadFranchise(files: Partial<FranchiseFiles> = {}, game: GameData = loadGameData()): FranchiseData {
-  return parseFranchiseData({ ...franchiseFiles(), ...files }, game);
+  return { ...parseFranchiseData({ ...franchiseFiles(), ...files }, game), staff: loadStaffConfig() };
 }

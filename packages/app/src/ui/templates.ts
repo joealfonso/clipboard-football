@@ -376,6 +376,8 @@ export interface Motion {
   readonly draft: { readonly revealMs: number; readonly revealMaxMs: number };
   /** Version 9: the trade value meter's scale (docs/specs/m4-franchise-screens.md F10, A7), designed: a bar is full at meterMax value points. */
   readonly trade: { readonly meterMax: number };
+  /** The animation speeds (docs/specs/m3-sim-through-and-speed.md), slowest first, and the fastest a hold after the whistle runs. */
+  readonly playSpeeds: { readonly steps: readonly number[]; readonly holdCap: number };
   /** Kickoff returns (version 4, spec KR1 to KR9), designed: the wall, the blocks and the returner's cut. */
   readonly kickReturn: KickReturn;
   /**
@@ -617,7 +619,7 @@ export function parseMotion(v: unknown): Motion {
   const bad = (m: string): never => {
     throw new MotionError(m);
   };
-  if (!isObj(v) || v["designed"] !== true || v["version"] !== 9) bad("needs version 9 and designed: true");
+  if (!isObj(v) || v["designed"] !== true || v["version"] !== 10) bad("needs version 10 and designed: true");
   const o = v as Record<string, unknown>;
   for (const k of ["keyMs", "decelMs", "slotOffsetMs", "maxStartMs", "hitchMs", "handoffMs", "convergeMs", "settleMs", "settleMaxYards", "fakeMs", "sidelineMarginYards"]) if (!isNum(o[k])) bad(`${k} must be a number`);
   for (const k of ["routePace", "continuePace"]) if (!isNum(o[k]) || (o[k] as number) <= 0 || (o[k] as number) > 1) bad(`${k} must be a pace in (0, 1]`);
@@ -779,5 +781,13 @@ export function parseMotion(v: unknown): Motion {
   if (((dr as Record<string, number>)["revealMs"] as number) > ((dr as Record<string, number>)["revealMaxMs"] as number)) bad("draft.revealMs is above draft.revealMaxMs");
   const tr = o["trade"];
   if (!isObj(tr) || !isNum((tr as Record<string, unknown>)["meterMax"]) || ((tr as Record<string, number>)["meterMax"] as number) <= 0) bad("trade.meterMax must be a number above 0");
+  // Version 10: the speed steps. 1 is the default and what a stored speed that isn't a step reads as; 2 is older than the steps.
+  const ps = o["playSpeeds"];
+  if (!isObj(ps)) bad("playSpeeds must be an object");
+  const { steps, holdCap } = ps as Record<string, unknown>;
+  if (!Array.isArray(steps) || !steps.every((k) => isNum(k) && k >= 1)) bad("playSpeeds.steps must be a list of numbers, none under 1");
+  if ((steps as number[]).some((k, i) => i > 0 && k <= ((steps as number[])[i - 1] as number))) bad("playSpeeds.steps must be in order, each above the one before");
+  if (!(steps as number[]).includes(1) || !(steps as number[]).includes(2)) bad("playSpeeds.steps must have 1 and 2");
+  if (!isNum(holdCap) || holdCap < 1) bad("playSpeeds.holdCap must be a number, not under 1");
   return v as unknown as Motion;
 }

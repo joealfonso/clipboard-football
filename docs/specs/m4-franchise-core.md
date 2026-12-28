@@ -369,10 +369,10 @@ Adds: `franchiseSaveSchema` in franchise-schema.ts, packages/sim/src/franchise/s
 | # | Criterion | How it fails |
 | --- | --- | --- |
 | H1 | The state round-trips through JSON at every phase (mid-draft with targets, between weeks, mid-week, user game in progress, playoffs, complete) and continues to the same champion as an unsaved run. | Any difference. |
-| H2 | The zod schema rejects a damaged save and an unknown `schemaVersion` with a typed reason; nothing is silently dropped or defaulted. | Bad save loads. |
+| H2 | The zod schema rejects a damaged save and an unknown `schemaVersion` with a typed reason; nothing is silently dropped or defaulted. Exception (lead, 2026-12-20): a damaged stored win probability series costs only that game's chart; the save still loads. | Bad save loads. |
 | H3 | Nothing derived is stored: the saved JSON has no standings, playoff seeds, summaries, game seeds, AI draft profiles, wall-clock time or generator state, and the schema is strict, so an extra key fails to parse. | Stored derived data. |
 | H4 | A save written under one code hash loads under another with the franchise intact; an in-progress user game restarts from kickoff and the load result says so. Changing a data/franchise file does not change the single-game `dataHash`. | Franchise lost to a code change. |
-| H5 | Save size after a full season is recorded in PERF.md and is at most 2 MB (designed budget). | Unmeasured or over. |
+| H5 | Save size after a full season is recorded in PERF.md and is at most 5 MB (designed budget; raised from 2 MB by Joseph 2026-12-20 for the stored win probability series, about 4.4 MB measured). | Unmeasured or over. |
 | H6 | Each worker message is validated; a malformed one is dropped with a warning as today; driving the worker's handler in Node plays a whole franchise (draft, season, playoffs, one trade) through messages only. | Unvalidated input, or a gap in the API. |
 | H7 | The franchise save and the single-game autosave do not overwrite each other. | One clobbers the other. |
 
@@ -452,7 +452,7 @@ Each has a default so the build is not blocked.
 7. Open: draft slot. Default: random by seed, with the option to choose any slot from 1 to 32 before the draft.
 8. Settled (Joseph, 2026-11-24, with the reconciliation's additions): the franchise save schema and shared types under State, save and worker API (saved targets, both teams' `TeamBox` per game and the two M3 switches included), the eight data files under data/franchise and the worker messages. Schema version 1. The `sim:season` script and the one allow-list line go with it.
 9. Open: how fair should the first-season schedule be? Default: the "last season's places" that set three of the 17 games are random for a new league, as there is no last season.
-10. Open: the tolerances and budgets proposed here (A5 0.5 points, A6 1.0 points and 0.15 turnovers, B10 250 ms, C5 1 s, E7 500 ms, H5 2 MB) are designed proposals. Default: accepted as written and committed before their first run.
+10. Open: the tolerances and budgets proposed here (A5 0.5 points, A6 1.0 points and 0.15 turnovers, B10 250 ms, C5 1 s, E7 500 ms, H5 2 MB, raised to 5 MB on 2026-12-20) are designed proposals. Default: accepted as written and committed before their first run.
 11. Replaced by 12.
 12. Open: should AI teams draft differently, with some judging players worse than others (evaluation error SD from 1 to 7 points, capped at 8) and named styles, so leagues have strong and weak teams? Default: yes, aiming at 75% to 125% of quick play's team spread, reported in B14. If the draft cannot reach that within the cap, the choice comes back to you: accept the flatter league, or raise the cap. No hidden rating shift, ever.
 13. Open: auto-pick reads the board exactly, while AI teams misjudge players. That is clear to a new player but may make an auto-drafted team better than average. Default: exact, with the edge reported (B16). The other choice is giving auto-pick an average team's error, which would sometimes take a visibly lower-rated player.

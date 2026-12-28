@@ -4,6 +4,8 @@ Status: revision 3, 2026-12-12. Owner: Joseph. Author: designer. Branch: m4/fran
 
 Companion to docs/specs/m4-franchise-core.md ("the core"), which owns the systems: the league, the pool, the draft rules, the AI, trades, the schedule, standings and playoffs. The core is built (packages/sim/src/franchise, types in packages/shared/src/franchise.ts, the worker side in packages/app/src/engine/franchise.ts and its messages in packages/app/src/engine/protocol.ts). This file owns flows, screens, states and interaction. Each screen ends with a "Needs from the sim" list naming the exact core function, type or worker message it reads, or "app-side: derived from X". Where the two disagree on a number or a rule, the core wins and this file is corrected.
 
+On phones, docs/specs/m2-phone-layout.md rules: its screen table (Every screen) and "Chunk 6 as built" (2026-12-25).
+
 Final means decided here, change only with a reason. Open means waiting on art-director or a measurement in the build. Nothing here waits on Joseph (Settled 2026-12-06 and Settled 2026-12-12, at the end).
 
 ## Changes in revision 3
@@ -78,7 +80,7 @@ Assumptions that carry decisions, each with its test:
 
 13. **Franchise player cards show no rating ranks.** The existing card's "rank among the league" line comes from the `ranks` message, which ranks a quick-play league (`ranks { playerId, leagueSeed }`, protocol.ts). On franchise screens the card hides that line. Why: hiding costs nothing and shows no wrong number; a franchise-ranks worker message would rank a league whose rosters change every pick and every trade, for a line the draft room already covers with its own rank among available players (`AvailablePlayer.positionRank`) and the team screens cover with position and unit ranks. Rejected: a worker message ranking the franchise league's rostered players (a new message, a cache to invalidate on every pick and trade, and a test, for a secondary line). Revisit if FR18 shows he wants it. Final.
 
-14. **Sim stays off while your game is in progress.** Sim this week is off until you finish or quit your game (settled O7). Why: the core sims a user game from kickoff, not from where you stopped (`simWeek { includeUser }` clears the game in progress), so a player losing at the half could re-roll the game by simming it. Quitting the game (`abandonUserGame`) turns Sim back on, and the game is then simmed from kickoff with the rest. Final.
+14. **A game in progress is simmed only from where you stopped.** Changed by Joseph, 2026-12-25 (docs/specs/m3-sim-through-and-speed.md); until then Sim stayed off while it was in progress, and quitting it simmed it from kickoff. The hub's row 2 finishes your game with the coach's answers, then sims the others. Pregame's "Finish it for me" does the same for your game alone. Why: simming from kickoff let a player who was losing re-roll the game; going on from his last answer keeps the score. The worker's `simGame` does this for any game in progress, so nothing on screen can sim one from kickoff.
 
 15. **One week at a time.** Sim this week sims one week or one playoff round (settled O8). Rejected for now: "Sim to the end of the regular season" (`simTo` exists), because 18 presses plus results is the playtest's question. Final.
 
@@ -124,12 +126,12 @@ House counting, as in screens.ts: every key-bound row counts, Esc counts, a scro
 | F6 | Draft recap | Start the season, Roster, League, Esc Franchise menu (4) | 0 (C1: Start the season is navigation) |
 | F7 | Hub | Play, Sim, Roster, League, Trades, Esc Franchise menu (6) | 2: play, sim |
 | F7m | Franchise menu (Esc from the hub, the recap and week results) | Settings, Controls, Save and exit, Esc Back (4) | 0 |
-| F8 | League (four tabs) | Tab strip, View, the list (Enter opens), Week left and right on Schedule only, Esc (at most 5) | 0 |
-| F9 | Roster | Unit, the list (Enter opens the card), Esc (3) | 0 |
+| F8 | League (five tabs) | Tab strip, View, the list (Enter opens), Week left and right on Schedule only, Esc (at most 5) | 0 |
+| F9 | Roster | Unit, V Ratings or Season stats (after the draft), the list (Enter opens the card), Esc (4; your own adds Move up and Automatic, 6) | 0 |
 | F10 | Trade | Partner, Your players, Their players, Propose, Unit, Esc (6) | 1: Propose |
 | F11 | Week results | Continue, the list (Enter opens a box score), Standings, Esc Franchise menu (4) | 0 |
 | F12 | Champion | Continue, Bracket (2) | 0 |
-| F13 | Pregame and Final in a franchise | Pregame: Start (Resume the game when one is in progress), Your roster, Their roster, Esc (4); on resume also 4 Quit this game (5). Final: Box score, Continue (2) | Pregame 1: Start; on resume 2: Resume, Quit this game |
+| F13 | Pregame and Final in a franchise | Pregame: Start (Resume the game when one is in progress), Your roster, Their roster, Esc (4); on resume also 4 Finish it for me (5). Final: Box score, Continue (2) | Pregame 1: Start; on resume 2: Resume, Finish it for me |
 
 Revision 1 counted F10's decisions as 4 and F7's as 3. By this table's own definition only Propose changes the save on F10 (building an offer changes nothing until Propose), and on F7 the Trades row opens a screen. Neither count was over the cap either way. The Sim row is a decision (it commits results), Play is (it starts a game in the save).
 
@@ -594,7 +596,7 @@ Reads first: the face-off band (who you play next, in team colors, the largest t
 | [1] Play this game                      +---- Founders Conference North -------------+   |
 | [2] Sim this week                       |    Team            W  L  T   PF   PA  Strk  |   |
 | [3] Roster                              | 1  [sw] Loons      4  0  0  112   70  W4    |   |
-| [4] League    Standings, schedule       | 2  [sw] Herons You 3  1  0   98   81  W2    |   |
+| [4] League Standings, schedule, leaders | 2  [sw] Herons You 3  1  0   98   81  W2    |   |
 | [5] Trades    Open until after week 9   | 3  [sw] Otters     2  2  0   ...            |   |
 | [Esc] Franchise menu                    | 4  [sw] Smelters   0  4  0   ...            |   |
 |                                         +---------------------------------------------+   |
@@ -617,7 +619,7 @@ Reads first: the face-off band (who you play next, in team colors, the largest t
 | `windowClosed`, `deadlinePassed` | "trading closed after week 9" |
 | `windowClosed`, `postseason`, phase `playoffs` | "closed for the playoffs" |
 | `windowClosed`, `postseason`, phase `complete` | "the season is complete" |
-| `gameInProgress` | "finish or quit your game first" |
+| `gameInProgress` | "finish your game first" |
 
 - Choices: 6. Decisions: Play, Sim. Room is left for one more row before the cap.
 
@@ -629,7 +631,7 @@ States:
 |---|---|
 | Bye week (no game of yours in `schedule` for `openWeek`) | No band. A stage line in `type.result`: "Bye week." Row 1 is off: "no game this week". Row 2 reads "Sim the week" |
 | Your game is final, others in the week are not (C2) | No band. "Your game: Herons 24, Otters 17." Row 1 off: "your game is final". Row 2 "Sim the rest of the week". Trades off ("finish this week's games first") |
-| Game in progress (`inProgress` set) | Row 1 "Resume the game", note from `peekUserGame` ("Comets 7, Herons 10, 2nd 14:53"; "Coin toss" when not `started`; no note while the peek is null or pending). Row 2 is off: "finish or quit your game first" (Decision 14) |
+| Game in progress (`inProgress` set) | Row 1 "Resume the game", note from `peekUserGame` ("Comets 7, Herons 10, 2nd 14:53"; "Coin toss" when not `started`; no note while the peek is null or pending). Row 2 "Sim the rest of the week" (or "round"), note "your game goes on from where you stopped" (Decision 14). A game this version starts again from kickoff (H4): off, "it starts again from kickoff in this version", with the line "Your game couldn't be resumed in this version. It starts again from kickoff." above the rows, until your first answer; Pregame's row 4 the same |
 | Playoffs, you are in | The week reads the round's name (`BracketRound.name` for `openRound`). The band carries each seed before the city (`bracket` seeds). The standings sheet becomes your conference's seeds |
 | Playoffs, you are out | A stage line: "Your season is over. 9-8, 3rd in the Founders Conference North." Row 1 off: "your season is over". Row 2 "Sim the round" |
 | You have a first-round bye (`BracketRound.byes`) | As Bye week, with "First-round bye." |
@@ -649,7 +651,7 @@ Needs from the sim:
 - Seed today or outside: `standings` (`ConferenceStanding.seeds`), any week.
 - In-progress game's summary: `peekUserGame` (W4).
 - Trade deadline and window: `SeasonView.afterWeek` (W1), `SeasonView.tradeClosed`.
-- Commands: `startUserGame`, `simGame` (per game, F11), `abandonUserGame` (Pregame's quit path, existing).
+- Commands: `startUserGame`, `simGame` (per game, F11), `abandonUserGame` (existing; no longer sent).
 
 ## F7m. Franchise menu
 
@@ -659,9 +661,9 @@ Choices: 4. Decisions: 0.
 
 Needs from the sim: `save`.
 
-## F8. League: standings, schedule, bracket, teams
+## F8. League: standings, schedule, bracket, teams, leaders
 
-Purpose: everything about the other 31 teams, read only. One screen with a tab strip (A3), keys 1 to 4. It opens on Standings in the regular season and on Bracket in the playoffs.
+Purpose: everything about the other 31 teams, read only. One screen with a tab strip (A3), keys 1 to 5. It opens on Standings in the regular season and on Bracket in the playoffs.
 
 Shared: title "LEAGUE" in `type.screenTitle`, the tab strip under it, one sheet with a dense table (or the bracket on the stage), a status line, the legend. V cycles the tab's view. Enter opens the highlighted line. Esc returns to the hub. Your team's line always carries the "You" tag and weight 600.
 
@@ -709,6 +711,10 @@ First round      Second round   Conf. final                          Conf. final
 
 The Compare teams component (F5d) as a full screen, with records added after the draft: all 32 teams with record, team average, Offense, Defense, Special teams, from `leagueSummaries` and `standings`. On this tab V cycles the sort and its label reads "Sort". Enter opens the roster. This is the "league view".
 
+### Leaders (5)
+
+Added 2026-12-26: docs/specs/m4-season-stats-screens.md. V cycles Passing, Rushing, Receiving, Defense and Kicking. Enter opens the player's team on Roster's season stats, with the cursor on him.
+
 States for all tabs: loading ("Working..." after 300 ms, the previous tab's content never lingers); error (the sim error screen); long names (nicknames in tables, the full name in the roster header).
 
 Needs from the sim:
@@ -740,6 +746,7 @@ Purpose: who is on the team, in depth order, with ratings. Read only in this sli
 - Depth reads "Starter" for the first `min` players at a position and "2nd", "3rd" behind them, from `PositionSummary.players` (depth order: the engine fields them in that order, core E).
 - The # column is blank until the draft ends (`PlayerView.number` is null until then).
 - Enter opens the existing player card overlay (`card.panel`), with Left and Right for the previous and next player. The card's rating-rank line is hidden (Decision 13).
+- V switches between Ratings and Season stats once the draft is over, and the card carries his season line (added 2026-12-26: docs/specs/m4-season-stats-screens.md).
 - Reached from the hub (yours), from League, from Compare teams and from Pregame. No "Trade with this team" row (settled O10): trades start from the hub.
 - States: before the draft ends, a team's roster shows what it has, and "Roster: 12 of 53" in the header (`playerCount` of `LeagueFacts.rounds`). An empty unit: "No players in this unit yet." and Enter is off ("no players"). Long names: first initial and last name in the table, the full name on the card.
 - Room left: the table's right side takes more columns later (age, contract, status) at 1440 px and up, and the header has space for a fourth tab.
@@ -987,7 +994,7 @@ Joseph answered "go with the recommendations" on 2026-12-06. Recorded in docs/DE
 - O4. Team average is the core's `team` average, over projected starters.
 - O5. No typed seed.
 - O6. One franchise at a time (Decision 11).
-- O7. No sim of your game after quitting midway; Sim stays off while it is in progress (Decision 14).
+- O7. No sim of your game after quitting midway; Sim stays off while it is in progress. Reversed 2026-12-25: it is simmed from where you stopped (Decision 14).
 - O8. One week at a time (Decision 15).
 - O9. After the champion: season complete, browsable.
 - O10. No trades started from another team's roster.

@@ -11,8 +11,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { FranchiseState } from "../../packages/shared/src/franchise";
 import { BUILD_A, champion, H5_MAX_BYTES, load, OTHER_BUILDS, referenceRun, steps } from "../../packages/sim/test/franchise/spec-save-support";
 import { shippedData } from "../../packages/sim/test/franchise/spec-support";
+import { wpKit } from "../../packages/app/src/engine/wpText";
+import { loadWpModel } from "../../scripts/game/wp-data";
 
-const data = shippedData();
+// The franchise as the app's worker plays it: every game stores its win probability series
+// (docs/specs/m3-win-probability.md), so H5 measures the save the app writes.
+const plain = shippedData();
+const data = { ...plain, winProbability: wpKit(plain.game, loadWpModel()) };
 const STEPS = steps();
 const LONG = 1_800_000;
 let ref: FranchiseState[];
@@ -82,14 +87,19 @@ describe("H4: the game in progress, restarted under another build, and the franc
 });
 
 describe("H5: save size after a full season", () => {
-  it("the complete franchise's JSON is at most 2 MB, and PERF.md records the measurement", () => {
+  it("the complete franchise's JSON is at most 5 MB, and PERF.md records the measurement", () => {
     const regular = ref.find((s) => s.phase === "playoffs") as FranchiseState;
     const bytes = { draftDone: Buffer.byteLength(JSON.stringify(ref.find((s) => s.phase === "regularSeason"))), regularSeason: Buffer.byteLength(JSON.stringify(regular)), complete: Buffer.byteLength(JSON.stringify(end)) };
-    console.log(`H5 save size (seed ${end.seed}): ${JSON.stringify(bytes)} bytes`);
+    const lines = Buffer.byteLength(JSON.stringify(end.lines ?? {}));
+    console.log(`H5 save size (seed ${end.seed}): ${JSON.stringify(bytes)} bytes, season stats ${lines}`);
+    // Season stats S1.9 (docs/specs/m4-season-stats.md): the budget holds with win probability and stats both in the save.
+    expect(Object.keys(end.lines ?? {}).length).toBeGreaterThan(1000);
+    expect(end.season.results.every((r) => r.wp !== undefined)).toBe(true);
     expect(end.season.results).toHaveLength(272);
     expect(end.season.playoffs.results).toHaveLength(13);
     expect(bytes.complete).toBeLessThanOrEqual(H5_MAX_BYTES);
     const perf = readFileSync(join(import.meta.dirname, "../../docs/PERF.md"), "utf8");
     expect(perf).toMatch(/franchise save size[^\n]*H5/i);
+    expect(perf).toContain(`\`lines\` is ${lines.toLocaleString("en-US")} bytes`);
   });
 });

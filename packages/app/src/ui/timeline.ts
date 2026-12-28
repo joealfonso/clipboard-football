@@ -37,7 +37,7 @@
 // (100), the end lines at -10 and 110 (from the rule set); x is 0 to 53.3 from the offense's left.
 
 import type { BaseRating, PlayResult, POSITION_SKILLS } from "@clipboard-football/shared";
-import { PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
+import { besideOf, PARTICIPANT_ROLES, readDetail, type OnFieldSlot, type ParticipantRole, type PlayEvent } from "../engine/types";
 import { defenseArt, ELIGIBLE, huddleSpots, landmark, lineContactFor, lineKeys, lineUp, lookup, offenseArt, PASS_LEAVES, placeRoute, readFamily, receiverRoles, routeChain, routeKey, RUN_LEAVES, type Art, type Bounds, type FieldWp, type Sides } from "./art";
 import { at, clampX, creep, cursorAt, creepAlong, cruise, drive, FIELD_WIDTH, fillet, follow, grid, join, MID_X, pursue, RAMP, ringFix, runRoute, settleWarp, withRouteMemo, sitDrift, stretch, velocity, acrossOut, type Across, type FollowOpts, type Key, type PursueSpread, type RingEase, type Pt, type RouteWp } from "./motion";
 import { decorateBoth, hashUnit, periodOf, stratify, type DecorateOpts } from "./natural";
@@ -245,7 +245,7 @@ export interface Timeline {
    * moment.standout (C1): the play event's standout, when his mark is drawn; the plate goes beside
    * his mark where the play ended. The same fields as moments.StandoutWho. Absent on every other play.
    */
-  readonly standout?: { readonly player: string; readonly number: number; readonly name?: string; readonly ratingLabel?: string; readonly value: number };
+  readonly standout?: { readonly player: string; readonly number: number; readonly name?: string; readonly ratingLabel?: string; readonly value: number; readonly beside?: string; readonly called?: string; readonly first?: boolean };
 }
 
 /**
@@ -978,6 +978,8 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   // M2 F (code review): the loop's final standout (a candidate whose play stood), the detail hook as a fallback.
   const star = event.standout ?? d.standout;
   const parts = d.participants ?? {};
+  // A deep ball shows at the catch: the plate goes there, and the ring stays on the man with the ball.
+  const starBeside = star === undefined ? undefined : besideOf(star.kind, parts);
   const unit = unitOf(event);
   const isKickTry = play.kind === "extraPoint" || (play.kind === "noPlay" && event.offense.call === "extraPoint");
   const los = isKickTry && input.tryKickSpot !== undefined ? input.tryKickSpot : before.spot;
@@ -5916,7 +5918,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   const holdMs = scored ? tm.scoreHoldMs : caught ? tm.holdMs : 0;
   const settleMs = live > 0 ? M.settleMs : 0;
   const involved = [...new Set([...named, ...(parts.foulers ?? [])])].filter((id) => startOf.has(id));
-  const rings = [plan.holder, play.kind === "noPlay" ? (parts.foulers?.[0] ?? null) : null, star?.player ?? null].filter((x): x is string => x !== null && startOf.has(x));
+  const rings = [plan.holder, play.kind === "noPlay" ? (parts.foulers?.[0] ?? null) : null, starBeside === undefined ? (star?.player ?? null) : null].filter((x): x is string => x !== null && startOf.has(x));
   const paths: TLPath[] = [];
   for (const sg of plan.ball) {
     if (sg.kind !== "move" || !(sg.apex > 1 || sg.joinPrev === true)) continue;
@@ -5947,7 +5949,7 @@ function drawCore(input: TimelineInput, templates: Templates, ctx: DrawCtx, miss
   }
   // C1: the standout's words read only these fields (the loop's standout has a name and a rating label; the detail hook has neither).
   const starWords = (star ?? {}) as { readonly name?: unknown; readonly ratingLabel?: unknown };
-  const who: Timeline["standout"] | null = star === undefined ? null : { player: star.player, number: star.number, value: star.value, ...(typeof starWords.name === "string" && starWords.name !== "" ? { name: starWords.name } : {}), ...(typeof starWords.ratingLabel === "string" && starWords.ratingLabel !== "" ? { ratingLabel: starWords.ratingLabel } : {}) };
+  const who: Timeline["standout"] | null = star === undefined ? null : { player: star.player, number: star.number, value: star.value, ...(typeof starWords.name === "string" && starWords.name !== "" ? { name: starWords.name } : {}), ...(typeof starWords.ratingLabel === "string" && starWords.ratingLabel !== "" ? { ratingLabel: starWords.ratingLabel } : {}), ...(starBeside === undefined ? {} : { beside: starBeside }) };
   // Timeline.throw (docs/specs/m2-8bit-players.md): the passer's release and where the ball goes.
   const passerMark = kind === "pass" ? marks.find((m) => m.roles.includes("passer")) : undefined;
   const flight = paths.find((p) => p.kind === "ball");

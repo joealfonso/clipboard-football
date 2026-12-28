@@ -24,7 +24,8 @@ describe("a whole game through the worker session", () => {
   });
 
   it("every step message carries the save, version 2, with the engine's answer log", () => {
-    const last = g.sent[g.sent.length - 1];
+    // The worker follows a final step with the game's win probability series (protocol.ts `winProbability`).
+    const last = [...g.sent].reverse().find((m) => m.t !== "winProbability");
     if (last?.t !== "step") throw new Error("no step");
     expect(last.save).toMatchObject({ schemaVersion: SAVE_SCHEMA_VERSION, dataHash: "test-data-hash", codeHash: "test-code-hash", leagueSeed: 2026, seed: 31, human: "home", gameType: "regularSeason" });
     expect(last.save.log).toEqual(g.answers);
@@ -103,7 +104,8 @@ describe("answers and saves", () => {
       while (req !== null) {
         s.handle({ t: "answer", answer: g.answers[n] as ReturnType<typeof scriptedAnswer> });
         n++;
-        const r = sent[sent.length - 1];
+        // The worker follows a final step with the game's win probability series (protocol.ts `winProbability`).
+        const r = [...sent].reverse().find((m) => m.t !== "winProbability");
         if (r?.t !== "step") throw new Error(`answer gave ${r?.t}`);
         events.push(...r.events);
         req = r.request;
@@ -112,7 +114,7 @@ describe("answers and saves", () => {
     }
   });
 
-  const good: SaveData = { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: "test-data-hash", codeHash: "test-code-hash", standouts: true, closeCalls: true, leagueSeed: 2026, seed: 36, human: "home", gameType: "regularSeason", log: [] };
+  const good: SaveData = { schemaVersion: SAVE_SCHEMA_VERSION, dataHash: "test-data-hash", codeHash: "test-code-hash", standouts: true, closeCalls: true, coachStyles: false, leagueSeed: 2026, seed: 36, human: "home", gameType: "regularSeason", log: [] };
 
   it("reads a save from other data, other engine code or an earlier version as older", () => {
     const sent: FromWorker[] = [];
@@ -152,7 +154,8 @@ describe("answers and saves", () => {
   });
 
   it("checkSave says why", () => {
-    expect(checkSave(good, "test-data-hash", "test-code-hash")).toEqual({ ok: true, save: good });
+    // prepared() has no staff data, so its games have average coaches. The app always has it.
+    expect(checkSave(good, "test-data-hash", "test-code-hash", false)).toEqual({ ok: true, save: good });
     expect(checkSave(good, "test-data-hash", "new-code")).toEqual({ ok: false, reason: "older" });
     expect(checkSave("save", "test-data-hash", "test-code-hash")).toEqual({ ok: false, reason: "damaged" });
   });

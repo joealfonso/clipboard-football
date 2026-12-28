@@ -1,11 +1,29 @@
 name: CI
 
+# A feature branch runs through its PR only. With push on every branch, each push to an open PR
+# started two identical runs. pull_request has no branch filter, so a PR into another feature
+# branch runs too. See docs/DECISIONS.md, "One CI run per push".
 on:
   push:
+    branches: [main, m1/full-game, m2/playable]
+  # ready_for_review is not a default type: marking a draft ready has to start the run that has the
+  # heavy tests. See docs/DECISIONS.md, "Heavy tests skip drafts".
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
+
+# A new push to a PR cancels that PR's older run. Runs on the long-lived branches, and on PRs
+# from one of them, are never cancelled: each gets a group of its own (the run id). A shared
+# group with cancel-in-progress off would not do, since GitHub still cancels its waiting runs.
+concurrency:
+  group: >-
+    ci-${{ github.event_name == 'pull_request'
+    && !contains(fromJSON('["main", "m1/full-game", "m2/playable"]'), github.head_ref)
+    && format('pr-{0}', github.event.pull_request.number)
+    || format('run-{0}', github.run_id) }}
+  cancel-in-progress: true
 
 jobs:
   lint:
@@ -52,7 +70,9 @@ jobs:
   # numbers and this matrix must match (test/heavy-shards.test.ts). A shard fails only when
   # vitest crashes; test-heavy decides pass or fail on the whole run.
   # See docs/DECISIONS.md, "Heavy tests in shards on CI".
+  # Skipped on a draft PR. On a push there is no pull_request, so this is true and they run.
   test-heavy-shard:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -81,8 +101,9 @@ jobs:
   test-heavy:
     needs: test-heavy-shard
     # Runs whatever the shards ended with (not on a cancelled run), so a failed shard still
-    # shows here as a failed test-heavy rather than a skipped one.
-    if: ${{ !cancelled() }}
+    # shows here as a failed test-heavy rather than a skipped one. Skipped on a draft, as the
+    # shards are.
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -130,3 +151,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Commenting needs pull-requests: write; the failed job is the signal.
           GITLEAKS_ENABLE_COMMENTS: "false"
+      # On a PR the action reads one page of the commit list, so it stops at commit 30, and it
+      # skips commits that came in through a merge. This scans all the commits the PR adds, with
+      # the gitleaks the action just put on the PATH. Like the action, it doesn't see edits made
+      # inside a merge commit itself (git log prints no diff for those).
+      - name: gitleaks, every commit in the PR
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gitleaks detect --redact -v --exit-code=2 --log-opts="$BASE_SHA..$HEAD_SHA"

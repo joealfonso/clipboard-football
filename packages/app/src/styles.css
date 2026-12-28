@@ -40,6 +40,7 @@
   --hairline: rgba(255, 255, 255, 0.08);
   --hairline-strong: rgba(255, 255, 255, 0.14);
   --track: rgba(255, 255, 255, 0.12);
+  --wp-area: rgba(245, 242, 232, 0.1);
   /* Text and accent. */
   --chalk: #f5f2e8;
   --chalk-soft: #a9b3b8;
@@ -839,6 +840,18 @@ kbd,
 .ov-report {
   padding: 0;
 }
+/* The drive summary over the Last play block (docs/specs/m2-auto-defense.md), in its type. */
+.drive-summary > .section-label,
+.drive-summary > .result-short {
+  margin: 0;
+}
+.drive-summary > .result-short {
+  margin-top: 4px;
+}
+/* First on the phone's Last play sheet, clear of the card under it. */
+.phone-sheet .drive-summary {
+  margin-bottom: 16px;
+}
 /* One column: the last play keeps a fixed minimum height (C5): the label row (its height is the D
    hint's 24 px key), 4 px, then two type.resultShort lines, so the rows never move when a result wraps. */
 .panel:not(.wide) .ov-report .report {
@@ -1168,7 +1181,6 @@ kbd,
   font-size: calc(22px * var(--text-scale));
   font-weight: 600;
   line-height: 1.1;
-  text-transform: uppercase;
   letter-spacing: 0.02em;
   color: var(--chalk);
 }
@@ -1912,6 +1924,13 @@ html.input-touch .credits-link {
   background: transparent;
   outline: none;
 }
+/* With the key and the resting highlight hidden, a menu row was bare text: by touch it takes the
+   legend buttons' fill, so it reads as a button (Joseph, 2026-12-28). An off row stays bare. */
+.input-touch .panel .rows:not(.tiles):not(.tab-strip) > .row:not(.off),
+.input-touch .menu-frame:not(.splash) .rows:not(.tiles):not(.tab-strip) > .row:not(.off),
+.input-touch .draft-overlay .rows:not(.tiles):not(.tab-strip) > .row:not(.off) {
+  background: var(--surface-raised);
+}
 
 /* Reduced motion, from the system or the in-game setting: every UI transition is 0 ms. */
 @media (prefers-reduced-motion: reduce) {
@@ -2286,6 +2305,11 @@ html.input-touch .credits-link {
   text-transform: uppercase;
   color: var(--chalk);
   overflow-wrap: break-word;
+}
+/* Full sentences are never in caps (ui/text.ts isSentence). */
+.menu-title.sentence,
+.panel h1.sentence {
+  text-transform: none;
 }
 /* The main menu's band (docs/specs/m2-main-menu-booth.md, Decision 2; on the clipboard's sheet,
    docs/specs/m2-clipboard-menu.md): the brand left, the rows column right, top aligned, --menu-gap
@@ -3147,6 +3171,9 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
      Typography: facts are display caps 22 px and up). A name that won't fit at it is reported, not shrunk. */
   --fo-name-gap: 8px;
   --fo-name-min: 22px;
+  /* A half's padding on the seam side. With scores it is more (below), so a score never
+     meets the disc; week results keeps 32 px (.week-frame, smaller type). */
+  --fo-inner: 32px;
   position: relative;
   height: var(--fo-h);
   border-radius: var(--radius-lg);
@@ -3158,6 +3185,10 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
   .faceoff {
     --fo-h: 160px;
   }
+}
+/* A half reaches past the center by the seam's offset: clear that, the VS disc's 32 px radius and the gap. */
+.faceoff.scored {
+  --fo-inner: calc(var(--seam) + 32px + var(--fo-name-gap));
 }
 .fo-half {
   position: absolute;
@@ -3176,10 +3207,12 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 }
 .fo-half.away {
   left: 0;
+  padding-right: var(--fo-inner);
   clip-path: polygon(0 0, 100% 0, calc(100% - 2 * var(--seam)) 100%, 0 100%);
 }
 .fo-half.home {
   right: 0;
+  padding-left: var(--fo-inner);
   flex-direction: row-reverse;
   text-align: right;
   clip-path: polygon(calc(2 * var(--seam)) 0, 100% 0, 100% 100%, 0 100%);
@@ -3233,14 +3266,17 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
     font-size: calc(56px * var(--text-scale));
   }
 }
-/* type.faceoffScore: display 700 96 px / 0.9, tabular. */
+/* type.faceoffScore: display 700 96 px / 0.9, tabular. The box holds two tabular digits (1em; 2ch is
+   the narrower proportional zero) and never shrinks, so the count-up moves nothing and the nickname
+   gives way to the score, not the score to the nickname. */
 .fo-score {
+  flex: none;
   font-family: var(--font-display);
   font-size: calc(96px * var(--text-scale));
   font-weight: 700;
   line-height: 0.9;
   font-variant-numeric: tabular-nums;
-  min-width: 2ch;
+  min-width: 1em;
   text-align: center;
 }
 .fo-vs {
@@ -3472,6 +3508,362 @@ html.input-touch .menu-frame.splash .menu-rows-col > .panel-foot {
 }
 .ov-menu.tight .status:empty {
   display: none;
+}
+
+/* ---------------------------------------------------------------- the win probability chart
+   chart.winProbability (DESIGN.md Win probability chart; docs/specs/m3-win-probability-chart.md,
+   Layout and Look): a section of the Final screen's sheet and the franchise box score's sheet, no
+   surface of its own. A chalk diagram: one neutral area (color.wpArea) both sides of the 50 line,
+   gridlines over it, the 2 px chalk line, the guide, then the bar. Team color only in the two plates.
+   No motion: the selection changes in one frame. --wp-case is the sheet's own color, for the bar's casing. */
+.wp-section {
+  --wp-case: var(--surface);
+  max-width: 960px;
+  margin: 16px 0;
+}
+.panel:not(.screen) .wp-section {
+  --wp-case: var(--overlay);
+}
+.wp-section > h3.wp-heading {
+  margin: 0;
+  color: var(--chalk);
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.3;
+}
+.wp-section > .wp-help {
+  margin: 4px 0 0;
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  line-height: 1.3;
+}
+.wp-section > .wp-unavailable {
+  margin: 4px 0 0;
+}
+.wp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.wp-row.wp-home {
+  margin-top: 12px;
+}
+/* The bug's name plate construction: flat fill, the tier's inset ring, the nickname in the slot's outline color. */
+.wp-plate {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: var(--team-fill);
+  box-shadow: inset 0 0 0 1px var(--chip-ring-light);
+  white-space: nowrap;
+}
+.wp-plate.dark {
+  box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
+}
+.wp-nick {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(22px * min(var(--text-scale), 1.25));
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.wp-row > .you {
+  flex: none;
+}
+/* The readout: a fixed box so scrubbing never moves anything; the trailing side chalkSoft, both chalk at 50. */
+.wp-pct {
+  flex: none;
+  min-width: 4ch;
+  margin-left: auto;
+  color: var(--chalk);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(28px * min(var(--text-scale), 1.25));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.wp-pct.trail {
+  color: var(--chalk-soft);
+}
+/* The focus ring ends 4 px outside the plot (2 px at offset 2 px): the labels start 8 px out, clear of it. */
+.wp-plot-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  column-gap: 8px;
+  margin-top: 8px;
+}
+/* On a phone the plot starts 16 px further in, so a drag never starts within 32 px of the screen edge. */
+html.layout-stacked .wp-plot-wrap {
+  margin-left: 16px;
+}
+/* The plot: 0.45 of its width, 120 to 200 px, not scaled by text size; the 100 lines 8 px inside.
+   Isolated: the playhead's z-indexes stay inside it, so pinned rows and the sticky legend cover it all. */
+.wp-plot {
+  position: relative;
+  isolation: isolate;
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 100 / 45;
+  min-height: 120px;
+  max-height: 200px;
+  padding: 8px 0;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.wp-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.wp-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wp-area {
+  fill: var(--wp-area);
+  stroke: none;
+}
+.wp-grid {
+  stroke: var(--hairline);
+  stroke-width: 1px;
+}
+.wp-grid.wp-mid {
+  stroke: var(--hairline-strong);
+}
+.wp-line {
+  fill: none;
+  stroke: var(--chalk);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wp-guide {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--chalk-soft);
+  pointer-events: none;
+}
+/* The playhead bar, never a dot: 6 by 14 chalk, radius 3, cased 2 px in the sheet's own color. */
+.wp-bar {
+  position: absolute;
+  z-index: 2;
+  box-sizing: content-box;
+  width: 6px;
+  height: 14px;
+  border: 2px solid var(--wp-case);
+  border-radius: 5px;
+  background: var(--chalk);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.wp-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--chalk-soft);
+  font-size: calc(15px * var(--text-scale));
+  text-align: center;
+}
+.wp-ylabels,
+.wp-periods {
+  position: relative;
+  color: var(--chalk-soft);
+  font-size: calc(13px * min(var(--text-scale), 1.25));
+  font-weight: 500;
+}
+.wp-ylabels {
+  grid-column: 2;
+  grid-row: 1;
+  line-height: 1;
+}
+.wp-y {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+}
+.wp-y-top {
+  top: 8px;
+}
+.wp-y-mid {
+  top: 50%;
+}
+.wp-y-bottom {
+  top: calc(100% - 8px);
+}
+.wp-periods {
+  grid-column: 1;
+  grid-row: 2;
+  height: 18px;
+  margin-top: 8px;
+  line-height: 18px;
+}
+.wp-period {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.wp-period.placed {
+  transform: none;
+}
+/* The card: text on the sheet, not boxed. Its height is held so the rows below don't move when the series arrives. */
+.wp-card {
+  max-width: 640px;
+  min-height: calc(60px + 140px * var(--text-scale));
+  margin-top: 16px;
+}
+html.layout-stacked .wp-card {
+  min-height: calc(72px + 140px * var(--text-scale));
+}
+.wp-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* A held width, so the step button after it doesn't move under a tapping thumb when the label changes. */
+.wp-label {
+  flex: 0 1 16em;
+  color: var(--chalk-soft);
+  font-variant-numeric: tabular-nums;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+.wp-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--chalk);
+  cursor: pointer;
+}
+html.layout-stacked .wp-step {
+  width: 44px;
+  height: 44px;
+}
+.wp-step.off {
+  background: none;
+  color: var(--chalk-soft);
+  cursor: default;
+}
+.wp-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin: 8px 0 0;
+  color: var(--chalk);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(22px * var(--text-scale));
+  line-height: 1.1;
+}
+/* The dot and the situation are one unit: a narrow line wraps before the dot, never after it. */
+.wp-who {
+  display: flex;
+  align-items: flex-start;
+  column-gap: 6px;
+  min-width: 0;
+}
+.wp-glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1.1em;
+}
+.wp-glyph[hidden] {
+  display: none;
+}
+.wp-score {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  margin: 4px 0 0;
+  color: var(--chalk);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(22px * var(--text-scale));
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.wp-play {
+  margin: 8px 0 0;
+  color: var(--chalk);
+  font-size: calc(17px * var(--text-scale));
+  line-height: 1.45;
+}
+.wp-chance {
+  margin: 8px 0 0;
+  color: var(--chalk);
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+}
+/* The key line keeps its height when the input mode flips: both forms share one cell, one shows. */
+.wp-keys {
+  display: grid;
+  min-height: 1.3em;
+  margin: 12px 0 0;
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.3;
+}
+.wp-keys > span {
+  grid-area: 1 / 1;
+}
+html.input-touch .wp-keys-keys,
+html:not(.input-touch) .wp-keys-touch {
+  visibility: hidden;
+}
+@media (forced-colors: active) {
+  .wp-area {
+    display: none;
+  }
+  .wp-line {
+    stroke: CanvasText;
+  }
+  .wp-grid,
+  .wp-grid.wp-mid {
+    stroke: GrayText;
+  }
+  .wp-guide {
+    background: GrayText;
+  }
+  .wp-bar {
+    border-color: Canvas;
+    background: Highlight;
+  }
 }
 
 /* Franchise screens, slice 2 (docs/specs/m4-franchise-screens.md F5, F5b, F5c, F5d, F6, F9; proposed
@@ -4084,6 +4476,28 @@ hr.hairline {
 .card-head.team-band.dark {
   box-shadow: inset 0 0 0 1px var(--chip-ring-dark);
 }
+/* The road team's white (docs/specs/m2-team-colors.md, section 6): the tier's white ring would vanish on
+   it, so every white block's ring is its road ink, currentColor. 2 px on the small blocks with no
+   words, on the stage and on the clipboard's paper: there the ring is the only team color. */
+.plate.road,
+.fo-half.road,
+.team-chip.road,
+.wp-plate.road,
+.card-head.team-band.road {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.swatch.road,
+.tape-fill.road {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+/* White meets a light home half at 1.05 to 1.5: a 2 px seam of the stage's own dark down the diagonal
+   (2.05 px across is 2 px square to a 12-degree edge). The road team is always the away half. */
+.faceoff:has(.fo-half.road) {
+  background: var(--bg);
+}
+.fo-half.away.road {
+  clip-path: polygon(0 0, calc(100% - 2.05px) 0, calc(100% - 2 * var(--seam) - 2.05px) 100%, 0 100%);
+}
 /* A1: the choices beside a table's cursor are key hints in a legend line, each a 32 px pointer button. */
 .key-legend {
   margin-top: 12px;
@@ -4164,7 +4578,7 @@ hr.hairline {
   cursor: pointer;
 }
 /* Legend (DESIGN.md Layout, Legend; A1): where a screen scrolls its legend is sticky on a color.bg
-   backing at 0.85; inside an overlay it is pinned to the overlay's bottom edge on color.overlay. */
+   backing, opaque so no table line shows through the keys; inside an overlay it is pinned to the overlay's bottom edge on color.overlay. */
 .menu-frame:not(.draft-room) .key-legend {
   position: sticky;
   bottom: 0;
@@ -4173,7 +4587,7 @@ hr.hairline {
   z-index: 1;
   margin-top: 12px;
   padding: 10px 0;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  background: var(--bg);
 }
 .draft-overlay-panel.wide {
   padding-bottom: 0;
@@ -4305,6 +4719,13 @@ hr.hairline {
   font-size: calc(24px * var(--text-scale));
   font-weight: 600;
   line-height: 1.25;
+}
+/* His game starts again from kickoff in this version (hub, Pregame): above the choices. */
+.restart-line {
+  margin: 16px 0;
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.4;
 }
 /* Rows on the stage, left; the division table (the one sheet) and its two lines, right. */
 .hub-cols {
@@ -5092,23 +5513,28 @@ html.layout-stacked .panel-foot {
   font-size: calc(15px * min(var(--text-scale), 1));
 }
 
-/* The drive tracker's own 28 px line (fit step 1 hides it). */
+/* The drive tracker's own line: the 28 px track, and the drive line under it when there is one. When
+   both don't fit the drive line goes first (.no-line), then the track (fit step 1). */
 .phone-tracker {
   display: flex;
   align-items: center;
   flex: none;
-  height: 28px;
+  min-height: 28px;
   padding: 0 calc(var(--safe-right) + 12px) 0 calc(var(--safe-left) + 12px);
   overflow: hidden;
 }
-.phone-tracker[hidden] {
+/* The track and the drive line start where "Last play" does. */
+.phone-tracker > .tracker-wrap {
+  margin-left: 0;
+}
+.phone-tracker[hidden],
+.phone-tracker.no-line .drive-line {
   display: none;
 }
 /* The quarter-end line score on a phone (gap ruling 3): the tracker's line, from the quarter end to
    the next snap. One row per team, no heading row: swatch, the name as the bug shows it, the
    quarters (chalkSoft), the total (chalk); display 700 22 px tabular, as hud.lineScore. */
 .phone-tracker.phone-ls-line {
-  height: auto;
   padding-top: 2px;
   padding-bottom: 2px;
 }
@@ -5147,6 +5573,30 @@ html.layout-stacked .phone-last .section-label {
 .phone-last .result-short,
 .phone-last .result-none {
   margin: 0;
+}
+/* The drive summary where the line would hide (docs/specs/m2-auto-defense.md): one line, no label, in
+   type.resultShort's face at 15 px and sentence case, so the longest drive fits a 375 px phone; a 44 px
+   target. In a narrower column the longest wraps, never cut. */
+.phone-last .result-line {
+  display: none;
+  margin: 0;
+  font: 600 calc(15px * min(var(--text-scale), 1.25)) / 1.2 var(--font-display);
+  letter-spacing: 0.01em;
+  color: var(--chalk);
+}
+html.layout-stacked .phone-last[data-form="line"] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+html.layout-stacked .phone-last[data-form="line"] > .section-label,
+html.layout-stacked .phone-last[data-form="line"] > .result-short {
+  display: none;
+}
+html.layout-stacked .phone-last[data-form="line"] > .result-line {
+  display: block;
 }
 html.layout-stacked .phone-last[data-form="hidden"] {
   display: none;
@@ -5340,6 +5790,11 @@ html.layout-stacked .play-rail {
   font-size: calc(15px * min(var(--text-scale), 1.25));
   line-height: 1.4;
 }
+/* A run's lines (docs/specs/m2-auto-defense.md) have no side glyph to hang from. */
+.phone-this-play .run-line {
+  padding-left: 0;
+  text-indent: 0;
+}
 .phone-this-play.at-100 .rail-calls {
   font-size: calc(15px * min(var(--text-scale), 1));
 }
@@ -5372,6 +5827,11 @@ html.layout-stacked .play-rail {
 }
 .bar-btn:active {
   background: var(--select);
+}
+.bar-btn[aria-disabled="true"] {
+  color: var(--chalk-soft);
+  background: var(--surface-raised);
+  cursor: default;
 }
 
 /* The return: the Last play line and the sheet fade in and rise 8 px after the field shrinks back. */
@@ -5514,6 +5974,10 @@ html.layout-short .phone-call.note-off > .note-line {
 .crumb-cell.status-on > .crumb-status {
   visibility: visible;
 }
+/* The injury line states a fact: chalk here too (docs/specs/m5-rosters-design.md). */
+.crumb-cell > .crumb-status.hurt {
+  color: var(--chalk);
+}
 
 /* The Last play sheet in short mode (Chunk 3 rulings, R9): one sheet over the full usable width under
    the bug's band, in short mode's order. The content scrolls on the left in the field column's width,
@@ -5633,6 +6097,318 @@ html.layout-short .short-split > .split-rows.rows-over {
 }
 html.layout-short .short-split > .split-rows.rows-over > .rows {
   margin-top: auto;
+}
+
+/* Your guy (docs/specs/m5-your-guy-design.md). The countdown is his screen's largest type: the display
+   face over the title's size, chalk, no gold (gold stays the cursor). It wraps, never cut. */
+.guy-countdown {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(56px * var(--text-scale));
+  line-height: 1;
+  /* A wrapped countdown breaks into even lines, never one word alone. */
+  text-wrap: balance;
+}
+html.layout-stacked .guy-countdown {
+  font-size: calc(44px * min(var(--text-scale), 1.5));
+}
+html.layout-stacked .menu-title.guy-title {
+  font-size: calc(28px * min(var(--text-scale), 1.5));
+}
+.guy-tag {
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+}
+.week-guy {
+  margin: 0 0 4px;
+}
+.week-guy + .week-sheet {
+  margin-top: 12px;
+}
+
+/* Depth chart, snaps and injuries (docs/specs/m5-rosters-design.md): words only, in type.note chalk.
+   No color, icon or motion of their own. */
+.injury-line {
+  color: var(--chalk);
+  line-height: 1.4;
+}
+.report .injury-line,
+.phone-last .injury-line {
+  margin: 4px 0 0;
+}
+html.layout-stacked .phone-last[data-form="line"] > .injury-line {
+  display: none;
+}
+.note-line > .status > .part[data-part="hurt"] {
+  color: var(--chalk);
+}
+/* Your quarterback's line (docs/specs/m5-qb-injury.md): the last result's own type (.result-short)
+   under it, or the note line's at 600 where a phone hides the last play. */
+.phone-last .qb-line {
+  margin-top: 4px;
+}
+.note-line .qb-line,
+.crumb-cell .qb-line {
+  font-weight: 600;
+}
+.panel:not(.phone-last-hidden) .qb-copy {
+  display: none;
+}
+.card-fact {
+  margin: 4px 0;
+}
+.guy-under {
+  margin: 0 0 4px;
+}
+.roster-help {
+  margin: 8px 0;
+}
+/* The status line over the keys. It is held, so the keys never move when words come or go. */
+.main-menu .lineups .key-legend > .status {
+  flex: 0 0 100%;
+  margin: 0;
+  min-height: calc(15px * 1.4 * var(--text-scale));
+  color: var(--chalk);
+}
+/* What Move up or Automatic did, on the card: the card is taller than most windows, so the line stays
+   at the bottom of the one it is read in. */
+.menu-frame.card-frame > .sheet > .status {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 0;
+  background: var(--surface);
+  color: var(--chalk);
+}
+/* The Franchise menu over the data credit: no room held for a status that isn't there. */
+.draft-overlay-panel > .status.slim:empty {
+  min-height: 0;
+  margin: 0;
+}
+.data-credit {
+  margin: 12px 0 0;
+}
+/* A man who is out: his whole sentence, never cut. */
+.trade-offer-list li.hurt {
+  white-space: normal;
+}
+/* The unit tabs wrap here, so the third is never off the screen; a finger gets 44 px keys. */
+html.layout-stacked .lineups .tabs {
+  flex-wrap: wrap;
+}
+html.layout-stacked.input-touch .lineups .legend-key {
+  min-height: 44px;
+}
+/* A name or a depth never wraps inside its cell: the columns drop, then the line takes its two-line form. */
+html.layout-stacked .lineups table.franchise-roster:not(.lines) td.depth,
+html.layout-stacked .lineups table.franchise-roster:not(.lines) td.name {
+  white-space: nowrap;
+}
+html.layout-short .lineups table.franchise-roster:not(.lines) td.depth,
+html.layout-short .lineups table.franchise-roster:not(.lines) td.name {
+  white-space: nowrap;
+}
+/* Sideways the keys would cover a third of the window: they follow the list. */
+html.layout-short .menu-frame.franchise-roster-frame.lineups .key-legend {
+  position: static;
+}
+html.layout-stacked .lineups .trade-offer-list li,
+html.layout-stacked[style*="--text-scale: 1.5"] .lineups .trade-partner .trade-partner-name,
+html.layout-stacked[style*="--text-scale: 2"] .lineups .trade-partner .trade-partner-name {
+  white-space: normal;
+}
+html.layout-stacked[style*="--text-scale: 1.5"] .lineups .legend-key.trade-partner,
+html.layout-stacked[style*="--text-scale: 2"] .lineups .legend-key.trade-partner {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+/* Large text on a phone: the keys follow the list instead of covering half of it. */
+html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.lineups .key-legend,
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.lineups .key-legend,
+html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.on-leaders .key-legend,
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.on-leaders .key-legend,
+html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.week-health .key-legend,
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.week-health .key-legend {
+  position: static;
+}
+html.layout-stacked[style*="--text-scale: 1.5"] .lineups .row,
+html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
+  flex-wrap: wrap;
+}
+
+/* ================================================================ season stats
+   docs/specs/m4-season-stats-screens.md: Leaders (each list under its own heading row, none fixed) and
+   Roster's stats view. One line a row, or two when it doesn't fit (denseTable.ts), never a dropped
+   column, on desktop too. */
+.main-menu table.leaders-table {
+  width: auto;
+}
+/* The selected row's gold bar clears the position beside it. */
+.main-menu table.franchise-roster:not(.lines) tr > :first-child {
+  padding-left: 14px;
+}
+.main-menu table.dense .team > .you {
+  margin-left: 6px;
+}
+.main-menu .stat-table .name,
+.main-menu .stat-table .depth {
+  white-space: nowrap;
+}
+.leaders-table tr.mine > *,
+.leaders-table .ranked {
+  font-weight: 600;
+}
+.main-menu .leaders-table .list-head > * {
+  border-top: 0;
+  padding-bottom: 4px;
+  text-align: left;
+  vertical-align: bottom;
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+}
+/* The list's name and the column it is ranked by stand out from the rest of its heading. */
+.main-menu .leaders-table .list-head > :is(.list-name, .ranked) {
+  font-weight: 600;
+}
+.main-menu .leaders-table .list-head > .num {
+  text-align: right;
+}
+.main-menu .leaders-table .list-head > .list-name {
+  letter-spacing: 0.02em;
+}
+.main-menu .leaders-table tbody + tbody > .list-head > * {
+  border-top: 1px solid var(--hairline);
+  padding-top: 16px;
+}
+.main-menu .leaders-table .list-note > * {
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+}
+/* His words wrap inside their column; a column under 16em gives every row its two lines. */
+.main-menu .roster-stats tbody td {
+  vertical-align: baseline;
+}
+.main-menu .roster-stats td.stats {
+  min-width: 16em;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+/* A key whose word changes keeps the room of its longer word, so no key moves. */
+.chip-label[data-widest] {
+  display: inline-block;
+  text-align: left;
+}
+.chip-label[data-widest]::after {
+  content: attr(data-widest);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+/* Two lines a row: rank or position, the name, and Leaders' ranked number at the right end; then the rest. */
+.main-menu table.stat-table.lines,
+.main-menu table.stat-table.lines tbody {
+  display: block;
+  width: 100%;
+}
+.main-menu table.stat-table.lines thead {
+  display: none;
+}
+.main-menu table.stat-table.lines tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  column-gap: 12px;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > * {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr:not(.group)::after {
+  content: "";
+  flex: 0 0 100%;
+  order: -1;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-lead,
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-name,
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-value {
+  order: -2;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-lead {
+  color: var(--chalk-soft);
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-value {
+  margin-left: auto;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-own {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > [data-label]::before {
+  content: attr(data-label) " ";
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+.main-menu table.roster.stat-table.lines:not(.keys):not(.box) tbody tr.sel {
+  background: var(--select);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr.group {
+  min-height: 0;
+  padding-left: 0;
+  border-bottom: 0;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr.list-head > :not(.list-name),
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr.group > .blank {
+  display: none;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody + tbody > tr.list-head {
+  margin-top: -1px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* Back up and Load confirm (docs/specs/m4-save-backup-design.md; ui/backupFlow.ts). The two franchises
+   sit side by side where both fit, else one over the other (always at 200% text). */
+.backup-sheet p {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.backup-sheet .strong {
+  font-weight: 600;
+}
+.load-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5em), 1fr));
+  gap: 0 24px;
+}
+.main-menu .load-sides h3,
+.main-menu .load-sides h3 + p {
+  display: inline;
+  font-size: inherit;
+}
+.load-sides > section {
+  margin-bottom: 12px;
+}
+.backup-sheet .load-unsaved {
+  margin: 4px 0 0;
+}
+.backup-sheet .status {
+  margin: 0;
 }
 
 /* ================================================================ phone menu screens (chunk 5)
@@ -6036,7 +6812,964 @@ html.layout-stacked .rows.tab-strip > .row > .note {
   clip-path: inset(50%);
 }
 
+/* Back up and Load confirm: the rows and the status line stay at the bottom while the text scrolls. */
+/* Load confirm's verdict has to show before he scrolls, so its title grows less than the others. */
+html.layout-stacked .menu-title.load-title {
+  font-size: calc(44px * min(var(--text-scale), 1.1));
+}
+html.layout-stacked .backup-foot {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+html.layout-stacked .backup-foot.follow {
+  position: static;
+}
+
+/* At 200% text on a narrow phone one long word ("franchise", a nickname) is wider than its row. */
+html.layout-stacked .rows.notes-under > .row > .label,
+html.layout-stacked .rows.notes-under > .row > .note,
+html.layout-stacked .rows.notes-under > .row > .reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* A phone sheet's rows that would take more than half the sheet follow the content (app.ts fitSheetRows). */
 html.layout-stacked .panel.phone-sheet > section > .rows.follow {
   position: static;
+}
+
+/* ================================================================ phone franchise screens (chunk 6)
+   Phone layout spec (docs/specs/m2-phone-layout.md), Every screen, the franchise rows. As in chunk 5,
+   html.layout-stacked is on in both phone modes and html.layout-short adds the sideways forms; desktop
+   windows get none of these. Tokens only. */
+
+/* The dashboard frame is a phone menu frame: the window less 16 px a side and the insets. */
+html.layout-stacked .menu-frame.dashboard {
+  width: 100%;
+  min-height: 100%;
+  padding: calc(var(--safe-top) + 16px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 16px);
+}
+html.layout-stacked .menu-frame.dashboard > .sheet {
+  flex: none;
+  padding: 8px 12px;
+}
+html.layout-stacked .menu-frame.dashboard > .rows {
+  margin-top: auto;
+  margin-bottom: 0;
+}
+html.layout-short .menu-frame.dashboard {
+  max-width: none;
+}
+
+/* The bar (hud.legend on a phone): the screen's choices as 44 px buttons, pinned at the bottom on the
+   stage's own color, no key hints in touch mode. A bar over half the screen tall follows the content
+   (app.ts fitPhoneBars, R20 e). */
+html.layout-stacked .main-menu .legend-key {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  padding: 6px 12px;
+  background: var(--surface-raised);
+  color: var(--chalk);
+  font-size: calc(15px * var(--text-scale));
+  text-align: center;
+}
+html.layout-stacked .main-menu .legend-key.off {
+  background: transparent;
+  color: var(--chalk-soft);
+}
+html.layout-stacked.input-touch .menu-frame .legend-key > kbd,
+html.layout-stacked.input-touch .draft-overlay .legend-key > kbd {
+  display: none;
+}
+html.layout-stacked .main-menu .key-legend {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  gap: 6px;
+}
+html.layout-stacked .key-legend > .legend-key {
+  flex: 1 1 auto;
+}
+html.layout-stacked .main-menu .key-legend.follow {
+  position: static;
+}
+html.layout-stacked .menu-frame.dashboard > .key-legend {
+  order: 1;
+  margin: auto calc(-1 * (var(--safe-right) + 16px)) calc(-1 * (var(--safe-bottom) + 16px)) calc(-1 * (var(--safe-left) + 16px));
+  padding: 8px calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 16px);
+  background: var(--bg);
+}
+html.layout-stacked .menu-frame > .sheet > .key-legend {
+  margin: auto 0 0;
+  padding: 8px 0 calc(8px + var(--safe-bottom));
+  background: var(--surface);
+}
+/* A choice with its own control on the screen is not in the bar too: the tab strips (League, roster)
+   in both input modes; in touch mode, Enter where a tap on the row does it. */
+html.layout-stacked .league-frame > .key-legend > [data-key="1"],
+html.layout-stacked .franchise-roster-frame > .key-legend > [data-key="1"],
+html.layout-stacked.input-touch .franchise-roster-frame > .key-legend > [data-key="Enter"],
+html.layout-stacked.input-touch .trade-frame > .key-legend > [data-key="Enter"],
+html.layout-stacked.input-touch .partner-panel > .key-legend > [data-key="Enter"],
+html.layout-stacked.input-touch .rows-split > .sheet > .key-legend > [data-key="Enter"] {
+  display: none;
+}
+
+/* Tab strips: 44 px, sharing the width; a strip too wide for one line takes a second, never a scroll. */
+html.layout-stacked .main-menu .tabs {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+html.layout-stacked .main-menu .tab {
+  flex: 1 1 auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 4px;
+  white-space: normal;
+}
+/* phoneFit.ts fitTabs reads each tab's own width in one line, as if selected. */
+html.layout-stacked .main-menu .tabs.measuring > .tab {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+/* Dense tables: 44 px rows in touch mode, 32 with a mouse, both growing with the text; dropped columns
+   (.drop), then two lines a row (.lines): the name with its place or position, then "label value"
+   pairs; a game's two lines are its two teams (.lines.game). denseTable.ts. */
+html.layout-stacked .main-menu table.dense:not(.lines) tbody tr {
+  height: max(32px, var(--text-scale) * 32px);
+}
+html.layout-stacked.input-touch table.dense:not(.lines) tbody tr:not(.group) {
+  height: max(44px, var(--text-scale) * 32px);
+}
+html.layout-stacked .main-menu table.dense .num {
+  white-space: nowrap;
+}
+html.layout-stacked .main-menu table.dense .drop,
+html.layout-stacked .main-menu table.hub-table tr > :nth-child(n + 6) {
+  display: none;
+}
+html.layout-stacked .main-menu table.dense:not(.lines):not(.board-table) tr:not(.group) > :first-child {
+  padding-left: 12px;
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box),
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody {
+  display: block;
+  width: 100%;
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) thead {
+  display: none;
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  column-gap: 12px;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr.group {
+  padding-left: 0;
+  border-bottom: 0;
+  min-height: 0;
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > * {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .line-empty,
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .line-off,
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box).hub-table tbody tr > :nth-child(n + 6) {
+  display: none;
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box):not(.game) tbody tr:not(.group)::after {
+  content: "";
+  flex: 0 0 100%;
+  order: -1;
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .line-lead,
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .line-name {
+  order: -2;
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .line-lead {
+  color: var(--chalk-soft);
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .line-name {
+  max-width: none;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  font-size: calc(17px * var(--text-scale));
+}
+html.layout-stacked .main-menu table.lines:not(.keys):not(.box) tbody tr > .team.line-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+html.layout-stacked .main-menu table.lines tbody tr > [data-label]:not(.line-name):not(.line-lead)::before {
+  content: attr(data-label) " ";
+  color: var(--chalk-soft);
+  font-family: var(--font-ui);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+html.layout-stacked .main-menu table.roster.lines:not(.keys):not(.box) tbody tr.sel {
+  background: var(--select);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+html.layout-stacked .main-menu [inert] table.lines tbody tr.sel {
+  box-shadow: none;
+}
+/* A game: away over home, the scores in their own column, the status beside both. */
+html.layout-stacked .main-menu table.lines.game tbody tr:not(.group) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+html.layout-stacked .main-menu table.lines.game tr:not(.group) > :nth-child(1) {
+  grid-area: 1 / 1;
+}
+html.layout-stacked .main-menu table.lines.game tr:not(.group) > :nth-child(2) {
+  grid-area: 1 / 2;
+  text-align: right;
+}
+html.layout-stacked .main-menu table.week-table.lines.game tr > :nth-child(3),
+html.layout-stacked .main-menu table.bracket-table.lines.game tr:not(.group) > :nth-child(4) {
+  grid-area: 2 / 1;
+}
+html.layout-stacked .main-menu table.week-table.lines.game tr > :nth-child(4),
+html.layout-stacked .main-menu table.bracket-table.lines.game tr:not(.group) > :nth-child(5) {
+  grid-area: 2 / 2;
+  text-align: right;
+}
+html.layout-stacked .main-menu table.week-table.lines.game tr > :nth-child(5) {
+  grid-area: 1 / 3 / 3;
+}
+html.layout-stacked .main-menu table.bracket-table.lines.game tr > .at {
+  display: none;
+}
+html.layout-stacked .main-menu table.bracket-table.lines.game tr.bye > .at {
+  display: block;
+  grid-area: 1 / 2;
+}
+html.layout-stacked .main-menu table.week-table.lines.game tr > :nth-child(3)::before,
+html.layout-stacked .main-menu table.bracket-table.lines.game tr:not(.bye):not(.champion):not(.group) > :nth-child(4)::before {
+  content: "at ";
+  color: var(--chalk-soft);
+}
+/* At 200% text the status goes under its game and "at" goes, so a nickname has the line and never breaks
+   mid-word; on the narrowest phones it also gives up a little size. */
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > :nth-child(5) {
+  grid-area: 3 / 1 / auto / 3;
+  text-align: left;
+}
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > :nth-child(3)::before {
+  content: none;
+}
+html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.game tr > .team {
+  font-size: min(calc(17px * var(--text-scale)), calc(var(--layout-w) * 0.075));
+}
+@media (max-width: 359px) {
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > :nth-child(5) {
+    grid-area: 3 / 1 / auto / 3;
+    text-align: left;
+  }
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > :nth-child(3)::before {
+    content: none;
+  }
+  html.layout-stacked[style*="--text-scale: 1.5"] .main-menu table.week-table.lines.game tr > .team {
+    font-size: min(calc(17px * var(--text-scale)), calc(var(--layout-w) * 0.075));
+  }
+}
+
+/* Overlays (the draft and Franchise menus, the log, Compare teams, Trade with): sheets from the bottom,
+   as over a game (Decision 10). One scroller, the sheet; its rows or bar pinned at its bottom. */
+html.layout-stacked .draft-overlay {
+  z-index: 2;
+  align-items: flex-end;
+  padding: 0;
+}
+html.layout-stacked .draft-overlay > .draft-overlay-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(var(--layout-h) - var(--safe-top) - 24px);
+  padding: 16px calc(var(--safe-right) + 16px) 0 calc(var(--safe-left) + 16px);
+  border-width: 1px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+html.layout-stacked .draft-overlay-panel > * {
+  flex: none;
+}
+html.layout-stacked .draft-overlay-panel > .rows {
+  order: 1;
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  background: var(--overlay);
+  padding-bottom: calc(8px + var(--safe-bottom));
+}
+html.layout-stacked .draft-overlay-panel > .rows.follow {
+  position: static;
+}
+html.layout-stacked .main-menu .draft-overlay-panel > .key-legend {
+  margin: 8px 0 0;
+  padding: 8px 0 calc(8px + var(--safe-bottom));
+  background: var(--overlay);
+}
+html.layout-stacked .compare-scroll,
+html.layout-stacked .log-scroll,
+html.layout-stacked .roster-scroll {
+  max-height: none;
+  overflow: visible;
+}
+html.layout-stacked .main-menu table.dense thead th {
+  position: static;
+}
+html.layout-stacked .compare-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+html.layout-stacked .board-head {
+  flex-wrap: wrap;
+}
+html.layout-short .compare-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* The card's plate is a graphic, as the face-off band is: its name follows the text size up to 125%. */
+html.layout-stacked .card-split .card-head .name {
+  font-size: calc(28px * min(var(--text-scale), 1.25));
+}
+
+/* F3 and F4 sideways (screen table, "Rows right"): the title at the left, the sheet of rows at the right. */
+html.layout-short .menu-frame.rows-split,
+html.layout-short .menu-frame.card-split {
+  max-width: none;
+}
+html.layout-short .menu-frame.rows-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  column-gap: 16px;
+  align-content: stretch;
+  padding-top: calc(var(--safe-top) + 16px);
+}
+html.layout-short .menu-frame.rows-split > .sheet {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  padding: 8px 16px;
+}
+html.layout-stacked .rows-split .team-pick {
+  display: block;
+}
+html.layout-stacked .rows-split .team-list {
+  width: 100%;
+}
+html.layout-stacked .rows-split .team-list .team-name {
+  padding-right: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html.layout-stacked.input-touch .rows-split .team-list tr:not(.group) {
+  height: 44px;
+}
+/* The franchise player card sideways: the card at the left, its rows at the right. */
+html.layout-short .menu-frame.card-split > .sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+}
+html.layout-short .menu-frame.card-split > .sheet > .rows {
+  margin-top: 0;
+}
+html.layout-short .menu-frame.card-split > .sheet > .status {
+  grid-column: 2;
+}
+
+/* The draft room upright: the bug's row, Position and Sort, the digest and needs, the board, the
+   tapped player's sheet, the status line, the bar. The board takes the height that is left and scrolls
+   inside itself; when four rows of it don't fit, the room grows and the screen scrolls. */
+html.layout-stacked .menu-frame.phone-room {
+  height: auto;
+  gap: 6px;
+  padding-top: calc(var(--safe-top) + 8px);
+}
+html.layout-stacked .menu-frame.phone-room > .draft-band {
+  display: flex;
+  gap: 6px;
+  min-height: 48px;
+}
+html.layout-stacked .phone-room > .draft-band.own-line {
+  flex-wrap: wrap;
+}
+html.layout-stacked .phone-room .draft-bug {
+  flex: 1 1 0;
+  min-width: 0;
+}
+html.layout-stacked .phone-room > .draft-band.own-line > .draft-bug,
+html.layout-stacked .phone-room > .draft-band.own-line > .room-btns {
+  flex: 1 0 100%;
+}
+html.layout-stacked .phone-room .draft-bug > .cell {
+  flex: 1 0 auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+html.layout-stacked .room-btns {
+  display: flex;
+  gap: 6px;
+}
+html.layout-stacked .own-line > .room-btns > .legend-key {
+  flex: 1 1 0;
+}
+html.layout-stacked .phone-room .dbug-name .code,
+html.layout-stacked .phone-room.bug-5 .dbug-name .nick,
+html.layout-stacked .phone-room.bug-1 .dbug-of,
+html.layout-stacked .phone-room.bug-2 .dbug-away,
+html.layout-stacked .phone-room.bug-4 .dbug-next,
+html.layout-stacked .phone-room:not(.bug-4) .draft-next {
+  display: none;
+}
+html.layout-stacked .phone-room.bug-5 .dbug-name .code {
+  display: inline;
+}
+html.layout-stacked .phone-room.bug-3 .dbug-name {
+  font-size: calc(16px * var(--bar-scale));
+}
+html.layout-stacked .phone-room.bug-6 .draft-bug {
+  --bar-scale: min(var(--text-scale), 1);
+}
+html.layout-stacked .room-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+html.layout-stacked .room-info > p {
+  margin: 0;
+}
+html.layout-stacked .room-info > p:empty {
+  display: none;
+}
+html.layout-stacked .room-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+html.layout-stacked .room-position {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+html.layout-stacked .room-position-name {
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 600;
+  text-align: center;
+}
+html.layout-stacked .room-sort {
+  flex: 1 1 auto;
+}
+html.layout-stacked .menu-frame.phone-room > .draft-board {
+  flex: 1 0 auto;
+  padding: 4px 8px;
+}
+html.layout-stacked .phone-room .board-scroll {
+  flex: 1 0 0;
+  min-height: 200px;
+}
+html.layout-stacked .main-menu .phone-room .board-scroll thead th {
+  position: sticky;
+}
+html.layout-stacked .main-menu .phone-room .board-table th,
+html.layout-stacked .main-menu .phone-room .board-table td {
+  padding-right: 10px;
+}
+html.layout-stacked .phone-room .board-table .use {
+  width: auto;
+  white-space: nowrap;
+}
+html.layout-stacked .phone-room .board-table .name {
+  width: 100%;
+}
+html.layout-stacked .phone-room .board-table.no-rank tr > :first-child,
+html.layout-stacked .phone-room .board-table.no-use .use {
+  display: none;
+}
+/* The selected line's gold bar stays at the line's edge when its rank is not shown. */
+html.layout-stacked .phone-room .roster.no-rank tr.sel > .mark {
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+/* The diamond alone (screen table, "target diamond"); the word is cut off, still read by screen readers. */
+html.layout-stacked .phone-room .board-table .target-mark {
+  width: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+html.layout-stacked .phone-room .board-table .target-mark > .diamond {
+  flex: none;
+}
+/* The mark column is always there, so a target added moves no name. */
+html.layout-stacked .phone-room .board-table td.mark {
+  min-width: 26px;
+}
+html.layout-stacked .main-menu .phone-room .board-table.lines td.num,
+html.layout-stacked .main-menu .phone-room .board-table.lines td.mark,
+html.layout-stacked .main-menu .phone-room .board-table.lines td.name {
+  order: -2;
+}
+html.layout-stacked .main-menu .phone-room .board-table.lines td.mark {
+  min-width: 16px;
+}
+html.layout-stacked .main-menu .phone-room .board-table.lines td.name {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: none;
+  white-space: normal;
+}
+html.layout-stacked .main-menu .phone-room .board-table.lines td.name ~ td.num {
+  order: 0;
+}
+html.layout-stacked .main-menu .phone-room .board-table.lines td.name ~ td.num::before {
+  content: "OVR ";
+  color: var(--chalk-soft);
+}
+html.layout-stacked .main-menu .phone-room .board-table.lines td.name ~ td.num ~ td.num::before {
+  content: var(--sort-label);
+}
+html.layout-stacked .phone-room > .status,
+html.layout-stacked .phone-room > .draft-status {
+  margin: 0;
+}
+html.layout-stacked .room-detail {
+  position: sticky;
+  bottom: var(--legend-clear, 0px);
+  z-index: 1;
+  max-height: calc(0.42 * var(--layout-h));
+  overflow-y: auto;
+  padding: 8px 12px;
+  background: var(--overlay);
+  border-top: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+html.layout-stacked .room-detail > .draft-detail {
+  overflow: visible;
+  max-height: none;
+}
+html.layout-stacked .main-menu .detail-shut {
+  float: right;
+  position: sticky;
+  top: 0;
+  background: var(--overlay);
+  border: 1px solid var(--hairline-strong);
+}
+/* The draft bar never changes shape (M4): Target holds its diamond's room, and Draft is as wide as the
+   longest surname and two lines tall, whoever is highlighted. */
+html.layout-stacked .main-menu .room-actions > .legend-key {
+  padding: 6px 8px;
+}
+html.layout-stacked .main-menu .room-actions > [data-key="Enter"] {
+  flex: 1 1 8.8em;
+  min-width: 8.8em;
+  min-height: calc(2lh + 12px);
+  font-weight: 600;
+}
+html.layout-stacked .room-actions .diamond.none {
+  visibility: hidden;
+}
+/* Sideways (screen table): the board at the right with the bar under it, the rest at the left; the
+   tapped player's sheet covers the left side, so the board stays in view. */
+html.layout-short .menu-frame.phone-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+html.layout-short .menu-frame.phone-room > * {
+  grid-column: 1;
+}
+html.layout-short .menu-frame.phone-room > .draft-band {
+  grid-area: 1 / 1 / 2 / 3;
+}
+html.layout-short .menu-frame.phone-room > .room-info,
+html.layout-short .menu-frame.phone-room > .room-detail {
+  grid-row: 2;
+}
+html.layout-short .menu-frame.phone-room > .room-detail {
+  position: relative;
+  bottom: auto;
+  align-self: stretch;
+  max-height: none;
+  height: 0;
+  min-height: 100%;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline-strong);
+}
+html.layout-short .menu-frame.phone-room > .draft-board {
+  grid-area: 2 / 2;
+}
+html.layout-short .phone-room .board-scroll {
+  min-height: 132px;
+}
+html.layout-short .menu-frame.phone-room > .status,
+html.layout-short .menu-frame.phone-room > .draft-status {
+  grid-row: 3;
+}
+html.layout-short .menu-frame.phone-room > .key-legend {
+  grid-area: 3 / 2;
+  margin-left: 0;
+  padding-left: 0;
+}
+
+/* The "You" tag clears the name it follows. */
+html.layout-stacked .main-menu table.dense tr > * > .you {
+  margin-left: 6px;
+}
+html.layout-stacked .main-menu table.dense tr > .line-name > .you {
+  margin-left: 0;
+}
+/* A game's lines: a team's name is never split or broken from its swatch. When one doesn't fit
+   (denseTable.ts fitGames), the "You" tag goes under it, then the status under both teams, then the
+   whole table shows codes; a screen reader still hears the nickname. */
+html.layout-stacked .main-menu table.lines.game tbody tr > .team {
+  white-space: nowrap;
+}
+html.layout-stacked .main-menu table.lines.game.tag-under tr > .team > .you {
+  display: block;
+  width: fit-content;
+}
+html.layout-stacked .main-menu table.lines.game.status-under tr > .game-status {
+  grid-area: 3 / 1 / 4 / -1;
+}
+html.layout-stacked .main-menu table.lines.game.codes .nick {
+  display: inline-block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The league: its view line close to its table; sideways the title and the tabs share a line, so the
+   table starts in the window. */
+html.layout-stacked .league-frame > .tabs,
+html.layout-stacked .league-frame > .board-head {
+  margin-bottom: 8px;
+}
+html.layout-short .menu-frame.league-frame {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  column-gap: 16px;
+  align-items: center;
+  padding-top: calc(var(--safe-top) + 8px);
+}
+html.layout-short .menu-frame.league-frame > * {
+  grid-column: 1 / -1;
+}
+html.layout-short .menu-frame.league-frame > .menu-title {
+  grid-column: 1;
+  margin: 0;
+}
+html.layout-short .menu-frame.league-frame > .tabs {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+}
+
+/* The hub: the header, the band at 140 px, the table above the rows at the bottom; sideways the table
+   and the rows side by side (screen table, Hub). */
+html.layout-stacked .hub-head {
+  margin-bottom: 12px;
+}
+html.layout-stacked .hub-week {
+  margin-left: 0;
+}
+html.layout-stacked .hub-band {
+  margin-bottom: 12px;
+}
+html.layout-stacked .hub-sheet {
+  padding: 8px;
+}
+html.layout-stacked .hub-frame .faceoff {
+  --fo-h: 140px;
+}
+html.layout-stacked .hub-frame .fo-half,
+html.layout-stacked .week-frame .fo-half {
+  padding: 16px;
+}
+html.layout-stacked .hub-frame .fo-words,
+html.layout-stacked .week-frame .fo-words {
+  overflow: visible;
+}
+html.layout-stacked .fo-record {
+  white-space: nowrap;
+}
+html.layout-stacked .hub-cols {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  flex: 1 0 auto;
+}
+html.layout-short .hub-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+html.layout-stacked .hub-rows > .rows {
+  margin: 0;
+}
+html.layout-stacked .main-menu .menu-frame.dashboard table.dense:not(.recap-table) {
+  width: 100%;
+}
+
+/* Week results: the band at 120 px (faceoff.ts grows it when the words need more), the pill no wider
+   than the VS disc it stands in for, so no word meets it. */
+html.layout-stacked .faceoff.week-hero {
+  --fo-h: 120px;
+}
+html.layout-stacked .week-hero .fo-score {
+  font-size: calc(56px * min(var(--text-scale), 1.25));
+}
+html.layout-stacked .week-hero .fo-vs.final {
+  max-width: 64px;
+  padding: 6px 8px;
+  font-size: calc(15px * min(var(--text-scale), 1.25));
+  line-height: 1;
+  text-align: center;
+}
+html.layout-stacked .week-progress {
+  margin-left: 0;
+}
+
+/* The recap and rosters: the block across the width, the unit averages on one line each, no bar. */
+html.layout-stacked .recap-head {
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+html.layout-stacked .hub-title > .hub-record {
+  white-space: nowrap;
+}
+html.layout-stacked .recap-block,
+html.layout-stacked .roster-block {
+  max-width: 100%;
+  padding: 12px 16px;
+}
+html.layout-stacked .recap-block .fo-name,
+html.layout-stacked .roster-block .fo-name {
+  font-size: calc(44px * min(var(--text-scale), 1.25));
+}
+html.layout-stacked .recap-unit {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+html.layout-stacked .recap-bar {
+  display: none;
+}
+/* The big average and its words share a line only where both fit; a unit's name may take two. */
+html.layout-stacked .recap-avg {
+  line-height: 1.4;
+}
+html.layout-stacked .recap-avg > .big-num {
+  display: inline-block;
+}
+html.layout-stacked .recap-unit-label {
+  overflow-wrap: anywhere;
+}
+/* The player's bars, on his card and in his sheet: the bar gives way to the words at large text. */
+html.layout-stacked .card-split .bar,
+html.layout-stacked .room-detail .bar {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr) 3ch;
+}
+html.layout-stacked .card-split .bar-label,
+html.layout-stacked .room-detail .bar-label {
+  overflow-wrap: anywhere;
+}
+html.layout-stacked .labels-over > .bar {
+  grid-template-columns: minmax(0, 1fr) 3ch;
+}
+html.layout-stacked .labels-over > .bar > .bar-label {
+  grid-column: 1 / -1;
+}
+html.layout-short .menu-frame.draft-recap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  column-gap: 16px;
+  align-content: start;
+}
+html.layout-short .menu-frame.draft-recap > * {
+  grid-column: 1;
+}
+html.layout-short .menu-frame.draft-recap > .sheet {
+  grid-column: 2;
+  grid-row: 1 / span 8;
+  align-self: start;
+}
+
+/* The champion: the block across the width; sideways the block at the left, the rows at the right. */
+html.layout-stacked .champion-block .fo-name {
+  font-size: calc(44px * min(var(--text-scale), 1.25));
+}
+html.layout-short .menu-frame.champion-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  align-content: start;
+}
+html.layout-short .menu-frame.champion-frame > .menu-title {
+  grid-column: 1 / -1;
+}
+html.layout-short .menu-frame.champion-frame > .rows {
+  grid-area: 2 / 2 / span 2;
+  margin: 0;
+}
+
+/* Trade: the offer's sides, one roster at a time in the page's own scroll, Propose in the pinned bar. */
+html.layout-stacked .main-menu .legend-key.trade-partner {
+  flex-wrap: wrap;
+  align-self: stretch;
+  justify-content: flex-start;
+  margin: 8px 0 0;
+  text-align: left;
+}
+html.layout-stacked .trade-partner .trade-partner-name {
+  white-space: normal;
+}
+html.layout-stacked .trade-deadline {
+  margin-left: 0;
+}
+html.layout-stacked .trade-offer {
+  grid-template-columns: minmax(0, 1fr);
+}
+html.layout-stacked .trade-offer-side.get {
+  text-align: left;
+}
+html.layout-stacked .trade-offer-list li {
+  white-space: normal;
+}
+html.layout-stacked .meter-row {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+html.layout-stacked .meter-row > .meter-bar {
+  grid-column: 3;
+}
+html.layout-stacked .meter-row > .meter-word {
+  grid-column: 3;
+  grid-row: 2;
+}
+html.layout-stacked .meter-row > .meter-team:last-child {
+  grid-column: 1 / 3;
+  grid-row: 2;
+}
+html.layout-stacked .menu-frame.trade-frame > .trade-sheet {
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+}
+html.layout-stacked .trade-side {
+  padding: 8px 12px;
+}
+html.layout-stacked .trade-scroll {
+  flex: none;
+  overflow: visible;
+}
+html.layout-stacked .trade-help {
+  margin-top: 8px;
+}
+html.layout-stacked .room-actions > [data-key="Enter"],
+html.layout-stacked .trade-frame > .key-legend > [data-key="Space"],
+html.layout-stacked .week-frame > .key-legend > [data-key="Space"] {
+  background: var(--select);
+}
+/* An upright phone's roster has no Depth. "In" holds its place on every line, and each name the width
+   it has in bold, so adding a player moves nothing. */
+html.layout-stacked .trade-table .offer-in {
+  font-weight: 600;
+}
+html.layout-stacked .trade-table .offer-in.none {
+  visibility: hidden;
+}
+html.layout-stacked .main-menu table.trade-table td.offer {
+  width: 1%;
+  white-space: nowrap;
+}
+html.layout-stacked .trade-table td.name::after {
+  content: attr(data-name);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+/* A roster's names stay on one line, so its columns drop in order (denseTable.ts) before it takes two. */
+html.layout-stacked .main-menu table.franchise-roster:not(.lines) .name {
+  white-space: nowrap;
+}
+
+/* Menu and sheet rows in touch mode give up the hidden key hint's space, as the call tiles do. The main
+   menu keeps its own (CL41: no state changes a size on its sheet). */
+html.layout-stacked.input-touch .panel .rows:not(.tiles) > .row > .key,
+html.layout-stacked.input-touch .menu-frame:not(.splash) .rows > .row > .key,
+html.layout-stacked.input-touch .draft-overlay .rows > .row > .key {
+  display: none;
+}
+
+html.layout-stacked.input-touch .panel .rows.notes-under > .row,
+html.layout-stacked.input-touch .menu-frame:not(.splash) .rows.notes-under > .row,
+html.layout-stacked.input-touch .draft-overlay .rows.notes-under > .row {
+  column-gap: 0;
+}
+
+/* Its three buttons share the width, so none is cut at 320 and 200% text. */
+html.layout-stacked .mark-card > .card-foot > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 4px;
+}
+/* The in-game player card: its header follows the text size up to 125%, as the franchise card's name does. */
+html.layout-stacked .mark-card .card-head .name {
+  font-size: calc(28px * min(var(--text-scale), 1.25));
+}
+/* The rest of the band too (M5), so the ratings get the room. */
+html.layout-stacked .mark-card .card-head {
+  font-size: calc(15px * min(var(--text-scale), 1.25));
+}
+
+/* Final's disc says so (week results' pill, at the same size). */
+html.layout-stacked .faceoff .fo-vs.final {
+  width: auto;
+  height: auto;
+  max-width: 64px;
+  margin: 0;
+  padding: 6px 8px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-pill);
+  font-size: calc(15px * min(var(--text-scale), 1.25));
+  line-height: 1;
+  text-align: center;
+}
+/* The result line close under the line score, whole above the rows at 390x664. */
+html.layout-stacked .panel .verdict {
+  margin: -12px 0 12px;
+}
+/* Upright, a man who is out says so under his name, since the trade table has no Depth. */
+html.layout-stacked .trade-hurt {
+  display: block;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 400;
+  color: var(--chalk-soft);
 }

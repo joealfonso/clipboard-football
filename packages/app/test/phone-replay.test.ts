@@ -23,7 +23,7 @@ import { REPLAY_MODE, replayPanelEstimate, settleT, trackShare } from "../src/ui
 import { PHONE_GLYPH, PHONE_SCRUB_LABEL, ScrubBar } from "../src/ui/scrubbar";
 import { at, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
 import { appHarness, FakeEl, installFakeDom, TEMPLATES } from "./fake-dom";
-import { simGame } from "./sim-games";
+import { simCurrentGame as simGame } from "./sim-games";
 import { prepared } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
@@ -328,7 +328,7 @@ describe("PH22: the record rebuilt on resume is the one the live session kept (s
     for (const s of await liveGame(1)) {
       const prev = [...s.events.slice(0, s.events.indexOf(s.last))].reverse();
       const stop = prev.findIndex((e) => e.t === "play");
-      const runoff = (stop < 0 ? prev : prev.slice(0, stop)).reduce((a, e) => a + (e.t === "runoff" ? e.seconds : 0), 0);
+      const runoff = (stop < 0 ? prev : prev.slice(0, stop)).reduce((a, e) => a + (e.t === "runoff" && e.after.period === e.before.period ? e.before.clock - e.after.clock : 0), 0);
       const isTry = s.last.play.kind === "extraPoint" || (s.last.play.kind === "noPlay" && s.last.offense.call === "extraPoint");
       if (isTry || s.last.penalty !== null) continue;
       const human = s.last.before.possession === simGame(1).human ? "offense" : "defense";
@@ -382,9 +382,10 @@ describe("the save's replay hint in the worker: optional, validated, handed back
     return sent;
   };
 
-  it("the schema version is unchanged and a save without the hint resumes as before", () => {
-    expect(SAVE_SCHEMA_VERSION).toBe(6);
-    expect(checkSave(base, base.dataHash, base.codeHash).ok).toBe(true);
+  it("the hint is no part of the schema version and a save without it resumes as before", () => {
+    // 7 since coachStyles.
+    expect(SAVE_SCHEMA_VERSION).toBe(7);
+    expect(checkSave(base, base.dataHash, base.codeHash, base.coachStyles).ok).toBe(true);
     const step = resume(base).find((m) => m.t === "step");
     expect(step).toBeDefined();
     expect((step as Extract<FromWorker, { t: "step" }>).save.replay).toBeUndefined();
@@ -398,7 +399,7 @@ describe("the save's replay hint in the worker: optional, validated, handed back
 
   it("a hint that fails the schema is dropped, never a damaged save", () => {
     for (const bad of [{ ...hint, runoffSeconds: -1 }, { ...hint, ownStart: "late" }, { ...hint, extra: 1 }, "x"]) {
-      const c = checkSave({ ...base, replay: bad }, base.dataHash, base.codeHash);
+      const c = checkSave({ ...base, replay: bad }, base.dataHash, base.codeHash, base.coachStyles);
       expect(c.ok).toBe(true);
       if (c.ok) expect(c.save.replay).toBeUndefined();
       const step = resume({ ...base, replay: bad }).find((m) => m.t === "step") as Extract<FromWorker, { t: "step" }>;

@@ -1,0 +1,214 @@
+{
+ "schemaVersion": 1,
+ "checkSha256": "e3d4427e075596bbeaed64ad0b92a302716c82453b512b3d7de749ca45d2acca",
+ "dataSha256": {
+  "data/coach/staff.json": "39568f376646d4056afdab4a9677543bcb38da8155c724dc61fe5c09b3dd70cc",
+  "data/recommend/config.json": "5a8fec0254a95d23d4f5188498aa16e4222a5d62fb4f26a8c69246e14897c16d",
+  "data/recommend/reasons.json": "33224ebb6590b2907a2dbafc5a3342cc37828f02422c7d5e44c0c765038d1530"
+ },
+ "leagueSeed": 2026,
+ "medianRating": 65,
+ "seconds": 2677,
+ "jobs": 4,
+ "machine": "linux x64, Intel(R) Xeon(R) Processor @ 2.10GHz, Node v22.24.0",
+ "difference": {
+  "n": 2000,
+  "sum": 8252,
+  "sumSquares": 790722
+ },
+ "arms": [
+  {
+   "rating": 30,
+   "margin": {
+    "n": 4000,
+    "sum": 14709,
+    "sumSquares": 1113077
+   }
+  },
+  {
+   "rating": 65,
+   "margin": {
+    "n": 4000,
+    "sum": 18335,
+    "sumSquares": 1263159
+   }
+  },
+  {
+   "rating": 95,
+   "margin": {
+    "n": 4000,
+    "sum": 17409,
+    "sumSquares": 1303757
+   }
+  }
+ ],
+ "steps": [
+  {
+   "from": 30,
+   "to": 65,
+   "change": {
+    "n": 4000,
+    "sum": 3626,
+    "sumSquares": 1016426
+   }
+  },
+  {
+   "from": 30,
+   "to": 95,
+   "change": {
+    "n": 4000,
+    "sum": 2700,
+    "sumSquares": 1175810
+   }
+  },
+  {
+   "from": 65,
+   "to": 95,
+   "change": {
+    "n": 4000,
+    "sum": -926,
+    "sumSquares": 993970
+   }
+  }
+ ],
+ "faults": {
+  "games": 16000,
+  "answers": 2863301,
+  "rejected": 0,
+  "simError": 0,
+  "cannotFieldUnit": 0,
+  "examples": []
+ },
+ "counts": {
+  "average": {
+   "answers": 351909,
+   "games": 2000,
+   "points": 42867,
+   "punts": 8512,
+   "fieldGoalTries": 3699,
+   "twoPointTries": 348,
+   "turnovers": 2251,
+   "sacksTaken": 5405,
+   "timeouts": 6659,
+   "calls.1": 57918,
+   "passes.1": 29080,
+   "calls.2": 44548,
+   "passes.2": 27493,
+   "calls.3": 28404,
+   "passes.3": 23592,
+   "fourthDowns": 15782,
+   "calls.4": 3346,
+   "passes.4": 2463,
+   "fourthDownGo": 3346
+  },
+  "recommendation": {
+   "answers": 358468,
+   "advised": 329664,
+   "reason.offense.personnel": 67770,
+   "reason.try.situation": 5823,
+   "reason.defense.personnel": 75056,
+   "reason.kickOrGo.situation": 27909,
+   "reason.defense.matchup": 27605,
+   "reason.defense.situation": 33232,
+   "reason.clock.timeoutShare": 3251,
+   "reason.clock.tempoWindow": 2175,
+   "games": 2000,
+   "points": 52040,
+   "punts": 6737,
+   "fieldGoalTries": 4011,
+   "twoPointTries": 50,
+   "turnovers": 2413,
+   "sacksTaken": 6704,
+   "timeouts": 3307,
+   "calls.1": 62625,
+   "passes.1": 39096,
+   "calls.2": 46878,
+   "passes.2": 37576,
+   "calls.3": 28170,
+   "passes.3": 25804,
+   "fourthDowns": 15312,
+   "reason.offense.matchup": 42758,
+   "reason.offense.situation": 12012,
+   "reason.kickOrGo.expectedPoints": 3058,
+   "reason.clock.kneelShare": 456,
+   "calls.4": 4323,
+   "fourthDownGo": 4323,
+   "passes.4": 3156,
+   "reason.clock.kneelOut": 1005,
+   "reason.try.lateChart": 160,
+   "reason.clock.spikeShare": 14
+  }
+ },
+ "slice": [
+  {
+   "seed": 3000001,
+   "digests": {
+    "average": "7bb622bfc234f473a3b53abb2772b4995b742e417a517d6994a61e684ad0cf76",
+    "recommendation": "e20ee9beace87764ecb229d6dc857af74dd49b8f19b174d2f5cf6e779924a1fe"
+   }
+  },
+  {
+   "seed": 3000002,
+   "digests": {
+    "average": "bc1c5ae85622dd996f84a2dfb6ff2ddda9bf5870f42b652361f000c7a8ad9f19",
+    "recommendation": "52913490d21eb1c59742b6885dbfe644ef49e13ef3cdfd4fc032acc6123158e4"
+   }
+  },
+  {
+   "seed": 3000003,
+   "digests": {
+    "average": "dd15d43a976dc6cdb1a5f52b54ad9ca7098df233b3d440ff06af8efe4252686d",
+    "recommendation": "8d2ae80317570b3f9051369ae148f165f5f4dfdbbde8f33cf02ba164d41207f0"
+   }
+  },
+  {
+   "seed": 3000004,
+   "digests": {
+    "average": "3902cdd492d2781257908b00c7b66230e8b12a8baa37b9d87d865d0daac38aa2",
+    "recommendation": "c98af2aaab1152db5f25ee974687261512fd41f619085291ac843b66c82d59d8"
+   }
+  },
+  {
+   "seed": 3000005,
+   "digests": {
+    "average": "3a48affe3fe22d928bd6b0940ca55109fde3e196a08a9d0bcf97f12641a962f3",
+    "recommendation": "e79a786745111019fe01d78440cf582298ff6e436d4a15d829f57f4f2e6f294b"
+   }
+  },
+  {
+   "seed": 3000006,
+   "digests": {
+    "average": "74ab12e02a283786ea288a29afa432853c121d56b4d7afd28b6b5ca219cbebe7",
+    "recommendation": "7cf576531ddea4d9569d44159f526c0a132cf8732eefac684a5e1bf372760513"
+   }
+  },
+  {
+   "seed": 3000007,
+   "digests": {
+    "average": "948156debba7a44e267271c05871b932a8b6287401259b8309263902608405d4",
+    "recommendation": "96cbdd94a73b341808f98d38e20a99f8d5eb56035d92b3be63fe8987ac553ff9"
+   }
+  },
+  {
+   "seed": 3000008,
+   "digests": {
+    "average": "7acc65dddcaa1738efb0f2e0a81988d60ee538c498f77a8a93f5a64e22853853",
+    "recommendation": "4016dd6b3abec8522a2fc4fa70ae09001ceebdf029db38427d1c97b7f7cac03e"
+   }
+  },
+  {
+   "seed": 3000009,
+   "digests": {
+    "average": "d8832349d2b79ad1c6be9a851f625b836a8d5ba4aa0a5e792a9d27320927d009",
+    "recommendation": "d72d9a802cafdbe8b68f67b5e929d3eb61b1f617aaa9037f51235c0a57bf8f73"
+   }
+  },
+  {
+   "seed": 3000010,
+   "digests": {
+    "average": "e23ceaa835140c89cbf76fef786175aa138b84e7c7fcd205c4a1d03c631b40c1",
+    "recommendation": "8209a81596d1e68929401ded8779b0d268935792d665903316d2e56d51a4b28a"
+   }
+  }
+ ]
+}

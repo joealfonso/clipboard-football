@@ -5,6 +5,8 @@
 
 import type { AutoPickPreview, AutoPickReason, AvailablePlayer, DraftPickEntry, DraftRule, DraftUse, DraftView, FranchiseTeam, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
 import { ordinal } from "./franchiseMenu";
+import type { SpeedSetting } from "./screens";
+import { speedFactor } from "./speed";
 
 /** The tracker's fixed order (QB RB WR TE OL, DL LB CB S, K P) and the units it is spaced into. */
 export const DRAFT_POSITIONS: readonly Position[] = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"];
@@ -69,6 +71,11 @@ export function shortName(name: string): string {
 /** 1,696. */
 export function count(n: number): string {
   return n.toLocaleString("en-US");
+}
+
+/** "1,502 yds", "1 yd", "-1 yd". `unit` "yard" for the words said aloud. */
+export function yardsText(n: number, unit: "yd" | "yard" = "yd"): string {
+  return `${count(n)} ${unit}${Math.abs(n) === 1 ? "" : "s"}`;
 }
 
 /** One decimal, or the words for a missing average. */
@@ -218,8 +225,8 @@ export function blockedSentence(rule: DraftRule, position: Position): string {
 }
 
 /** Decision 6: the first Enter on an `extra` player: "You have 4 of 4 tight ends. Enter again to draft a 5th." */
-export function extraGuard(rule: { readonly position: Position; readonly count: number; readonly target: number }): string {
-  return `You have ${rule.count} of ${rule.target} ${positionPlural(rule.position)}. Enter again to draft a ${ordinal(rule.count + 1)}.`;
+export function extraGuard(rule: { readonly position: Position; readonly count: number; readonly target: number }, touch = false): string {
+  return `You have ${rule.count} of ${rule.target} ${positionPlural(rule.position)}. ${touch ? "Tap Draft again" : "Enter again"} to draft a ${ordinal(rule.count + 1)}.`;
 }
 
 /**
@@ -331,11 +338,11 @@ export function bugText(view: DraftView, at?: { readonly overallPick: number; re
 
 /**
  * Decision 4: each revealed pick shows for revealMs at 1x, shrunk so the whole beat never runs
- * longer than revealMaxMs; 2x halves both; Skip or reduced motion: no beat (0).
+ * longer than revealMaxMs, both divided by the speed step; Skip or reduced motion: no beat (0).
  */
-export function revealStep(picks: number, speed: "1x" | "2x" | "skip", reduced: boolean, motion: { readonly revealMs: number; readonly revealMaxMs: number }): number {
+export function revealStep(picks: number, speed: SpeedSetting, reduced: boolean, motion: { readonly revealMs: number; readonly revealMaxMs: number }): number {
   if (speed === "skip" || reduced || picks <= 0) return 0;
-  const k = speed === "2x" ? 2 : 1;
+  const k = speedFactor(speed);
   return Math.min(motion.revealMs / k, motion.revealMaxMs / k / picks);
 }
 
@@ -398,8 +405,8 @@ export function boardAnnouncement(tab: string, sortBy: string, n: number): strin
 }
 
 /** What an empty board under a tab says. All with only kickers and punters left (`specialistsLeft`) points to their tabs. */
-export function emptyBoardText(tab: string, specialistsLeft = false): string {
-  if (tab === "Targets") return "No targets yet. Press T on a player to mark him.";
+export function emptyBoardText(tab: string, specialistsLeft = false, touch = false): string {
+  if (tab === "Targets") return touch ? "No targets yet. Tap a player, then Target, to mark him." : "No targets yet. Press T on a player to mark him.";
   if (tab === "All") return specialistsLeft ? "Only kickers and punters are left. They're on the K and P tabs." : "No players left.";
   return `No ${positionPlural(tab as Position)} left.`;
 }

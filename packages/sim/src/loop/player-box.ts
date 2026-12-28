@@ -133,7 +133,12 @@ export function playerBoxScore(record: GameRecord, rules: RuleSet): PlayerBoxSco
         x.sacked++;
         x.sackYards += -y;
       }
-      if (parts.sacker !== undefined) defense(at(parts.sacker) as Lines).sacks++;
+      if (parts.sacker !== undefined) {
+        // The NFL credits every sack as a tackle too, strip-sacks included (docs/MODEL.md).
+        const x = defense(at(parts.sacker) as Lines);
+        x.sacks++;
+        x.tackles++;
+      }
     } else {
       // pass or spike: a pass attempt, as in the team box.
       const q = at(parts.passer);

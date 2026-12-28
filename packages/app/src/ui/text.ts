@@ -27,6 +27,8 @@ export interface TextCtx {
   readonly labels: Readonly<Record<string, string>>;
   readonly regulationPeriods: number;
   readonly endZoneYards: number;
+  /** A play line names the team whose half a yard line is in ("the Otters 33") instead of OWN or OPP: for a game with no human team. */
+  readonly yardLinesByTeam?: boolean;
 }
 
 export const other = (t: Team): Team => (t === "home" ? "away" : "home");
@@ -231,7 +233,7 @@ export function playTextRefs(ev: PlayEvent, ctx: TextCtx): RefText {
   const d = readDetail(play);
   const parts = d.participants ?? {};
   const P = (role: keyof typeof parts): string | undefined => (role === "foulers" ? undefined : playerRefOf(parts[role] as string | undefined, ctx));
-  const at = (spot: number): string => yardLineText(spot, off, ctx.human);
+  const at = (spot: number): string => (ctx.yardLinesByTeam === true && spot !== 50 ? `the ${nick(spot < 50 ? off : def, ctx)} ${spot < 50 ? spot : 100 - spot}` : yardLineText(spot, off, ctx.human));
   const tackled = (): string => {
     const t = P("tackler");
     return t === undefined ? "" : `, tackled by ${t}`;
@@ -627,4 +629,13 @@ export function catalogLabels(catalog: Catalog): Record<string, string> {
 /** The team's short name for the scoreboard. */
 export function abbrev(t: Pick<TeamText, "nickname">): string {
   return t.nickname.toUpperCase();
+}
+
+/**
+ * Text that reads as a sentence, which display type never sets in caps: it ends like one, or runs seven words or more.
+ * A name built from parts ("Same call: Under center, Play action pass") is a label at any length.
+ */
+export function isSentence(text: string): boolean {
+  const t = text.trim();
+  return /[.?!]$/.test(t) || (!/[:,]/.test(t) && t.split(/\s+/).length >= 7);
 }

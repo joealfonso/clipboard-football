@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "note": "Pre-registered gate for the win probability holdout (docs/specs/m3-win-probability.md, WP7). Values set by the lead on 2026-12-19 before any fit or holdout run (spec OQ1). Written before the first 2024-2025 run; its sha256 is in docs/DECISIONS.md ('Win probability gate pre-registered'). Do not change after that run. Predictions are the home team's win probability at the snap, clamped to the shipped clamp, on 2024-2025 regular-season scrimmage snaps; targets are the home result (win 1, tie 0.5, loss 0). Brier scores are unweighted means over snaps.",
+  "holdoutSeasons": [2024, 2025],
+  "calibration": {
+    "bins": 10,
+    "extremeBins": [0.01, 0.99],
+    "bootstrapReps": 1000,
+    "bootstrapSeed": 20261219,
+    "interval": 0.95,
+    "bootstrapUnit": "game"
+  },
+  "gate": {
+    "binMinGames": 100,
+    "binMaxGap": 0.04,
+    "brierBetterThanMarginTime": 0.002,
+    "brierWithinTraining": 0.010
+  },
+  "gateDefinitions": {
+    "bin": "Each of the ten equal-width bins and the bottom and top 1% bins with at least binMinGames distinct holdout games: the 95% bootstrap interval (resampled by game) of mean predicted minus actual win rate contains 0, or the absolute gap is at most binMaxGap.",
+    "brierBetterThanMarginTime": "Holdout Brier of the margin-and-time-only logistic (data/game/wp-config.json baseline.marginTime, fitted on the same 2016-2023 rows, weights and L2) minus the model's holdout Brier is at least this.",
+    "brierWithinTraining": "The absolute difference between the model's holdout Brier and its Brier on its own 2016-2023 training snaps is at most this."
+  },
+  "notGated": ["overtime", "phases", "logLoss", "nflfastR", "simDiagnostic"]
+}
