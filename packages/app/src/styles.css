@@ -4704,6 +4704,13 @@ hr.hairline {
   font-weight: 600;
   line-height: 1.25;
 }
+/* His game starts again from kickoff in this version (hub, Pregame): above the choices. */
+.restart-line {
+  margin: 16px 0;
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.4;
+}
 /* Rows on the stage, left; the division table (the one sheet) and its two lines, right. */
 .hub-cols {
   display: grid;
@@ -6120,6 +6127,18 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
 .note-line > .status > .part[data-part="hurt"] {
   color: var(--chalk);
 }
+/* Your quarterback's line (docs/specs/m5-qb-injury.md): the last result's own type (.result-short)
+   under it, or the note line's at 600 where a phone hides the last play. */
+.phone-last .qb-line {
+  margin-top: 4px;
+}
+.note-line .qb-line,
+.crumb-cell .qb-line {
+  font-weight: 600;
+}
+.panel:not(.phone-last-hidden) .qb-copy {
+  display: none;
+}
 .card-fact {
   margin: 4px 0;
 }
@@ -6192,6 +6211,8 @@ html.layout-stacked[style*="--text-scale: 2"] .lineups .legend-key.trade-partner
 /* Large text on a phone: the keys follow the list instead of covering half of it. */
 html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.lineups .key-legend,
 html.layout-stacked[style*="--text-scale: 2"] .menu-frame.lineups .key-legend,
+html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.on-leaders .key-legend,
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.on-leaders .key-legend,
 html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.week-health .key-legend,
 html.layout-stacked[style*="--text-scale: 2"] .menu-frame.week-health .key-legend {
   position: static;
@@ -6199,6 +6220,150 @@ html.layout-stacked[style*="--text-scale: 2"] .menu-frame.week-health .key-legen
 html.layout-stacked[style*="--text-scale: 1.5"] .lineups .row,
 html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
   flex-wrap: wrap;
+}
+
+/* ================================================================ season stats
+   docs/specs/m4-season-stats-screens.md: Leaders (each list under its own heading row, none fixed) and
+   Roster's stats view. One line a row, or two when it doesn't fit (denseTable.ts), never a dropped
+   column, on desktop too. */
+.main-menu table.leaders-table {
+  width: auto;
+}
+/* The selected row's gold bar clears the position beside it. */
+.main-menu table.franchise-roster:not(.lines) tr > :first-child {
+  padding-left: 14px;
+}
+.main-menu table.dense .team > .you {
+  margin-left: 6px;
+}
+.main-menu .stat-table .name,
+.main-menu .stat-table .depth {
+  white-space: nowrap;
+}
+.leaders-table tr.mine > *,
+.leaders-table .ranked {
+  font-weight: 600;
+}
+.main-menu .leaders-table .list-head > * {
+  border-top: 0;
+  padding-bottom: 4px;
+  text-align: left;
+  vertical-align: bottom;
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+}
+/* The list's name and the column it is ranked by stand out from the rest of its heading. */
+.main-menu .leaders-table .list-head > :is(.list-name, .ranked) {
+  font-weight: 600;
+}
+.main-menu .leaders-table .list-head > .num {
+  text-align: right;
+}
+.main-menu .leaders-table .list-head > .list-name {
+  letter-spacing: 0.02em;
+}
+.main-menu .leaders-table tbody + tbody > .list-head > * {
+  border-top: 1px solid var(--hairline);
+  padding-top: 16px;
+}
+.main-menu .leaders-table .list-note > * {
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+}
+/* His words wrap inside their column; a column under 16em gives every row its two lines. */
+.main-menu .roster-stats tbody td {
+  vertical-align: baseline;
+}
+.main-menu .roster-stats td.stats {
+  min-width: 16em;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+/* A key whose word changes keeps the room of its longer word, so no key moves. */
+.chip-label[data-widest] {
+  display: inline-block;
+  text-align: left;
+}
+.chip-label[data-widest]::after {
+  content: attr(data-widest);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+/* Two lines a row: rank or position, the name, and Leaders' ranked number at the right end; then the rest. */
+.main-menu table.stat-table.lines,
+.main-menu table.stat-table.lines tbody {
+  display: block;
+  width: 100%;
+}
+.main-menu table.stat-table.lines thead {
+  display: none;
+}
+.main-menu table.stat-table.lines tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  column-gap: 12px;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > * {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr:not(.group)::after {
+  content: "";
+  flex: 0 0 100%;
+  order: -1;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-lead,
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-name,
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-value {
+  order: -2;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-lead {
+  color: var(--chalk-soft);
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-value {
+  margin-left: auto;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > .line-own {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr > [data-label]::before {
+  content: attr(data-label) " ";
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+.main-menu table.roster.stat-table.lines:not(.keys):not(.box) tbody tr.sel {
+  background: var(--select);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr.group {
+  min-height: 0;
+  padding-left: 0;
+  border-bottom: 0;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr.list-head > :not(.list-name),
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody tr.group > .blank {
+  display: none;
+}
+.main-menu table.stat-table.lines:not(.keys):not(.box) tbody + tbody > tr.list-head {
+  margin-top: -1px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
 }
 
 /* Back up and Load confirm (docs/specs/m4-save-backup-design.md; ui/backupFlow.ts). The two franchises
@@ -6750,6 +6915,12 @@ html.layout-stacked .main-menu .tab {
   padding: 6px 4px;
   white-space: normal;
 }
+/* phoneFit.ts fitTabs reads each tab's own width in one line, as if selected. */
+html.layout-stacked .main-menu .tabs.measuring > .tab {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 700;
+}
 
 /* Dense tables: 44 px rows in touch mode, 32 with a mouse, both growing with the text; dropped columns
    (.drop), then two lines a row (.lines): the name with its place or position, then "label value"
@@ -7190,9 +7361,19 @@ html.layout-stacked .main-menu .detail-shut {
   background: var(--overlay);
   border: 1px solid var(--hairline-strong);
 }
-html.layout-stacked .room-actions > [data-key="Enter"] {
-  flex: 1 1 8em;
+/* The draft bar never changes shape (M4): Target holds its diamond's room, and Draft is as wide as the
+   longest surname and two lines tall, whoever is highlighted. */
+html.layout-stacked .main-menu .room-actions > .legend-key {
+  padding: 6px 8px;
+}
+html.layout-stacked .main-menu .room-actions > [data-key="Enter"] {
+  flex: 1 1 8.8em;
+  min-width: 8.8em;
+  min-height: calc(2lh + 12px);
   font-weight: 600;
+}
+html.layout-stacked .room-actions .diamond.none {
+  visibility: hidden;
 }
 /* Sideways (screen table): the board at the right with the bar under it, the rest at the left; the
    tapped player's sheet covers the left side, so the board stays in view. */
@@ -7245,12 +7426,26 @@ html.layout-stacked .main-menu table.dense tr > * > .you {
 html.layout-stacked .main-menu table.dense tr > .line-name > .you {
   margin-left: 0;
 }
-/* A game's lines: a tag with no room beside the name goes under it, never over the score. */
-html.layout-stacked .main-menu table.lines.game tr > .team > .you {
-  display: inline-block;
+/* A game's lines: a team's name is never split or broken from its swatch. When one doesn't fit
+   (denseTable.ts fitGames), the "You" tag goes under it, then the status under both teams, then the
+   whole table shows codes; a screen reader still hears the nickname. */
+html.layout-stacked .main-menu table.lines.game tbody tr > .team {
+  white-space: nowrap;
 }
-html.layout-stacked .main-menu table.lines.game tr > .team {
-  overflow-wrap: anywhere;
+html.layout-stacked .main-menu table.lines.game.tag-under tr > .team > .you {
+  display: block;
+  width: fit-content;
+}
+html.layout-stacked .main-menu table.lines.game.status-under tr > .game-status {
+  grid-area: 3 / 1 / 4 / -1;
+}
+html.layout-stacked .main-menu table.lines.game.codes .nick {
+  display: inline-block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* The league: its view line close to its table; sideways the title and the tabs share a line, so the
@@ -7350,8 +7545,12 @@ html.layout-stacked .recap-head {
   gap: 8px 16px;
   margin-bottom: 12px;
 }
+html.layout-stacked .hub-title > .hub-record {
+  white-space: nowrap;
+}
 html.layout-stacked .recap-block,
 html.layout-stacked .roster-block {
+  max-width: 100%;
   padding: 12px 16px;
 }
 html.layout-stacked .recap-block .fo-name,
@@ -7519,9 +7718,19 @@ html.layout-stacked.input-touch .draft-overlay .rows.notes-under > .row {
   column-gap: 0;
 }
 
-/* The in-game player card: its name follows the text size up to 125%, as the franchise card's does. */
+/* Its three buttons share the width, so none is cut at 320 and 200% text. */
+html.layout-stacked .mark-card > .card-foot > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 4px;
+}
+/* The in-game player card: its header follows the text size up to 125%, as the franchise card's name does. */
 html.layout-stacked .mark-card .card-head .name {
   font-size: calc(28px * min(var(--text-scale), 1.25));
+}
+/* The rest of the band too (M5), so the ratings get the room. */
+html.layout-stacked .mark-card .card-head {
+  font-size: calc(15px * min(var(--text-scale), 1.25));
 }
 
 /* Final's disc says so (week results' pill, at the same size). */

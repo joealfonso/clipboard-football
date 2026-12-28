@@ -50,6 +50,8 @@ async function toHub(rig: Rig): Promise<void> {
 
 const opened = (rig: Rig): string[] => rig.replies.flatMap((r) => (r.op === "opened" ? [r.userGame] : []));
 const count = (text: string): number => text.split(RESTARTED).length - 1;
+/** Every time the screen says it: in the frame, and in the status line, which renderStatus (a no-op here) would fill. */
+const said = (rig: Rig): number => count(rig.frame().textContent ?? "") + count(rig.status);
 
 describe("a half-played franchise game from another build", () => {
   let old: FranchiseState;
@@ -65,10 +67,10 @@ describe("a half-played franchise game from another build", () => {
     await toHub(rig);
     expect(opened(rig)).toEqual(["restarted", "restarted"]);
     expect(rig.row("1")).toMatchObject({ label: "Resume the game", note: "Coin toss" });
-    expect(count(rig.status)).toBe(1);
+    expect(said(rig)).toBe(1);
     // Over the rows: under the table it is below a phone's first screen.
-    const order = (rig.frame().children as unknown as FakeEl[]).flatMap((x) => ["status", "hub-cols"].filter((c) => x.classList.contains(c)));
-    expect(order).toEqual(["status", "hub-cols"]);
+    const order = (rig.frame().children as unknown as FakeEl[]).flatMap((x) => ["restart-line", "hub-cols"].filter((c) => x.classList.contains(c)));
+    expect(order).toEqual(["restart-line", "hub-cols"]);
   });
 
   it("on the wide stage it is over your season, not under the dock's rows, which fill a 720 px window", async () => {
@@ -76,10 +78,8 @@ describe("a half-played franchise game from another build", () => {
     Object.assign(rig.hh.app, { desk: true, wide: true });
     await toHub(rig);
     const frame = rig.frame();
-    expect(frame.querySelectorAll(".sf-dock .status")).toHaveLength(0);
-    expect(frame.querySelectorAll(".sf-body .status")).toHaveLength(1);
-    // renderStatus, a no-op here, puts these words in that line.
-    expect(count(rig.status)).toBe(1);
+    expect(frame.querySelectorAll(".sf-body .restart-line")).toHaveLength(1);
+    expect(said(rig)).toBe(1);
   });
 
   it("keeps the words when the save made since the title screen's load no longer carries the old log", async () => {
@@ -88,7 +88,7 @@ describe("a half-played franchise game from another build", () => {
     rig.hh.call("storeFranchise", structuredClone(rig.state));
     await toHub(rig);
     expect(opened(rig)).toEqual(["restarted", "kept"]);
-    expect(count(rig.status)).toBe(1);
+    expect(said(rig)).toBe(1);
   });
 
   it("says it as the game starts too (R1, franchise-game.test.ts), and never after that", async () => {
@@ -104,7 +104,7 @@ describe("a half-played franchise game from another build", () => {
     rig.hh.call("openHub");
     await rig.settle();
     expect(rig.top.id).toBe("hub");
-    expect(rig.status).not.toContain(RESTARTED);
+    expect(said(rig)).toBe(0);
   });
 
   it("says nothing for a game this build saved", async () => {
@@ -112,6 +112,6 @@ describe("a half-played franchise game from another build", () => {
     const rig = await atTitle();
     await toHub(rig);
     expect(opened(rig)).toEqual(["kept", "kept"]);
-    expect(rig.status).not.toContain(RESTARTED);
+    expect(said(rig)).toBe(0);
   });
 });

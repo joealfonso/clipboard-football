@@ -5,6 +5,8 @@
 
 import type { AutoPickPreview, AutoPickReason, AvailablePlayer, DraftPickEntry, DraftRule, DraftUse, DraftView, FranchiseTeam, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
 import { ordinal } from "./franchiseMenu";
+import type { SpeedSetting } from "./screens";
+import { speedFactor } from "./speed";
 
 /** The tracker's fixed order (QB RB WR TE OL, DL LB CB S, K P) and the units it is spaced into. */
 export const DRAFT_POSITIONS: readonly Position[] = ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"];
@@ -69,6 +71,11 @@ export function shortName(name: string): string {
 /** 1,696. */
 export function count(n: number): string {
   return n.toLocaleString("en-US");
+}
+
+/** "1,502 yds", "1 yd", "-1 yd". `unit` "yard" for the words said aloud. */
+export function yardsText(n: number, unit: "yd" | "yard" = "yd"): string {
+  return `${count(n)} ${unit}${Math.abs(n) === 1 ? "" : "s"}`;
 }
 
 /** One decimal, or the words for a missing average. */
@@ -331,11 +338,11 @@ export function bugText(view: DraftView, at?: { readonly overallPick: number; re
 
 /**
  * Decision 4: each revealed pick shows for revealMs at 1x, shrunk so the whole beat never runs
- * longer than revealMaxMs; 2x halves both; Skip or reduced motion: no beat (0).
+ * longer than revealMaxMs, both divided by the speed step; Skip or reduced motion: no beat (0).
  */
-export function revealStep(picks: number, speed: "1x" | "2x" | "skip", reduced: boolean, motion: { readonly revealMs: number; readonly revealMaxMs: number }): number {
+export function revealStep(picks: number, speed: SpeedSetting, reduced: boolean, motion: { readonly revealMs: number; readonly revealMaxMs: number }): number {
   if (speed === "skip" || reduced || picks <= 0) return 0;
-  const k = speed === "2x" ? 2 : 1;
+  const k = speedFactor(speed);
   return Math.min(motion.revealMs / k, motion.revealMaxMs / k / picks);
 }
 

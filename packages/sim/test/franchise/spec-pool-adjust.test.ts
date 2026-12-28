@@ -94,7 +94,7 @@ describe("A4 the adjust transform, on real draws", () => {
 
 describe("franchiseKit: the same data with the franchise's own standout centering", () => {
   const base = smallData();
-  const centering = { breakawayRun: 0.91, bigCatch: 0.92, sack: 0.93, pick: 0.94, longKick: 0.95 };
+  const centering = { breakawayRun: 0.91, bigCatch: 0.92, deepBall: 0.96, sack: 0.93, pick: 0.94, longKick: 0.95 };
   const data: FranchiseData = { ...base, pool: { ...base.pool, standoutCentering: centering } };
   it("replaces the centering and nothing else", () => {
     const { data: got } = franchiseKit(data);

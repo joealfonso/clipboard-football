@@ -553,7 +553,7 @@ export const SEASON_LINE_GROUPS = Object.keys(SEASON_LINE_COLUMNS) as readonly S
 
 /** One player's season so far, as the save keeps it. */
 export interface StoredSeasonLine {
-  /** Games he was among the first men at his position in the pool at kickoff, as many as the engine needs there. */
+  /** Games he was one of the 11 men on the field for his team's first offensive or first defensive run or pass snap (docs/RULES.md, "Games started"). Kickers and punters get none. */
   readonly starts: number;
   /** SEASON_LINE_COLUMNS' groups in order: [] for a group he has no stat in, empty groups at the end left off. */
   readonly totals: readonly (readonly number[])[];
@@ -735,7 +735,7 @@ export type FranchiseError =
 /** M5 training refusals, beside `notRegularSeason` (the draft, or the season is complete) and `gameInProgress`. */
 export type TrainingError =
   | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
-  /** His position has no star rating it may train (OL, LB and P have none; QBs are left out of training.json), so he can't be a project. */
+  /** His position has no star rating it may train (OL, LB and P have none), so he can't be a project. */
   | { readonly code: "noStarRating"; readonly playerId: string; readonly position: Position }
   /** He is hurt and misses this many more of his team's games: no training until he is back. */
   | { readonly code: "playerOut"; readonly playerId: string; readonly gamesLeft: number }

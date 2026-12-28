@@ -179,7 +179,7 @@ The hub is home. Row 1 opens the step and row 2 finishes it. The rest stays wher
 | Won't listen | Row stays, off: "Won't talk. Mood 18: playing time -20, winning -8, pay -4." He leaves when the step ends |
 | Outbid | Results: who won, the salary, and the reason the rule used |
 | Trade deadline passed | Trades off: "trading closed after week 9". Free agents stays open until the playoffs, then "closed for the playoffs" |
-| Week or game in progress | Moves off: "finish this week's games first", or "finish or quit your game first". Lists can be read |
+| Week or game in progress | Moves off: "finish this week's games first", or "finish your game first". Lists can be read |
 | Offered player gone | "R. Holt signed elsewhere. Your offer is withdrawn." |
 | Franchise started before M6 | Until its next off-season, hub row 5 stays "Trades" and no other M6 screen, key or word shows. Then What changed names what it gained, and Your cap opens once before Re-sign, which reads "No deals end this off-season." With moves on and money off, no prices, Contracts or Your cap |
 | Loading | "Loading free agents..." after 300 ms. Actions off |

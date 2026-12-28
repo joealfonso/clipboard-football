@@ -89,7 +89,7 @@ Without them everything but the lines of players he named is dropped at rollover
 3. **`best`** in each `archive` entry: that season's top starters by overall at each position (as many as start there, 10 or more starts) and its leader in each stat, with name, position, team and value.
 - `best` holds facts, not awards, so B's formula can still change. `titles` goes up for everyone on the champion's roster at the title game.
 - **Who gets a line:** anyone `playerBoxScore` gives one, 957 players in one season (**measured**, without M5's rotation, which will add some). Linemen get starts.
-- **A start** is being in the first men up at his position at kickoff, as many as the engine needs. M6 D's `starts` field should use the same count.
+- **A start** is being one of the 11 men on the field for the team's first offensive or first defensive run or pass snap (docs/RULES.md, "Games started"); kickers and punters get none. M6 D's `starts` field should use the same count.
 - **Playoff games** don't count in season or career totals.
 
 ### Records

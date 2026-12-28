@@ -368,6 +368,26 @@ html[data-stage="wide"] .call-left .result-none {
   margin: 0;
 }
 
+/* While your quarterback is out (docs/specs/m5-qb-injury.md) the words stack, the result first, and
+   the board gives up the height (app.ts fitStageBoard). Without his line the strip is one row, as above. */
+html[data-stage="wide"] .call-left > .ov-report > .report:has(> .qb-line) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: baseline;
+  gap: 0 14px;
+  padding: 8px 20px;
+}
+html[data-stage="wide"] .call-left .report:has(> .qb-line) > p {
+  grid-column: 2;
+}
+html[data-stage="wide"] .call-left .report:has(> .qb-line) .key-hints {
+  grid-area: 1 / 3;
+}
+html[data-stage="wide"] .call-left .report > .qb-line {
+  margin-top: 4px;
+}
+
 /* GD19: the situation, on your team's color. */
 html[data-stage="wide"] .situation-plate {
   display: grid;
@@ -819,6 +839,19 @@ html[data-stage] .menu-frame:not(.splash, .stage-frame, .dashboard, .draft-room)
   min-height: 100%;
   margin-block: 0;
   padding-bottom: 0;
+}
+/* League and Roster keep their keys at the window's foot, however long the table, so V and the tabs never move them. */
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) {
+  box-sizing: border-box;
+  min-height: 100%;
+  margin-block: 0;
+  padding-bottom: 0;
+}
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) > .sheet {
+  margin-bottom: 12px;
+}
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) > .key-legend {
+  margin-top: auto;
 }
 html[data-stage] .menu-frame:not(.stage-frame) > .panel-foot {
   margin-top: auto;

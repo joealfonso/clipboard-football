@@ -18,8 +18,17 @@ beforeAll(() => {
   week1 = drafted(now, 5);
 });
 
+/** Week 1's game started, its first request answered. */
+function halfPlayed(): FranchiseState {
+  const w = worker(now, week1);
+  const { request } = w.want({ op: "startUserGame" }, "userGame");
+  if (request === null) throw new Error("no request at the start");
+  w.want({ op: "answerUserGame", answer: scriptedAnswer(request) }, "userGame");
+  return w.want({ op: "save" }, "saved").save;
+}
+
 const wide = (rig: Rig): void => void Object.assign(rig.hh.app, { desk: true, wide: true });
-const names = (el: FakeEl): string[] => (el.children as unknown as FakeEl[]).map((x) => ["rows", "status", "hub-result", "hub-standing", "hub-side"].find((c) => x.classList.contains(c)) ?? "");
+const names = (el: FakeEl): string[] => (el.children as unknown as FakeEl[]).map((x) => ["rows", "status", "restart-line", "hub-result", "hub-standing", "hub-side"].find((c) => x.classList.contains(c)) ?? "");
 
 /** The hub as drawn, its one status line written as renderStatus (a no-op on the Rig) writes it. */
 function hub(rig: Rig): { readonly body: string[]; readonly said: string } {
@@ -62,22 +71,27 @@ describe("the hub's status line on the wide stage", () => {
     expect(hub(rig)).toEqual({ body: ["status", "hub-standing", "hub-side"], said: "This franchise was saved by another version. Some checks were skipped." });
   });
 
-  it("says there how a game you quit came out, under the game's own line, then why a row is off", async () => {
-    const w = worker(now, week1);
-    const { request } = w.want({ op: "startUserGame" }, "userGame");
-    if (request === null) throw new Error("no request at the start");
-    w.want({ op: "answerUserGame", answer: scriptedAnswer(request) }, "userGame");
-    const rig = await new Rig(now).load(w.want({ op: "save" }, "saved").save);
+  it("is above a restarted game's own line, which stays while a message shows", async () => {
+    const rig = await new Rig(now).load(halfPlayed());
+    wide(rig);
+    Object.assign(rig.hh.app["fr"] as object, { gameRestarted: true, warnings: true });
+    expect(hub(rig)).toEqual({ body: ["status", "restart-line", "hub-standing", "hub-side"], said: "This franchise was saved by another version. Some checks were skipped." });
+  });
+
+  it("says there how a game your coach finished came out, under the game's own line, then why a row is off", async () => {
+    const rig = await new Rig(now).load(halfPlayed());
     wide(rig);
     await rig.key("1");
-    expect(rig.row("4").label).toBe("Quit this game");
+    expect(rig.row("4").label).toBe("Finish it for me");
     await rig.key("4");
+    // A second press too close to the first never confirms.
+    await new Promise((r) => setTimeout(r, 1000));
     await rig.key("4");
-    const quit = hub(rig);
-    expect(quit.body).toEqual(["hub-result", "status", "hub-standing", "hub-side"]);
-    expect(quit.said).toMatch(/^You quit the game\. Simmed from kickoff: .+ \d+, .+ \d+\.$/);
+    const done = hub(rig);
+    expect(done.body).toEqual(["hub-result", "status", "hub-standing", "hub-side"]);
+    expect(done.said).toMatch(/^Your coach finished the game: .+ \d+, .+ \d+\.$/);
     // Row 1 is off now ("your game is final"): its press says why, on the same line.
     await rig.key("1");
-    expect(hub(rig)).toEqual({ body: quit.body, said: "Play this game: your game is final." });
+    expect(hub(rig)).toEqual({ body: done.body, said: "Play this game: your game is final." });
   });
 });

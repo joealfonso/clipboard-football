@@ -382,9 +382,9 @@ describe("win-rate.ts on one seed: T00's record, place by record and best record
     expect(out).toContain(`QB1 overall ${u.qb1.toFixed(2)}`);
   }, LONG);
 
-  it("counts a tie as half a win (seed 11: T00 ties a game)", () => {
-    const out = runWinRate(11);
-    const m = /^11 needQB1:(\d+)-(\d+)-(\d+) place /m.exec(out);
+  it("counts a tie as half a win (seed 14, clock sense off: T00 ties a game)", () => {
+    const out = runWinRate(14, "--no-clock-sense");
+    const m = /^14 needQB1:(\d+)-(\d+)-(\d+) place /m.exec(out);
     expect(m).not.toBeNull();
     const [w, l, t] = (m as RegExpExecArray).slice(1, 4).map(Number) as [number, number, number];
     expect(t).toBeGreaterThan(0);
