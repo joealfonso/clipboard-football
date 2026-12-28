@@ -3384,6 +3384,8 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - On the franchise roster the card's table replaces the "This season: 5 starts. ..." sentence of S3's screens. It reads the season reply Roster already has, so a card sends no request, and there is no season before the draft is over. A card in a franchise game still asks for its own.
 - One wording for a state on Roster's season stats and on its card, and it is Roster's: "Working...", "No games played yet.", "Stats start with week 6. Nothing counted yet.", "This season started before stats were kept.", "Since week 6." Why: they are one tap apart and read one reply. A card in a game keeps "Loading...", the word of its "This game" row.
 - No count of starts at zero, where the sentence said "0 starts.".
+- A season counted from a later week names its row "Since week 6", in a game and on the roster: "This season" would claim games that aren't in it. The caption stays as it was.
+- Another man's card starts at its top. Only the same man's card, redrawn, keeps its scroll.
 - Tests: the halftime stats and season stats tests that read the old card lines now read the table through packages/app/test/card-reader.ts, whose columns and words are written by hand. The same facts are checked.
 - Tests: two cases in under-the-lights.test.ts read the old markup (the rating table's selectors, the header helper's source) and now check the same rules on the new card. No rule was dropped.
 

@@ -90,9 +90,13 @@ export function lineOrNone<T extends StatLine>(line: T | undefined): T | "none" 
 /** This season's part of the card. `kept` false: nothing to put in a row, only the caption. */
 export interface SeasonPart {
   readonly line: StatLine | NoLine;
+  /** The first week counted, when that isn't the season's first: the row is "Since week 6", not "This season". */
+  readonly from?: number;
   readonly kept: boolean;
   readonly caption: string;
 }
+
+const late = (from: number | null): { readonly from?: number } => (from === null ? {} : { from });
 
 /** What the season row needs from a teamStats reply. */
 export interface SeasonReply {
@@ -113,12 +117,12 @@ export function seasonPart(id: string, reply: SeasonReply | "failed" | null, bef
   const line = reply.players[id];
   const starts = line?.starts ?? 0;
   const span = reply.from === null ? (before ? " before this game" : "") : ` since week ${reply.from}${before ? ", before this game" : ""}`;
-  return { line: lineOrNone(line), kept: true, caption: `Regular season${span}.${starts === 0 ? "" : ` ${some(starts, "start")}.`}` };
+  return { line: lineOrNone(line), ...late(reply.from), kept: true, caption: `Regular season${span}.${starts === 0 ? "" : ` ${some(starts, "start")}.`}` };
 }
 
 /** The season's part of a franchise roster's card, in the words Roster's season stats use for each state. */
 export function rosterSeason(s: StatsState, line: SeasonLine | undefined): SeasonPart {
-  if (s.shown) return { line: lineOrNone(line), kept: true, caption: `${s.covers}.${(line?.starts ?? 0) === 0 ? "" : ` ${startsText(line)}.`}` };
+  if (s.shown) return { line: lineOrNone(line), ...late(s.from), kept: true, caption: `${s.covers}.${(line?.starts ?? 0) === 0 ? "" : ` ${startsText(line)}.`}` };
   return s.loading ? { line: "working", kept: true, caption: "" } : { line: "none", kept: false, caption: s.words };
 }
 
@@ -205,15 +209,15 @@ function header(m: PlayerCardModel, bs: number): HTMLElement {
 function stats(m: PlayerCardModel): (HTMLElement | null)[] {
   const cols = statColumns(m.position);
   const season = m.season;
-  const rows = [...(m.game === undefined ? [] : [{ label: "game", line: m.game }]), ...(season === undefined || !season.kept ? [] : [{ label: "season", line: season.line }])];
+  const rows = [...(m.game === undefined ? [] : [{ label: "game", line: m.game, from: undefined }]), ...(season === undefined || !season.kept ? [] : [{ label: "season", line: season.line, from: season.from }])];
   // The band marks the row that applies now, so with one row there is nothing to tell apart.
   const band = rows.length === 2 && m.team !== null ? m.team.block : null;
   // Roles by hand: the narrow form's display values would drop the table's own (PC16).
-  const tr = ({ label, line }: (typeof rows)[number]): HTMLElement => {
+  const tr = ({ label, line, from }: (typeof rows)[number]): HTMLElement => {
     const el = h(
       "tr",
       { role: "row", class: band !== null && label === "game" ? "band" : undefined },
-      h("th", { class: "pc-row", scope: "row", role: "rowheader" }, h("span", { class: "pc-this" }, "This "), h("span", { class: "pc-span" }, label)),
+      h("th", { class: "pc-row", scope: "row", role: "rowheader" }, ...(from === undefined ? [h("span", { class: "pc-this" }, "This "), h("span", { class: "pc-span" }, label)] : ["Since ", h("span", { class: "pc-week" }, `week ${from}`)])),
       ...(typeof line === "string" ? [h("td", { role: "cell", class: "pc-none", colspan: String(cols.length) }, NO_LINE[line])] : statCells(m.position, line).map((c, i) => h("td", { role: "cell", "data-h": cols[i]?.head }, c))),
     );
     return band !== null && label === "game" ? teamBlock(el, band) : el;
@@ -232,9 +236,9 @@ function stats(m: PlayerCardModel): (HTMLElement | null)[] {
             h("tbody", { role: "rowgroup" }, ...rows.map(tr)),
           ),
         );
-  const also = rows.map(({ label, line }) => {
+  const also = rows.map(({ label, line, from }) => {
     const words = typeof line === "string" ? "" : otherStats(m.position, line);
-    return words === "" ? null : h("p", { class: "pc-also" }, `Also this ${label}: ${words}.`);
+    return words === "" ? null : h("p", { class: "pc-also" }, `Also ${from === undefined ? `this ${label}` : `since week ${from}`}: ${words}.`);
   });
   return [
     table,

@@ -31,13 +31,20 @@ const COLUMNS: Readonly<Record<string, readonly [keyof StatLine, Readonly<Record
 
 const all = (els: readonly FakeEl[]): FakeEl[] => els.flatMap((e) => [e, ...e.all()]);
 
+/** What each row may be called: a season counted from week 6 is "Since week 6", never "This season". */
+const NAMED: Readonly<Record<Row, RegExp>> = { game: /^This game$/, season: /^(This season|Since week \d+)$/ };
+const rowOf = (els: readonly FakeEl[], row: Row): FakeEl | undefined => all(els).find((e) => e.tagName === "tr" && NAMED[row].test(e.elements[0]?.textContent ?? ""));
+
+/** The row's own label, or null with no such row. */
+export const rowLabel = (els: readonly FakeEl[], row: Row): string | null => rowOf(els, row)?.elements[0]?.textContent ?? null;
+
 /** "CMP 12, ATT 19, ...; 1 carry, 3 yards" for the row's numbers and its "Also this ..." line; the row's words when it has no numbers; "" with no row. */
 export function cardRow(els: readonly FakeEl[], row: Row): string {
   const every = all(els);
   const heads = every.filter((e) => e.tagName === "th" && e.getAttribute("scope") === "col").map((e) => e.textContent);
-  const tr = every.find((e) => e.tagName === "tr" && e.elements[0]?.textContent === `This ${row}`);
-  const label = `Also this ${row}: `;
-  const also = every.find((e) => e.tagName === "p" && e.textContent.startsWith(label))?.textContent.slice(label.length, -1);
+  const tr = rowOf(els, row);
+  const label = row === "game" ? /^Also this game: (.*)\.$/ : /^Also (?:this season|since week \d+): (.*)\.$/;
+  const also = every.filter((e) => e.tagName === "p").map((e) => label.exec(e.textContent)?.[1]).find((x) => x !== undefined);
   if (tr === undefined) return also ?? "";
   const cells = tr.elements.slice(1).map((e) => e.textContent);
   const own = cells.length === 1 ? (cells[0] as string) : cells.map((c, i) => `${heads[i]} ${c}`).join(", ");

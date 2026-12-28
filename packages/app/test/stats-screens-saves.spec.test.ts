@@ -6,7 +6,7 @@ import type { FranchiseState } from "@clipboard-football/shared";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { installFakeDom } from "./fake-dom";
 import { ME, Rig, drafted, prepare, worker } from "./m5-roster-spec-support";
-import { VIEWS, cardSeason, covers, leadersOf, listsDrawn, oldBuild, rosterDrawn, statsOf } from "./stats-screens-spec-support";
+import { VIEWS, cardSeason, seasonLabel, covers, leadersOf, listsDrawn, oldBuild, rosterDrawn, statsOf } from "./stats-screens-spec-support";
 
 vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
@@ -96,7 +96,8 @@ describe("saves: what the numbers cover is said, and a part is never shown as th
       expect(covers(r)).toBe(`Season stats. ${label}.`);
       await r.key("Enter");
       expect(cardSeason(r).note).toMatch(new RegExp(`^${label}\\. \\d+ starts?\\.$`));
-      if (label !== "Regular season") expect(r.text()).not.toContain("This season:");
+      // The row never claims the whole season when it counts from a later week.
+      expect(seasonLabel(r)).toBe(label === "Regular season" ? "This season" : label);
       await r.key("Escape");
       await r.key("Escape");
     }

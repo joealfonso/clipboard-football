@@ -356,7 +356,7 @@ describe("states", () => {
     expect(card(statsState(null, true, undefined))).toEqual({ line: "working", kept: true, caption: "" });
     expect(card(statsState(none, true, undefined))).toEqual({ line: "none", kept: false, caption: "No games played yet." });
     expect(card(statsState({ from: 6, kept: true }, true, "regularSeason"))).toEqual({ line: "none", kept: false, caption: "Stats start with week 6. Nothing counted yet." });
-    expect(card(statsState({ from: 6, kept: true }, false, "regularSeason"))).toEqual({ line: "none", kept: true, caption: "Since week 6." });
+    expect(card(statsState({ from: 6, kept: true }, false, "regularSeason"))).toEqual({ line: "none", from: 6, kept: true, caption: "Since week 6." });
     expect(card(statsState({ from: 19, kept: false }, true, "playoffs"))).toEqual({ line: "none", kept: false, caption: "This season started before stats were kept." });
   });
 

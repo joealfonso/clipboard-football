@@ -19,7 +19,7 @@ User: Joseph, on a phone or a laptop, between plays. No personas exist in docs/r
 | 1 | One card, built by one function, in all three places: the in-game mark card, the quick-play roster card, the franchise roster card. The draft detail pane stays as it is. | They should look like one thing. The three builds have drifted. |
 | 2 | Portrait: head and shoulders cropped from the player's own field figure, in his team's colors, on `color.turf`. | It is the man on the field, larger. No new asset, no face, no likeness. The figure's colors are already checked against grass. |
 | 3 | Overall moves into the meta line. | It frees a row, and the header then answers "who". |
-| 4 | A stat table with columns for his position. Rows: "This game" and, in a franchise, "This season". | As the reference. |
+| 4 | A stat table with columns for his position. Rows: "This game" and, in a franchise, "This season", or "Since week 6" when `from` is set. | As the reference. |
 | 5 | The row that applies now has a flat band in the team's fill, its text in the team's outline color, weight 600. It shows **only when both rows show**. | Solid, like the reference. Gold and `color.select` both mean the cursor. The header already uses this pair at 5.06:1 or better. With one row, a highlight says nothing. |
 | 6 | Ratings in up to three columns: label, value and rank. No bars on the card. | Bars need a line each. The rank says the same thing exactly. Bars stay in the draft and training screens. |
 | 7 | "This play" becomes "Last play", on one line. | While a play runs, the card still shows the play before it, so "This play" was wrong. |
@@ -58,6 +58,8 @@ The reference's tabs work because baseball always has one batter and one pitcher
 - He has a line but nothing in this group: every cell is "-", never 0. LNG is "-" with no carry, no catch or no field goal made. Yards take a thousands comma.
 - Anything in another group goes in words under the table: "Also this game: 3 carries, 14 yards, 1 TD." and "Also this season: ...". Counts of 1 are singular. An OL with a stat gets this line too.
 - No total, rank or rating is worked out in the UI.
+
+**Season row label.** With `from` set the row counts only part of the season, so it is "Since week 6" in a game and on the roster, and the words under the table begin "Also since week 6:". Until the reply is here it is "This season", with no numbers. At fit step 2 it has no shorter word that is true, so it takes two lines.
 
 **Caption**, franchise only, `type.small` `chalkSoft`:
 
@@ -113,13 +115,17 @@ Tokens only. Card: `color.overlay`, as now. Side padding 16 px. 8 px between blo
 | Floating over the field | As now, 280 px | 2 | Table step 2 (**measured**: step 1 is 15 px too wide for a QB season line) |
 | Phone 390 | `phoneCardBox`, unchanged | 3 | Header and footer pinned |
 | Phone 320 | `phoneCardBox`, unchanged | 3 | Table step 1 fits at 100% text |
-| Text 150% to 200%, any form | Unchanged | 1, label left, value and rank right | Table step 3. On a phone the header scrolls with the body, because pinned it would take a third of the card. The footer stays pinned. In a game on a phone the whole header band stops growing at 125%; on a roster, the name |
+| Text 150% to 200%, any form | Unchanged | 1, label left, value and rank right | Table step 3. On a phone the header scrolls with the body, because pinned it would take a third of the card. The footer stays pinned. In a game on a phone the whole header band stops growing at 125%; on a roster, the name. Over 100% text a roster card under 266 px wide (phones of 320 to 360 px) drops the portrait, so no surname is split mid-word |
 | Short landscape | Over the side column, unchanged | 3 | Header and footer pinned |
 | Roster cards | The screen's own content area | 3; 2 under 300 px | No surface or shadow of their own, as now |
 
 **Phone footer:** Previous, Next, Back, unchanged, 44 px, with 8 px above and below plus the safe area (12 px above today). Desktop keeps "M: next player. Esc or Enter: close."
 
 **Fit, measured** in a throwaway page with the app's fonts, in the 331 px box the before screenshot shows: a quick-play QB takes 329 px, so no scroll. A franchise QB takes about 368 px, so the second ratings row scrolls. A tight end adds one ratings row, and a two-line name adds 25 px. At 320x640 (402 px box) both fit or miss by under 20 px. Real scrolling remains at 200% text and in short landscape.
+
+## Scroll
+
+The card keeps its scroll while it shows the same man: a late reply, a resize, Move up. Another man's card (Next, Previous, M, another mark), or a card opened again, starts at the top, so his name shows. The same on the roster cards.
 
 ## Behavior that must not change
 
@@ -155,7 +161,7 @@ Choices: phone 3, quick-play roster card 4, franchise card at most 5. No change.
 13. **PC13.** At 200% text on 320x480 and in short landscape at 844x390 and 568x270, Previous, Next and Back stay visible, 44 px tall, and every fact can be scrolled to.
 14. **PC14.** The keyboard, tap, swipe, focus and pause tests that exist today pass unchanged.
 15. **PC15.** The band's text is at least 4.5:1 on all eight fills and road white. No gold, `color.select`, gradient or new color token is in the card.
-16. **PC16.** A screen reader gets the full column names, "This game" and "This season" at every fit step, and nothing from the portrait.
+16. **PC16.** A screen reader gets the full column names, "This game" and "This season" (or "Since week 6") at every fit step, and nothing from the portrait.
 17. **PC17.** No change under packages/sim, packages/shared or data, no save change, no new dependency.
 18. **PC18.** Joseph opens three cards on a phone and says who each man is and how he is doing without scrolling.
 

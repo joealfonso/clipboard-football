@@ -101,14 +101,14 @@ export function leaderSay(text: LeaderListText, r: LeaderRow, columns: readonly 
 export const NOT_KEPT = "This season started before stats were kept.";
 
 /** What a stats screen has: `words` when there is nothing to show, else what the numbers cover. */
-export type StatsState = { readonly shown: false; readonly loading: boolean; readonly words: string } | { readonly shown: true; readonly covers: string; readonly note: string };
+export type StatsState = { readonly shown: false; readonly loading: boolean; readonly words: string } | { readonly shown: true; readonly from: number | null; readonly covers: string; readonly note: string };
 
 /** The states in their order: a season that started too late can send a week too, so `kept` is read first. */
 export function statsState(reply: StatsCoverage | null | undefined, empty: boolean, phase: Phase | undefined): StatsState {
   if (reply == null) return { shown: false, loading: true, words: "Working..." };
   if (!reply.kept) return { shown: false, loading: false, words: NOT_KEPT };
   if (empty) return { shown: false, loading: false, words: reply.from === null ? "No games played yet." : `Stats start with week ${reply.from}. Nothing counted yet.` };
-  return { shown: true, covers: reply.from === null ? "Regular season" : `Since week ${reply.from}`, note: phase === "playoffs" || phase === "complete" ? "Playoff games aren't counted." : "" };
+  return { shown: true, from: reply.from, covers: reply.from === null ? "Regular season" : `Since week ${reply.from}`, note: phase === "playoffs" || phase === "complete" ? "Playoff games aren't counted." : "" };
 }
 
 /** "Regular season", "Since week 6. Playoff games aren't counted.": the label over Leaders. */

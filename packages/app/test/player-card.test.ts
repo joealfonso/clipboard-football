@@ -130,6 +130,7 @@ describe("a rebuild of the open card (a reply arriving)", () => {
       const el = (t: string): FakeEl => document.createElement(t) as unknown as FakeEl;
       const card = el("section");
       card.className = "mark-card";
+      card.setAttribute("data-player", app["markCard"] as string);
       for (let i = 0; i < 3; i++) {
         const b = el("button");
         b.className = "bar-btn";
@@ -172,10 +173,21 @@ describe("a rebuild of the open card (a reply arriving)", () => {
     doc.activeElement = null;
   });
 
-  it("keeps the scroll", () => {
-    const { h, rebuild } = setup();
+  it("keeps the scroll for the same man, and starts a new one, or a card opened again, at the top", () => {
+    const { h, app, rebuild } = setup();
     h.markCard.scrollTop = 40;
     rebuild();
     expect(h.markCard.scrollTop).toBe(40);
+    app["markCard"] = "p2";
+    rebuild();
+    expect(h.markCard.scrollTop).toBe(0);
+    h.markCard.scrollTop = 40;
+    app["markCard"] = null;
+    rebuild();
+    // The browser keeps an emptied box's scroll until it is laid out.
+    h.markCard.scrollTop = 40;
+    app["markCard"] = "p2";
+    rebuild();
+    expect(h.markCard.scrollTop).toBe(0);
   });
 });

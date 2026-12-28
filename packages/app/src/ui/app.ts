@@ -402,6 +402,11 @@ const SAVE_NOT_KEPT = "Couldn't keep your old save, so no new game was started. 
 /** What scrolls by itself in a desktop frame: its content, the key table in the Controls dock, or the title column of Back up and Load confirm. */
 const FRAME_SCROLL = ".sf-body, .sf-keys, .sf-head[tabindex]";
 
+/** The man whose player card is drawn inside `root`, or null with none. */
+const cardMan = (root: HTMLElement): string | null => root.querySelector("[data-player]")?.getAttribute("data-player") ?? null;
+/** Whether a rebuild of `root` put another man's card where `was`'s stood. */
+const paged = (root: HTMLElement, was: string | null): boolean => was !== null && cardMan(root) !== null && cardMan(root) !== was;
+
 interface FrameScroll {
   readonly screen: unknown;
   readonly body: number;
@@ -1421,10 +1426,10 @@ export class App {
     root.canvas.addEventListener("mousemove", (e) => this.onFieldHover(e));
     root.canvas.addEventListener("mouseleave", (e) => {
       // Moving onto the card itself (it sits over the field) keeps it open.
-      if (!(e.relatedTarget instanceof Node && root.markCard.contains(e.relatedTarget))) this.closeMarkCard();
+      if (!(e.relatedTarget instanceof Node && root.markCard.contains(e.relatedTarget))) this.leaveMarkCard();
     });
     root.markCard.addEventListener("mouseleave", (e) => {
-      if (e.relatedTarget !== root.canvas && e.relatedTarget !== this.board) this.closeMarkCard();
+      if (e.relatedTarget !== root.canvas && e.relatedTarget !== this.board) this.leaveMarkCard();
     });
     // Stacked: tap a mark for his player card (Decision 10); a sideways swipe on the card pages it.
     root.canvas.addEventListener("pointerup", (e) => this.onFieldTap(e));
@@ -8219,6 +8224,11 @@ export class App {
     if (id !== this.markCard) this.openMarkCard(id);
   }
 
+  /** The mouse left the field and the card. After a tap it is no mouse: a tapped Next is rebuilt away from under it, which must not close the card. */
+  private leaveMarkCard(): void {
+    if (hoverAllowed(this.inputMode, this.lastPointer)) this.closeMarkCard();
+  }
+
   private openMarkCard(id: string): void {
     // A run doesn't stop for a card: neither M, a hover nor a tap opens one.
     if (this.game?.run != null) return;
@@ -8282,12 +8292,12 @@ export class App {
     else if (this.root.panel.hidden) this.root.main.focus({ preventScroll: true });
   }
 
-  /** Before a render rebuilds the card (a reply arriving): the footer button in focus, -1 for the rest of the card, null when focus is elsewhere; and the scroll. */
+  /** Before a render rebuilds the card: the footer button in focus, -1 for the rest of the card, null when focus is elsewhere; and the scroll, kept only for the man already drawn (a reply arriving, a resize): a new man starts at the top. */
   private markCardHeld(): { readonly focus: number | null; readonly at: number } {
     const box = this.root.markCard;
     const active = document.activeElement;
     const focus = this.markCard === null || active === null || !box.contains(active) ? null : [...box.querySelectorAll<HTMLElement>(".bar-btn")].indexOf(active as HTMLElement);
-    return { focus, at: box.scrollTop };
+    return { focus, at: cardMan(box) === this.markCard ? box.scrollTop : 0 };
   }
 
   /** Puts back what the rebuild dropped. Focus only when the card had it: a reply never pulls it in. */
@@ -8320,7 +8330,7 @@ export class App {
     return [
       h(
         "section",
-        { class: "mark-card", role: "dialog", tabindex: "-1", "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
+        { class: "mark-card", role: "dialog", tabindex: "-1", "data-player": id, "aria-label": `${p.name}, #${p.number}, ${p.position}`, "aria-live": "polite" },
         ...playerCard({ ...this.gameCardModel(found), lastPlay: play.length === 0 ? NO_PLAY_STAT : play.join("; ") }, this.cardPixels()),
         // Stacked: the footer's buttons are the card's controls (Decision 10).
         this.phone() ? this.cardFooter() : h("p", { class: "hint" }, "M: next player. Esc or Enter: close."),
@@ -8549,6 +8559,7 @@ export class App {
     const scrubFocus = this.scrubFocus();
     const wpFocused = this.wpFocused();
     const scrolled = this.frameScroll(p);
+    const manWas = cardMan(p);
     p.replaceChildren(...this.panelContent());
     fitWpChart(p);
     const newLog = p.querySelector<HTMLElement>(".game-log");
@@ -8585,6 +8596,7 @@ export class App {
     this.fitTracker();
     this.placeHighlights();
     this.keepFrameScroll(p, scrolled);
+    if (paged(p, manWas)) this.toTop(p);
     this.revealHighlight();
     const onContent = this.keepFrameFocus(p, scrolled);
     this.renderRail();
@@ -8856,6 +8868,7 @@ export class App {
     const scrolled = this.frameScroll(menu);
     // The same player card drawn again (Move up, Automatic, its save) stays where it was scrolled to.
     const cardAt = same && top?.id === "fCard" && !this.revealPending ? menu.scrollTop : null;
+    const manWas = cardMan(menu);
     const frame = this.menuFrame();
     markSentences(frame);
     menu.replaceChildren(frame);
@@ -8873,7 +8886,8 @@ export class App {
     this.root.markCard.replaceChildren();
     this.renderStatus();
     // After the status: its words make the page tall enough to hold the place.
-    if (cardAt !== null) menu.scrollTop = cardAt;
+    if (paged(menu, manWas)) this.toTop(menu);
+    else if (cardAt !== null) menu.scrollTop = cardAt;
     if (top?.id === "fRoster" && top.found?.scroll === null) top.found.scroll = menu.scrollTop;
     this.drawMenuArt();
     this.placeRoomScroll(this.phone() ? byKey : this.revealPending);
@@ -10089,7 +10103,7 @@ export class App {
       ],
       ...(stamina === undefined || p.position === "QB" ? {} : { help: STAMINA_HELP }),
     };
-    return [h("div", { class: "card franchise-card" }, ...playerCard(model, this.cardPixels()))];
+    return [h("div", { class: "card franchise-card", "data-player": p.id }, ...playerCard(model, this.cardPixels()))];
   }
 
   /**
@@ -11187,6 +11201,13 @@ export class App {
     return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
   }
 
+  /** A screen and the frame part that scrolls inside it, back at their top. */
+  private toTop(root: HTMLElement): void {
+    root.scrollTop = 0;
+    const body = root.querySelector<HTMLElement>(FRAME_SCROLL);
+    if (body !== null) body.scrollTop = 0;
+  }
+
   /** After a rebuild of the same screen its parts stay where they were scrolled. Before revealHighlight, which moves them only as far as a new selection, or a new window, needs. */
   private keepFrameScroll(root: HTMLElement, was: FrameScroll | null): void {
     if (was === null || was.screen !== this.clickScreen()) return;
@@ -12231,7 +12252,7 @@ export class App {
 
   private cardBody(id: string): HTMLElement[] {
     const found = this.playerById(id);
-    return found === null ? [] : [h("div", { class: "card" }, ...playerCard(this.gameCardModel(found), this.cardPixels()))];
+    return found === null ? [] : [h("div", { class: "card", "data-player": id }, ...playerCard(this.gameCardModel(found), this.cardPixels()))];
   }
 
   private ratingDetailBody(id: string): HTMLElement[] {

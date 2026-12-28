@@ -432,6 +432,19 @@ describe("PC7: the season captions", () => {
     expect(c.notes).toEqual(["This season started before stats were kept."]);
   });
 
+  it.each([
+    ["from the first week", null, "This season", "Also this season: 1 carry, 3 yards."],
+    ["from week 6", 6, "Since week 6", "Also since week 6: 1 carry, 3 yards."],
+  ] as const)("%s, the season row and what is outside its columns say so, in a game", (_name, from, label, also) => {
+    const r = rig({ franchise: true });
+    r.open(qb);
+    r.season({ [qb.id]: { starts: 2, passing, rushing: { attempts: 1, yards: 3, touchdowns: 0, long: 3 } } }, { from });
+    const c = r.card();
+    expect(c.rows.map((x) => x.label)).toEqual(["This game", label]);
+    expect(row(c, label)?.[0]).toBe("12");
+    expect(c.also).toEqual([also]);
+  });
+
   it("quick play has no caption", () => {
     const r = rig();
     r.open(qb);
@@ -480,6 +493,59 @@ describe("PC8: teamStats requests in a game", () => {
     r.app["openOverlay"] = () => undefined;
     r.h.call("openCard", [qb.id, man("away", "QB").id], 0);
     expect(r.sent.filter((m) => m.t === "franchise")).toEqual([]);
+  });
+});
+
+describe("the card's scroll, through the App's own render", () => {
+  it("a new man starts at the top by Next, M or his mark; a late reply for the same man moves nothing", () => {
+    const r = rig({ franchise: true });
+    (document as unknown as Record<string, unknown>)["documentElement"] = new FakeEl("html");
+    const nothing = (): void => undefined;
+    Object.assign(r.app, {
+      // The parts of render that draw something else.
+      ...Object.fromEntries(["applyMode", "renderTopBar", "renderRail", "renderStatus", "placeOverlays", "fitBoard", "fitTracker", "updatePreview", "placeCallingCard", "placeHighlights", "syncScrub", "revealHighlight"].map((k) => [k, nothing])),
+      panelContent: () => [],
+      bugShown: null,
+      sheetShown: null,
+      hlShown: null,
+      stack: [{ id: "game" }],
+    });
+    delete r.app["render"];
+    vi.stubGlobal("getComputedStyle", () => ({}));
+    const box = r.h.markCard;
+    const [a, b] = [man("home", "QB"), man("home", "RB")];
+    r.marks.push({ id: a.id }, { id: b.id });
+    const name = (): string => box.querySelector(".name")?.textContent ?? "";
+    r.open(a);
+    expect(name()).toBe(a.name);
+    box.scrollTop = 150;
+    r.season({ [a.id]: { starts: 2, passing } });
+    expect(row(r.card(), "This season")?.[0]).toBe("12");
+    expect(box.scrollTop).toBe(150);
+    for (const [move, to] of [[() => r.h.call("stepMarkCard", 1), b], [() => r.h.call("stepMarkCard", -1), a], [() => r.h.call("cycleMarkCard"), b], [() => r.open(a), a]] as const) {
+      box.scrollTop = 150;
+      move();
+      expect(name()).toBe(to.name);
+      expect(box.scrollTop).toBe(0);
+    }
+    box.scrollTop = 150;
+    r.h.call("closeMarkCard");
+    box.scrollTop = 150;
+    r.open(a);
+    expect(box.scrollTop).toBe(0);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("leaving the card", () => {
+  it("closes it for a mouse, never after a tap (Next is rebuilt from under the finger)", () => {
+    for (const [pointer, left] of [["touch", qb.id], ["mouse", null]] as const) {
+      const r = rig();
+      r.open(qb);
+      Object.assign(r.app, { inputMode: pointer, lastPointer: pointer });
+      r.h.call("leaveMarkCard");
+      expect(r.app["markCard"], pointer).toBe(left);
+    }
   });
 });
 
@@ -546,6 +612,34 @@ describe("the franchise roster card, over a real franchise worker", () => {
       send(m);
     };
     await r.load(structuredClone(w.state));
+  });
+
+  it("a new man's card starts at its top; the same man's stays where it was scrolled to", async () => {
+    r.hh.call("openRoster", ME);
+    await r.settle();
+    await r.key("Enter");
+    const app = r.hh.app as unknown as Record<string, unknown> & { root: { menu: { scrollTop: number } } };
+    const menu = app.root.menu;
+    // The rig draws nothing by itself: the real renderMenu, without the art.
+    const quiet = app["render"];
+    Object.assign(app, { render: () => r.hh.call("renderMenu"), drawMenuArt: () => undefined, drawMenuField: () => undefined, menuShown: null, menuEnter: null, menuHeld: null });
+    vi.stubGlobal("getComputedStyle", () => ({}));
+    r.hh.call("render");
+    // It measures the page, which has no size here.
+    app["revealHighlight"] = () => undefined;
+    menu.scrollTop = 120;
+    r.hh.call("render");
+    expect(menu.scrollTop).toBe(120);
+    await r.key("ArrowRight");
+    expect(menu.scrollTop).toBe(0);
+    menu.scrollTop = 120;
+    await r.key("ArrowLeft");
+    expect(menu.scrollTop).toBe(0);
+    app["render"] = quiet;
+    delete app["revealHighlight"];
+    vi.unstubAllGlobals();
+    await r.key("Escape");
+    await r.key("Escape");
   });
 
   const asks = (): number => sent.filter((m) => m.t === "franchise" && m.req.op === "teamStats").length;
@@ -738,6 +832,7 @@ describe("PC14: a late reply rebuilds the card without dropping focus", () => {
     // The table fit measures; in node nothing has a size.
     vi.stubGlobal("getComputedStyle", () => ({ paddingLeft: "0", paddingRight: "0" }));
     delete r.app["render"];
+    vi.stubGlobal("getComputedStyle", () => ({}));
     const off = "clearStaleLive applyMode renderTopBar captureHighlight sheetMotion placeOverlays stageEnter fitPhoneTables fitDesktopFaceoffs fitSplitRows fitSheetRows fitBoard fitCommands fitPhone placePhoneField updatePreview syncScrub placeCallingCard fitTracker placeHighlights keepFrameScroll revealHighlight keepFrameFocus renderRail renderStatus";
     for (const name of off.split(" ")) r.app[name] = () => undefined;
     Object.assign(r.app, { panelContent: () => [], scrubFocus: () => null, wpFocused: () => false, frameScroll: () => null, fitCallCard: () => false, phone: () => phone });

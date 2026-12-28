@@ -6,7 +6,7 @@
 import type { FranchiseState, PlayerLine, Position, StoredSeasonLine } from "@clipboard-football/shared";
 import type { GameRecord } from "@clipboard-football/sim";
 import { playerBoxScore } from "../../sim/src/loop/player-box";
-import { cardRow, wantRow } from "./card-reader";
+import { cardRow, rowLabel, wantRow } from "./card-reader";
 import type { FakeEl } from "./fake-dom";
 import { ME, Rig, data, short } from "./m5-roster-spec-support";
 
@@ -238,7 +238,7 @@ export function rosterDrawn(r: Rig): RosterDrawn {
 export const covers = (r: Rig): string => all(r.frame(), ".roster-help").map((e) => squash(e.textContent)).join("|");
 export const selected = (r: Rig): string | null => all(r.frame(), "tr").find((tr) => tr.has("sel"))?.getAttribute("id") ?? null;
 export interface CardSeason {
-  /** His "This season" row and what is outside its columns, as card-reader.ts writes them; "" without either. */
+  /** His season row and what is outside its columns, as card-reader.ts writes them; "" without either. */
   readonly row: string;
   /** What the numbers cover and his starts, or the state's sentence. */
   readonly note: string;
@@ -251,6 +251,8 @@ export function cardSeason(r: Rig): CardSeason {
   const head = parts.slice(0, parts.findIndex((e) => e.tagName === "h3"));
   return { row: cardRow(parts, "season"), note: head.filter((e) => e.has("pc-note")).map((e) => squash(e.textContent)).join("|") };
 }
+/** What the season row on the card on screen is called, or null with no row. */
+export const seasonLabel = (r: Rig): string | null => rowLabel(all(r.frame(), ".franchise-card"), "season");
 /** What the card must say for a man at `position` with these totals and starts: no count of starts at none. */
 export function cardByHand(t: Tally | undefined, position: string, starts: number, covers = "Regular season"): CardSeason {
   const none = position === "OL" ? "" : "No stats yet";

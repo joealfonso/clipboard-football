@@ -1916,6 +1916,13 @@ td.mono {
 .pc-stats.short .pc-span::first-letter {
   text-transform: uppercase;
 }
+/* "Since week 6" has no shorter word that is still true: it takes two lines instead. */
+.pc-stats .pc-week {
+  white-space: nowrap;
+}
+.pc-stats.short .pc-table .pc-row {
+  white-space: normal;
+}
 /* Step 3: the row's label on a line, then "CMP 12" pairs that wrap, the band behind them all. */
 .pc-stats.pairs table,
 .pc-stats.pairs tbody {
@@ -2015,6 +2022,12 @@ td.mono {
   .card .ratings,
   .mark-card .ratings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* A narrow phone's roster card (320 to 360 px), over 100% text: the portrait gives way so a surname isn't split mid-word. */
+@container player-card (max-width: 265.9px) {
+  :root:not([style*="--text-scale: 1;"]) .card .pc-tile {
+    display: none;
   }
 }
 /* Large text: one column, the label at the left, the value and rank at the right. */
