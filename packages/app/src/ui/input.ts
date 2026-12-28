@@ -14,6 +14,11 @@ export type InputSignal =
 /** Keys that are only modifiers: pressing one alone is not a key press that brings the hints back. */
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "Fn", "OS"]);
 
+/** The mode before any input: touch where the main pointer is a finger (`(pointer: coarse)`), so a phone's first screen shows no key hints. */
+export function firstInputMode(coarse: boolean): InputMode {
+  return coarse ? "touch" : "keys";
+}
+
 /** The input mode after an event. */
 export function nextInputMode(current: InputMode, e: InputSignal): InputMode {
   if (e.type === "pointerdown") return e.pointerType === "touch" ? "touch" : current;

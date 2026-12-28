@@ -142,6 +142,14 @@ function standoutOf(trace: readonly TraceEntry[] | undefined, v: unknown): Stand
   return { player, number, rating, value, kind: str(e["kind"]) ?? "", multiplier: num(e["multiplier"]) ?? 1 };
 }
 
+/**
+ * Whose mark a star play is shown at, when it isn't the star's: a quarterback's deep ball shows at the
+ * catch, because he is 30 or more yards behind it and can be off the screen (docs/specs/m5-qb-star-play.md).
+ */
+export function besideOf(kind: string, participants: { readonly receiver?: string } | undefined): string | undefined {
+  return kind === "deepBall" ? participants?.receiver : undefined;
+}
+
 /** Reads a PlayResult's detail. Unknown or malformed fields are left out, never guessed. */
 export function readDetail(play: PlayResult): PlayDetail {
   const d = (play.detail ?? {}) as Record<string, unknown>;

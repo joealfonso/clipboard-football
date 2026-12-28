@@ -14,7 +14,7 @@ import { PLACE } from "../src/ui/plate";
 import { buildOf } from "../src/ui/sprites";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { at, timeline, type Timeline, type TimelineCtx } from "../src/ui/timeline";
-import { ALL_FIXTURES, STANDOUT_RUN } from "./fixtures";
+import { ALL_FIXTURES, COMPLETE, STANDOUT_RUN } from "./fixtures";
 import { prepared } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
@@ -223,5 +223,31 @@ describe("(b2) with the ball held, a sweep of tight views keeps the plate its pa
     expect(held, "fixtures that hold the ball at the whistle").toBeGreaterThan(0);
     expect(checked).toBeGreaterThan(1000);
     expect(bad.slice(0, 5)).toEqual([]);
+  });
+});
+
+describe("(c) a quarterback's deep ball: the plate is his, beside the catch (docs/specs/m5-qb-star-play.md, Q8)", () => {
+  // A 45-yard gain, so he is far behind the ball and off a phone's field.
+  const deep = { ...COMPLETE, offense: { call: "deepPass", formation: "shotgun" }, play: { ...COMPLETE.play, end: { spot: 85, possession: "offense" }, detail: { ...(COMPLETE.play.detail as Record<string, unknown>), yards: 45, class: "c20" } }, after: { ...COMPLETE.after, spot: 85 }, standout: { player: "H-QB1", number: 7, name: "D. Okafor", ratingLabel: "Throw power", rating: "throwPower", value: 92, kind: "deepBall", multiplier: 1.35 } } as unknown as PlayEvent;
+  const tl = build(deep);
+
+  it("rings the man with the ball and not the quarterback", () => {
+    expect(tl.standout).toMatchObject({ player: "H-QB1", beside: "H-WR2" });
+    expect(tl.rings).toContain("H-WR2");
+    expect(tl.rings).not.toContain("H-QB1");
+  });
+
+  it.each([[700, 900], [420, 800], [330, 560]] as const)("%i by %i: on screen, near the catch, clear of every figure, and a tap on it is his", (w, h) => {
+    const v = viewOf(tl, w, h);
+    const { plate } = draw(tl, v, 2);
+    expect(plate?.player).toBe("H-QB1");
+    const box = plate?.box as Box;
+    expect(box.x0).toBeGreaterThanOrEqual(0);
+    expect(box.y0).toBeGreaterThanOrEqual(0);
+    expect(box.x1).toBeLessThanOrEqual(w);
+    expect(box.y1).toBeLessThanOrEqual(h);
+    const boxOf = (id: string): Box => figureBox(tl, v, 2, tl.marks.find((m) => m.playerId === id) as Timeline["marks"][number]);
+    expect(gap(box, boxOf("H-WR2"))).toBeLessThan(gap(box, boxOf("H-QB1")));
+    for (const m of tl.marks) expect(gap(box, figureBox(tl, v, 2, m)), m.playerId).toBeGreaterThanOrEqual(PLATE_CLEAR.softPx - 1e-9);
   });
 });

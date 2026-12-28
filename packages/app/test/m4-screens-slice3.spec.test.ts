@@ -104,6 +104,9 @@ function toRecap(a: A): void {
 function toHub(a: A): void {
   toRecap(a);
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -131,8 +134,8 @@ describe("F7 hub and F7m Franchise menu", () => {
     expect(rows.find((r) => r.action === "hubSim")?.note).toBe("your game is simmed too");
     // Spec F7 (revision 2): "[5] Trades    Open until after week 9" and "5 Trades: while open, the note
     // reads "Open until after week 9" (`SeasonView.afterWeek`, W1)". "Choices: 6." Build order: slice 4
-    // adds "F10 trade, the hub's Trades row" (slice 3's hub had five choices and no Trades row).
-    expect(rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Play this game", "2 Sim this week", "3 Roster", "4 League", "5 Trades", "Esc Franchise menu"]);
+    // adds "F10 trade, the hub's Trades row" (slice 3's hub had five choices and no Trades row). Row 6 is docs/specs/m5-your-guy-design.md's, Screens 2.
+    expect(rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Play this game", "2 Sim this week", "3 Roster", "4 League", "5 Trades", "6 Pick your guy", "Esc Franchise menu"]);
     expect(rows[4]).toMatchObject({ on: true, note: `Open until after week ${data.tradeAi.tradeDeadline.afterWeek}` });
     const head = a.frame().querySelector(".hub-head")?.textContent ?? "";
     expect(head).toMatch(/0-0/);
@@ -160,18 +163,21 @@ describe("F7 hub and F7m Franchise menu", () => {
     expect(b.hh.call<string>("seasonNote")).toBe("This franchise was saved by another version. Some checks were skipped.");
   });
 
-  it("F7m from the recap, the hub and week results: Settings, Controls, Save and exit ('saved after every change'), Back; the seed line; Esc returns where it came from", () => {
+  it("F7m from the recap, the hub and week results: Settings, Controls, Save and exit ('saved after every change'), Back up, Back; the seed line; Esc returns where it came from", () => {
     const a = seasonApp();
     toRecap(a);
     a.key("Escape");
     expect(a.top().id).toBe("franchiseMenu");
-    expect(a.model().rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Settings", "2 Controls", "3 Save and exit to main menu", "Esc Back"]);
+    expect(a.model().rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Settings", "2 Controls", "3 Save and exit to main menu", "4 Back up to a file", "Esc Back"]);
     expect(a.model().rows[2]?.note).toBe("saved after every change");
     expect(a.frame().textContent).toContain("Seed 2026");
     expect(a.frame().textContent).not.toMatch(/league seed/i);
     a.key("Escape");
     expect(a.top().id).toBe("draftRecap");
     a.key("1");
+    // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+    expect(a.top().id).toBe("pickGuy");
+    a.key("Escape");
     a.key("2");
     expect(a.top().id).toBe("weekResults");
     a.key("Escape");
@@ -390,9 +396,9 @@ describe("a season by the hub: bye week, playoffs, champion, season complete and
 // ---------------------------------------------------------------- caps, A1, legends, pointer
 
 describe("FR1, A1, sticky legends and the pointer alone on the season screens", () => {
-  it("FR1: the Franchise menu has 4 choices and no decision; week results' rows include Continue, Standings and Esc; the champion has Continue and Bracket", () => {
+  it("FR1: the Franchise menu has 5 choices and no decision; week results' rows include Continue, Standings and Esc; the champion has Continue and Bracket", () => {
     const fm = S.franchiseMenuScreen({ seed: 2026 });
-    expect(fm.rows).toHaveLength(4);
+    expect(fm.rows).toHaveLength(5);
     expect(fm.rows.filter((r) => r.action === "hubPlay" || r.action === "hubSim")).toHaveLength(0);
     const wr = S.weekResultsScreen({ running: false, canOpen: true });
     expect(wr.rows.length).toBeLessThanOrEqual(7);

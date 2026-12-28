@@ -37,6 +37,7 @@ The assumption behind the decision: most plays are watched once for the result, 
    - With blocked storage the toggle works for the page and says nothing. Settings already warns that nothing is stored.
 7. **Paths when on look exactly as they do today.** Same code, same look: draw-on behind each mark from the snap, cut back to the mark's edge, solid, with the arrowhead, block tick or dot once the path has ended, and full at the whistle. A still frame at t draws each path up to t. The paint order is unchanged: kick trails under paths, then the ball's flight, then the carrier trail. No new look to design or test.
 8. **Not a choice under the 7 cap.** Like the bar (scrubber decision 8), it changes nothing in the game and moves you nowhere. Final.
+9. **Controls lists the replay keys.** Four rows close Controls' key table, in this order: "R" Replay the last play; R again pauses it. ", ." Step the replay back or forward. "< >" Jump the replay to the previous or next marker. "P" Paths: draw each player's path in the replay, on or off. They join the existing table, in its style (mono key, plain text), not a new group, so the touch-mode form keeps its two groups (Touch, then Keys) and every other form keeps one table. Rows of text, not choices: the 7 cap doesn't count them, as it never counted the keys above them. Its reason: the legend shows "P Paths" only while the bar shows, and phones have no legend, so without this a keyboard player on a phone never learns P. Final (Joseph, 2026-12-14, Open question 4).
 
 ## Reading order
 
@@ -113,6 +114,7 @@ Pure first. Fixtures: the existing pass, run and kickoff timelines in the test s
 16. Layout: CB5 and PS3 hold. `scrollHeight` is unchanged on every call screen at 1280x720 and 1440x900 at 100% and 125% text, with the legend's extra "P Paths". The track's length doesn't change when the toggle flips.
 17. Phone strip: at 320, 390 and 656 wide, at 100% and 125% text, the title, Paths and Done fit on one line. The title shortens to "Replay" before anything else gives. Paths and Done are never hidden or cut, and Done stays at the right end.
 18. Splash: the main menu loop's tests pass unchanged (it calls `drawPaths` directly, not `pathPrimitives`).
+19. Controls (decision 9): the key table's last four rows are R, ", .", "< >" and P, in that order, with P's text starting "Paths:". The touch-mode phone form still reads Touch, its table, Keys, the key table; keyboard and desktop still show one table. No row text has an em dash.
 
 ## Fun check
 
@@ -161,4 +163,4 @@ Yes. At the whistle you see where the ball is and who has it, not a tangle of li
 1. **The ball's dotted flight line: keep it? Default: keep.** It's the ball's path, not a player's. After an incompletion the ball goes back to the line, so it's the only mark on the field that shows where the throw went. Hiding it with the paths would take the cleanup one step further.
 2. **With Paths on, show them on the board at rest (the whistle frame)? Default: yes.** The alternative is to show them only once you drag, step or replay. That would keep the resting board clean even with Paths left on, but pressing the toggle at rest would then appear to do nothing.
 3. **The main menu loop still draws paths. Leave it? Default: leave it.** It isn't a game field, and its paths show the game's handwriting to a new player. The cost: the menu shows lines that a game no longer shows by default.
-4. **The desktop Controls screen lists no replay keys (R , . < >), and now P. Add a replay group there? Default: not in this pass.** It's a gap from the scrubber, not this change.
+4. **The Controls screen listed no replay keys (R , . < >), and now P. Decided 2026-12-14, Joseph: "yes", add them in this pass.** The replay keys go at the end of Controls' key table, so a player can find P without seeing the legend (decision 9).

@@ -71,13 +71,15 @@ export function standoutsFor(
 ): Applied[] {
   const out: Applied[] = [];
   for (const kind of cfg.kinds) {
-    if (kind.family !== family) continue;
+    if (kind.family !== family || (kind.leaves !== undefined && !kind.leaves.includes(leaf))) continue;
     if (kind.minDistance !== undefined && (distance === null || distance < kind.minDistance)) continue;
-    const role = kind.role === "kicker" ? null : parts.roles[kind.role];
+    // The kicker and the passer are one man, not a share of several (participants.json has no role for them).
+    const sole = kind.role === "kicker" ? "K" : kind.role === "passer" ? "QB" : null;
+    const role = parts.roles[kind.role];
     let shares: ReadonlyMap<Player, number>;
-    if (role === null) {
-      const k = offense["K"]?.[0];
-      shares = new Map(k === undefined ? [] : [[k, 1]]);
+    if (sole !== null) {
+      const p = offense[sole]?.[0];
+      shares = new Map(p === undefined ? [] : [[p, 1]]);
     } else if (role !== undefined) shares = baseShares(parts, kind.role, role, role.side === "offense" ? offense : defense, { cls: null, leaf, unit: null });
     else continue;
     if (shares.size === 0) continue;

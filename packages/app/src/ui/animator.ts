@@ -1,4 +1,4 @@
-// Plays a timeline on the field canvas with requestAnimationFrame. Speed 1x, 2x or skip; Space
+// Plays a timeline on the field canvas with requestAnimationFrame, at a speed step or skip; Space
 // skips to the whistle. Reduced motion shows only the final frame (no paths), and cuts the camera
 // and the possession flip. A jump to the end (reduced motion, skip) still holds the whistle frame
 // for at least the designed hold, so it is painted before a flip replaces it (Space ends the
@@ -12,9 +12,12 @@ import { DUR } from "./tokens";
 import { at, type Timeline } from "./timeline";
 import type { Templates } from "./templates";
 import type { SpeedSetting } from "./screens";
+import { nextSpeed, speedFactor } from "./speed";
 
 export interface PlayOpts {
   readonly speed: SpeedSetting;
+  /** The fastest the holds after the whistle run (data/ui/motion.json playSpeeds.holdCap); absent: at the speed. */
+  readonly holdCap?: number;
   readonly reducedMotion: boolean;
   /** The game clock to show during the run-off beat. */
   readonly onClock: (seconds: number) => void;
@@ -40,7 +43,9 @@ export class Animator {
   private idleScene: FieldScene | null = null;
   private t = 0;
   private camera = 0;
+  /** Timeline ms per wall ms from the line-up to the whistle, and the most it may be in the hold after it. */
   private speedFactor = 1;
+  private holdCap = Infinity;
   private finish: (() => void) | null = null;
   private skipRequested = false;
   /** A player card holds the play. */
@@ -92,6 +97,19 @@ export class Animator {
     /** The page's scale k (phone layout spec, Decision 15): the backing store is the CSS size times the pixel ratio times k. */
     private readonly pageScale: () => number = () => 1,
   ) {}
+
+  /** Timeline ms per wall ms in the hold after the whistle. */
+  private get holdFactor(): number {
+    return Math.min(this.speedFactor, this.holdCap);
+  }
+
+  /** `t` after `wall` ms: at the speed up to the whistle, then at the hold's. */
+  private advanced(t: number, wall: number, liveEnd: number): number {
+    const live = t + wall * this.speedFactor;
+    if (live <= liveEnd || this.holdFactor === this.speedFactor) return live;
+    const left = Math.max(0, liveEnd - t);
+    return t + left + (wall - left / this.speedFactor) * this.holdFactor;
+  }
 
   get playing(): boolean {
     return this.finish !== null;
@@ -389,13 +407,14 @@ export class Animator {
     this.current = { tl, scene };
     this.camera = this.startCamera(tl.los);
     this.skipRequested = false;
-    this.speedFactor = o.speed === "2x" ? 2 : 1;
+    this.speedFactor = speedFactor(o.speed);
+    this.holdCap = o.holdCap ?? Infinity;
     this.reduceCamera = o.reducedMotion;
     const toEnd = o.reducedMotion || o.speed === "skip";
     this.liveSpeed = toEnd ? null : this.speedFactor;
     const mo = o.moment;
     const end = mo === undefined ? tl.total : momentEnd(tl, mo.moment);
-    this.moment = mo === undefined ? null : { moment: mo.moment, ink: mo.ink, bt: -1, holdMs: (end - tl.liveEnd) / this.speedFactor, still: false };
+    this.moment = mo === undefined ? null : { moment: mo.moment, ink: mo.ink, bt: -1, holdMs: (end - tl.liveEnd) / this.holdFactor, still: false };
     let told = false;
     const tell = (): void => {
       if (told) return;
@@ -429,8 +448,9 @@ export class Animator {
           woke = this.wakes;
           last = now;
         }
+        // A slow frame's own time can be earlier than the start: never step back (the clock would show over its start).
+        now = Math.max(now, last);
         const wall = this.stopped ? 0 : now - last;
-        const dt = wall * this.speedFactor;
         last = now;
         if (this.skipRequested) {
           // Space during the whistle hold ends it at once (moments included); during the live play it jumps to the whistle.
@@ -446,26 +466,35 @@ export class Animator {
           this.jumpToEnd(o, false);
           return;
         }
-        this.t = Math.min(end, this.t + dt);
+        const from = this.t;
+        this.t = Math.min(end, this.advanced(from, wall, tl.liveEnd));
+        if (this.liveSpeed !== null) this.liveSpeed = this.t >= tl.liveEnd ? this.holdFactor : this.speedFactor;
         if (!snapped && this.t >= tl.snapAt) {
           snapped = true;
           o.onSnap?.();
         }
-        if (tl.runoff !== null && this.t <= tl.runoffMs) {
-          const f = tl.runoffMs === 0 ? 1 : this.t / tl.runoffMs;
+        // Through the first frame past the run-off too: at a fast step that is far enough past its last frame to leave seconds on the clock.
+        if (tl.runoff !== null && (from < tl.runoffMs || from === 0)) {
+          const f = tl.runoffMs === 0 ? 1 : Math.min(1, this.t / tl.runoffMs);
           o.onClock(Math.round(tl.runoff.from - (tl.runoff.from - tl.runoff.to) * f));
         }
-        if (respot !== null && this.t >= respot.t) {
-          const l = this.layout();
-          const off = viewOffset(l);
-          this.respotFrom ??= this.camera - off;
-          this.camera = respotCamera(this.respotFrom, respot, this.t, viewYards(l), this.templates().field.panEdgeYards, this.respotPan(o.reducedMotion), tl.total) + off;
-        } else if (this.t >= tl.snapAt) this.camera = this.follow(this.camera, at(tl.ball, Math.min(this.t, tl.liveEnd)).y);
-        // The moment's own clock is wall time (Motion (UI) durations never scale); only the hold halves at 2x.
+        // The camera follows the ball by its samples, so past the hold's cap one frame takes the samples 1x
+        // would have: a ball that goes out and back between two frames still moves it, and the last frame is 1x's.
+        const samples = this.speedFactor > this.holdFactor ? Math.ceil(this.speedFactor) : 1;
+        for (let i = 1, s = from; i <= samples; i++) {
+          s = i === samples ? this.t : Math.min(end, this.advanced(s, wall / samples, tl.liveEnd));
+          if (respot !== null && s >= respot.t) {
+            const l = this.layout();
+            const off = viewOffset(l);
+            this.respotFrom ??= this.camera - off;
+            this.camera = respotCamera(this.respotFrom, respot, s, viewYards(l), this.templates().field.panEdgeYards, this.respotPan(o.reducedMotion), tl.total) + off;
+          } else if (s >= tl.snapAt) this.camera = this.follow(this.camera, at(tl.ball, Math.min(s, tl.liveEnd)).y);
+        }
+        // The moment's own clock is wall time (Motion (UI) durations never scale); only the hold scales, up to its cap.
         const mm = this.moment;
         if (mm !== null && this.t >= tl.liveEnd) {
-          mm.bt = mm.bt < 0 ? (this.t - tl.liveEnd) / this.speedFactor : mm.bt + wall;
-          mm.holdMs = (end - tl.liveEnd) / this.speedFactor;
+          mm.bt = mm.bt < 0 ? (this.t - tl.liveEnd) / this.holdFactor : mm.bt + wall;
+          mm.holdMs = (end - tl.liveEnd) / this.holdFactor;
           // A banner's sub line appears 320 ms after the whistle: the bug changes on that frame.
           if (mm.moment.banner !== null && mm.bt >= BANNER_T.subAt) tell();
         }
@@ -506,10 +535,10 @@ export class Animator {
     // can't replace it before it is ever painted. At least the normal path's hold or settle, and
     // never under the designed hold (timing.holdMs): a touchback or fair catch has a hold of 0 but
     // its label still shows. Space during the hold ends it; a player card pauses it.
-    // Skip keeps a banner's minimum hold; Space at 2x keeps half of it (2x halves every hold);
+    // Skip keeps a banner's minimum hold; Space at 2x or above keeps half of it (2x halves every hold, and no step runs one faster);
     // reduced motion adds no hold for a moment.
-    const min = this.moment?.moment.banner != null && !o.reducedMotion ? (this.moment?.moment.minHoldMs ?? 0) : 0;
-    const banner = o.speed === "skip" ? min : min / this.speedFactor;
+    const min = holdsOnSkip(this.moment?.moment) && !o.reducedMotion ? (this.moment?.moment.minHoldMs ?? 0) : 0;
+    const banner = o.speed === "skip" ? min : min / this.holdFactor;
     this.holdLeft = Math.max(tl.holdMs, tl.settleMs, this.templates().timing.holdMs, banner);
     this.holding = true;
     if (!this.stopped) this.startHold();
@@ -518,11 +547,11 @@ export class Animator {
   /**
    * A play already shown (a pending penalty, run-off, challenge or review) whose committed result
    * fires a moment: its banner or chips on the last play's whistle frame, from now. Same rules as
-   * play(): the hold is the play's own (the whistle hold or the moment's minimum, halved at 2x), Space ends it, Skip shows the end state
+   * play(): the hold is the play's own (the whistle hold or the moment's minimum, halved at 2x and above), Space ends it, Skip shows the end state
    * and keeps a banner's minimum, reduced motion shows the end state with no hold. `onMoment` fires
    * once, on the banner's sub-line frame (at once with no banner or no motion).
    */
-  replayMoment(mo: { readonly moment: Moment; readonly ink: SideInk | null }, o: Pick<PlayOpts, "speed" | "reducedMotion" | "onMoment">): Promise<void> {
+  replayMoment(mo: { readonly moment: Moment; readonly ink: SideInk | null }, o: Pick<PlayOpts, "speed" | "holdCap" | "reducedMotion" | "onMoment">): Promise<void> {
     const m = mo.moment;
     let last = this.last;
     if (last === null || (m.banner === null && !m.firstDown && !m.stop && m.bigPlay === null && m.standout === null)) {
@@ -545,14 +574,15 @@ export class Animator {
     this.t = last.t;
     this.camera = last.camera;
     this.skipRequested = false;
-    this.speedFactor = o.speed === "2x" ? 2 : 1;
+    this.speedFactor = speedFactor(o.speed);
+    this.holdCap = o.holdCap ?? Infinity;
     const still = o.reducedMotion || o.speed === "skip";
     // The play's own hold, as play() gets it (momentEnd): the drawing's whistle hold or the moment's
     // minimum, whichever is longer, so a chip or a plate with no banner keeps the 400 ms (800 ms with a
     // standout, docs/specs/m2-in-game-fun.md holds table) to pop and wipe in. The drawing was made
     // before the standout was decided, so its hold is the standout's when it has one.
     const ownHold = Math.max(momentEnd(last.tl, m) - last.tl.liveEnd, m.standout === null ? 0 : this.templates().timing.scoreHoldMs);
-    const holdMs = o.reducedMotion ? 0 : o.speed === "skip" ? (m.banner === null ? 0 : m.minHoldMs) : ownHold / this.speedFactor;
+    const holdMs = o.reducedMotion ? 0 : o.speed === "skip" ? (holdsOnSkip(m) ? m.minHoldMs : 0) : ownHold / this.holdFactor;
     this.moment = { moment: m, ink: mo.ink, bt: 0, holdMs, still };
     let told = false;
     const tell = (): void => {
@@ -627,14 +657,14 @@ export class Animator {
     else if (this.playing) this.skipRequested = true;
   }
 
-  /** S during the animation: 1x, 2x, skip. Returns the new setting. */
-  cycleSpeed(current: SpeedSetting): SpeedSetting {
-    const next: SpeedSetting = current === "1x" ? "2x" : current === "2x" ? "skip" : "1x";
+  /** S during the animation: the next of the data's steps, then skip. Returns the new setting. */
+  cycleSpeed(current: SpeedSetting, steps: readonly number[]): SpeedSetting {
+    const next = nextSpeed(current, steps);
     if (this.playing) {
       if (next === "skip") this.skipRequested = true;
       else {
-        this.speedFactor = next === "2x" ? 2 : 1;
-        if (this.liveSpeed !== null) this.liveSpeed = this.speedFactor;
+        // The next frame moves on from the same t at the new rate (and sets liveSpeed).
+        this.speedFactor = speedFactor(next);
       }
     }
     return next;
@@ -663,6 +693,19 @@ export class Animator {
   setRecord(tl: Timeline, scene: FieldScene): void {
     this.dropScrub();
     this.record = { tl, scene };
+  }
+
+  /** Cuts to a play's whistle frame with no motion, hold or moment, as play() leaves it at its end (a run's plays on Auto defense). */
+  cutTo(tl: Timeline, scene: FieldScene): void {
+    this.stop();
+    cancelAnimationFrame(this.stillRaf);
+    this.liveSpeed = null;
+    this.record = { tl, scene };
+    this.current = { tl, scene };
+    this.t = tl.total;
+    this.camera = this.endCamera(tl, this.reduceCamera);
+    this.last = { tl, scene, t: tl.total, camera: this.camera };
+    this.redraw();
   }
 
   /**
@@ -798,6 +841,11 @@ export class Animator {
   }
 }
 
+/** Skip keeps the minimum hold of a banner, and of the project's first star play (docs/specs/m5-your-guy-design.md). */
+function holdsOnSkip(m: Moment | undefined): boolean {
+  return m !== undefined && (m.banner !== null || m.standout?.first === true);
+}
+
 /** Canvas px down to the layout's view, in yards (0 on desktop). */
 function viewOffset(l: Layout): number {
   return l.view === undefined || l.s <= 0 ? 0 : l.view.top / l.s;
@@ -808,7 +856,7 @@ function viewYards(l: Layout): number {
   return l.view === undefined || l.s <= 0 ? l.visibleYards : l.view.height / l.s;
 }
 
-function emptyTimeline(los: number): Timeline {
+export function emptyTimeline(los: number): Timeline {
   return {
     los,
     firstDown: null,

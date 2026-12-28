@@ -94,7 +94,7 @@ describe("A4 the adjust transform, on real draws", () => {
 
 describe("franchiseKit: the same data with the franchise's own standout centering", () => {
   const base = smallData();
-  const centering = { breakawayRun: 0.91, bigCatch: 0.92, sack: 0.93, pick: 0.94, longKick: 0.95 };
+  const centering = { breakawayRun: 0.91, bigCatch: 0.92, deepBall: 0.96, sack: 0.93, pick: 0.94, longKick: 0.95 };
   const data: FranchiseData = { ...base, pool: { ...base.pool, standoutCentering: centering } };
   it("replaces the centering and nothing else", () => {
     const { data: got } = franchiseKit(data);
@@ -154,7 +154,8 @@ describe("A1, A4 and B15 schema fixtures of the revision", () => {
   it("stream 4 is retired, 6 and 7 are new, no other id changed", () => {
     // Milestones C and D add coinToss 8, priorRanks 9 and schedule 10 (new ids, none reused or renumbered; lead's ruling 2026-11-28).
     // Milestone G adds tradeNumbers 12 (new id, none reused or renumbered).
-    expect(STREAMS).toEqual({ league: 1, pool: 2, draftOrder: 3, numbers: 5, draftProfile: 6, draftEvaluation: 7, coinToss: 8, priorRanks: 9, schedule: 10, gameSeed: 11, tradeNumbers: 12 });
+    // M5 milestone B adds stamina 13 and rotation 14, milestone C injury 15 (docs/specs/m5-rosters-systems.md, Determinism).
+    expect(STREAMS).toEqual({ league: 1, pool: 2, draftOrder: 3, numbers: 5, draftProfile: 6, draftEvaluation: 7, coinToss: 8, priorRanks: 9, schedule: 10, gameSeed: 11, tradeNumbers: 12, stamina: 13, rotation: 14, injury: 15 });
   });
   it("leagueTeams gives the identities createFranchise then uses", () => {
     expect(value(leagueTeams(shippedData(), 77))).toEqual(create(shippedData(), 77).teams);

@@ -112,7 +112,7 @@ describe("I5: the report's measures, by hand", () => {
   const team = (id: string, wins: number, losses: number, ties: number): SoakTeamSeason => ({ teamId: id, wins, losses, ties, pct: (wins + ties / 2) / (wins + losses + ties) });
   const row = (seed: number, teams: SoakTeamSeason[], margins: number[], spread: number, championSeed: number): SoakFranchise => ({
     seed,
-    digests: { seed, drafted: "", regularSeason: "", final: "" },
+    digests: { seed, drafted: "", regularSeason: "", final: "", withoutStats: { regularSeason: "", final: "" } },
     problems: [],
     teams,
     margins,

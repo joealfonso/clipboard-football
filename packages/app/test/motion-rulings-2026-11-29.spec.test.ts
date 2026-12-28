@@ -39,7 +39,7 @@ import { at, timeline, type Key, type Pt, type Timeline, type TimelineCtx, type 
 import { ALL_FIXTURES, KICKOFF_RETURN, KICKOFF_TOUCHBACK, PUNT_RETURNED, FAIR_CATCH, snap } from "./fixtures";
 import { KO_FAIR, KO_OOB, KO_SHORT, KR_DEEP, KR_FOUL, KR_FUMBLE, KR_LONG, KR_TD, krShort, ONSIDE_KICKERS, ONSIDE_RECEIVERS } from "./kickoff-return.fixtures";
 import { ctxOf, motion, motionRaw, personnel, tableRatings, templates, type Ratings } from "./player-reactions.checks";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const KEY = 25;
 const EPS = 1e-9;
@@ -495,8 +495,8 @@ const BUILT_FITTED: readonly { name: string; ev: PlayEvent }[] = PRESETS.flatMap
 
 describe("long fumble returns fit the cap (LR-C1, LR-C2, LR-C4 to LR-C8, LR-C13)", SLOW, () => {
   // Version 7 here; 8 since the draft block (docs/specs/m4-franchise-screens.md Decision 4, 2026-12-06).
-  it("LR-C1: motion.json holds fumble {rollYards 0.5, returnMaxSpeed 10.5} at version 9; parseMotion throws on returnMaxSpeed missing, not a number, 0 or less", () => {
-    expect(motionRaw["version"]).toBe(9);
+  it("LR-C1: motion.json holds fumble {rollYards 0.5, returnMaxSpeed 10.5} at version 10; parseMotion throws on returnMaxSpeed missing, not a number, 0 or less", () => {
+    expect(motionRaw["version"]).toBe(10);
     expect(motion.fumble).toEqual({ rollYards: 0.5, returnMaxSpeed: 10.5 });
     const withMax = (v: unknown): unknown => {
       const o = structuredClone(motionRaw);

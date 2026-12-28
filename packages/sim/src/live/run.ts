@@ -7,7 +7,7 @@ import type { Rng } from "../rng";
 import { createAiController } from "./ai";
 import { step } from "./step";
 import { LIVE_RECORD_KIND, type Controller, type ControllerSource, type Intent, type LiveData, type LiveInput, type LiveOptions, type LiveRecord, type LiveRecordPlayer, type LiveRecordTick, type LiveRun, type PlayerView, type SeenPlayer } from "./types";
-import { renderWhy, wholeYards } from "./why";
+import { renderWhy, fieldYards } from "./why";
 import { createWorld, type World } from "./world";
 
 const NO_COOLDOWNS: Readonly<Record<string, number>> = Object.freeze({});
@@ -30,22 +30,38 @@ function aiFor(data: LiveData): Controller {
 function seenAll(w: World): readonly SeenPlayer[] {
   const out: SeenPlayer[] = new Array<SeenPlayer>(w.n);
   for (let i = 0; i < w.n; i++) {
-    out[i] = Object.freeze({ id: w.ids[i] as string, side: w.side[i] as "O" | "X", position: w.position[i] as string, x: w.x[i] as number, y: w.y[i] as number, vx: w.vx[i] as number, vy: w.vy[i] as number, hasBall: i === w.carrier });
+    const engaged = (w.engagedTo[i] as number) >= 0 || (w.blockA[i] as number) >= 0;
+    out[i] = Object.freeze({ id: w.ids[i] as string, side: w.side[i] as "O" | "X", position: w.position[i] as string, x: w.x[i] as number, y: w.y[i] as number, vx: w.vx[i] as number, vy: w.vy[i] as number, hasBall: i === w.carrier, engaged });
   }
   return Object.freeze(out);
+}
+
+/** Ticks until his actions can be used again (the next tick counts as one): fresh each view, empty when none. */
+function cooldownsOf(w: World, i: number): PlayerView["self"]["cooldowns"] {
+  const next = w.tick + 1;
+  if (i === w.carrier) {
+    const c = (w.cutUntil[i] as number) - next;
+    return c > 0 ? { cut: c } : NO_COOLDOWNS;
+  }
+  const s = (w.stunUntil[i] as number) - next;
+  if (s <= 0) return NO_COOLDOWNS;
+  return w.side[i] === "X" ? { tackle: s } : { engage: s };
 }
 
 function viewOf(w: World, i: number, players: readonly SeenPlayer[], ball: PlayerView["ball"]): PlayerView {
   const me = players[i] as SeenPlayer;
   const nextMs = (w.tick + 1) * w.tickMs;
+  const holds = w.side[i] === "O" ? (w.engagedTo[i] as number) : (w.blockA[i] as number);
+  const status = i === w.carrier ? "carrier" : holds >= 0 ? "engaged" : nextMs < (w.startMs[i] as number) ? "waiting" : "moving";
   return {
     tick: w.tick,
     tickMs: w.tickMs,
-    self: { ...me, index: i, hx: w.hx[i] as number, hy: w.hy[i] as number, status: i === w.carrier ? "carrier" : nextMs < (w.startMs[i] as number) ? "waiting" : "moving", reactionMs: w.reactionMs[i] as number, cooldowns: NO_COOLDOWNS },
+    self: { id: me.id, side: me.side, position: me.position, x: me.x, y: me.y, vx: me.vx, vy: me.vy, hasBall: me.hasBall, engaged: me.engaged, index: i, hx: w.hx[i] as number, hy: w.hy[i] as number, status, reactionMs: w.reactionMs[i] as number, cooldowns: cooldownsOf(w, i), engagedWith: holds >= 0 ? (w.ids[holds] as string) : null },
     players,
     ball,
     handoff: w.handoff,
     goalLineY: w.goalLineY,
+    toGainY: Math.min(w.input.distance, w.goalLineY),
     ownGoalLineY: w.ownGoalLineY,
     sidelineX: w.sidelineX,
     assignment: w.assignment[i] as World["assignment"][number],
@@ -72,7 +88,8 @@ function toSource(controllers: ReadonlyMap<string, Controller> | ControllerSourc
 
 /**
  * Runs one inside run. `rng` must come from `input.seed` (the seed is logged with the play). The
- * snap-time draws (2 noise terms per player, index order) are the only randomness in milestone 1.
+ * snap-time draws (2 noise terms per player, index order) come first; after the snap the only
+ * randomness is the contests' draws inside step().
  * `controllers` maps a player id to his controller, or is read every tick through controllerFor;
  * anyone without one gets the AI.
  */
@@ -102,9 +119,8 @@ export function runLiveInsideRun(input: LiveInput, rng: Rng, data: LiveData, con
     e.swing = (next === undefined ? w.progress : next.progress) - e.progress;
   }
   const players: LiveRecordPlayer[] = w.players.map((p, i) => ({ id: p.id, side: w.side[i] as "O" | "X", position: p.position, slot: w.slot[i] as string, number: p.number, name: p.name }));
-  let yards = wholeYards(w.progress);
-  if (w.endState === "touchdown") yards = input.yardLine100;
-  if (w.endState === "safety") yards = Math.min(yards, w.ownGoalLineY - 1);
+  // Short of a goal line never rounds onto it (fieldYards); the why line counts the same way.
+  const yards = fieldYards(w.progress, input.yardLine100);
   const names = new Map(players.map((p) => [p.id, p.name]));
   const record: LiveRecord | null = keep
     ? { version: 0, kind: LIVE_RECORD_KIND, seed: input.seed, tickMs: w.tickMs, yardLine100: input.yardLine100, down: input.down, distance: input.distance, formation: input.formation, preset: input.preset, players, ticks }
@@ -117,7 +133,7 @@ export function runLiveInsideRun(input: LiveInput, rng: Rng, data: LiveData, con
     tickCapped: w.tickCapped,
     ticks: w.tick,
     events: evs,
-    why: renderWhy(data.why, evs, yards, names),
+    why: renderWhy(data.why, evs, yards, names, input.yardLine100),
     players,
     record,
   };

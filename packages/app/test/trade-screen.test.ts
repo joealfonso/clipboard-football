@@ -76,7 +76,7 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
     expect(T.tradeClosedReason(closed("deadlinePassed"), "regularSeason", AFTER)).toBe(`trading closed after week ${AFTER}`);
     expect(T.tradeClosedReason(closed("postseason"), "playoffs", AFTER)).toBe("closed for the playoffs");
     expect(T.tradeClosedReason(closed("postseason"), "complete", AFTER)).toBe("the season is complete");
-    expect(T.tradeClosedReason({ code: "gameInProgress", gameId: "g" }, "regularSeason", AFTER)).toBe("finish or quit your game first");
+    expect(T.tradeClosedReason({ code: "gameInProgress", gameId: "g" }, "regularSeason", AFTER)).toBe("finish your game first");
     expect(T.tradeOpenNote(9)).toBe("Open until after week 9");
     expect(T.tradeHeaderLine({ tradeClosed: null, phase: "regularSeason", afterWeek: 9 })).toBe("Trading closes after week 9");
     expect(T.tradeHeaderLine({ tradeClosed: closed("postseason"), phase: "playoffs", afterWeek: 9 })).toBe("Closed for the playoffs.");
@@ -161,10 +161,10 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
   });
 });
 
-describe("motion.json version 9: the trade meter's scale", () => {
+describe("motion.json (the trade block came at version 9; 10 added the speed steps): the trade meter's scale", () => {
   it("trade.meterMax is 20, required, and refused missing, not a number, 0 or less", () => {
     const raw = JSON.parse(readFileSync(join(import.meta.dirname, "../../../data/ui/motion.json"), "utf8")) as Record<string, unknown>;
-    expect(raw["version"]).toBe(9);
+    expect(raw["version"]).toBe(10);
     expect(parseMotion(raw).trade.meterMax).toBe(20);
     const without = { ...raw };
     delete without["trade"];
@@ -179,7 +179,7 @@ describe("screen models: the hub's Trades row and F10 under the caps", () => {
       S.hubScreen({ state, playoffs: false, trades: { open: true, note: T.tradeOpenNote(AFTER) } }),
       S.hubScreen({ state, playoffs: true, trades: { open: false, reason: "closed for the playoffs" } }),
     ]);
-    const trades = [null, "Add players from each roster.", "Finish this week's games first.", `Trading closed after week ${AFTER}.`, "Closed for the playoffs.", "The season is complete.", "Finish or quit your game first."].map((off) => S.tradeScreen({ partner: "Comets", unit: "Offense", proposeOff: off }));
+    const trades = [null, "Add players from each roster.", "Finish this week's games first.", `Trading closed after week ${AFTER}.`, "Closed for the playoffs.", "The season is complete.", "Finish your game first."].map((off) => S.tradeScreen({ partner: "Comets", unit: "Offense", proposeOff: off }));
     const models = [...hubs, ...trades, S.tradePartnerScreen({ empty: false }), S.tradePartnerScreen({ empty: true })];
     const saves = new Set(["hubPlay", "hubSim", "tradePropose"]);
     for (const m of models) {
@@ -261,6 +261,9 @@ function toHub(a: ReturnType<typeof seasonApp>): void {
   a.key("1");
   expect(a.top().id).toBe("draftRecap");
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -338,7 +341,8 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
 
   it("F7: Trades is row 5, open until after the deadline week; 5 opens the screen with the partner list first", () => {
     const rows = a.model().rows;
-    expect(rows.map((r) => r.key)).toEqual(["1", "2", "3", "4", "5", "Esc"]);
+    // Row 6 is your guy (docs/specs/m5-your-guy-design.md, Screens 2).
+    expect(rows.map((r) => r.key)).toEqual(["1", "2", "3", "4", "5", "6", "Esc"]);
     expect(rows[4]).toMatchObject({ label: "Trades", on: true, note: `Open until after week ${AFTER}` });
     const before = a.reqs("teamSummary").length;
     a.key("5");
@@ -455,7 +459,7 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
       [{ code: "windowClosed", reason: "deadlinePassed", openWeek: AFTER + 1, afterWeek: AFTER }, "regularSeason", `trading closed after week ${AFTER}`],
       [{ code: "windowClosed", reason: "postseason", openWeek: null, afterWeek: AFTER }, "playoffs", "closed for the playoffs"],
       [{ code: "windowClosed", reason: "postseason", openWeek: null, afterWeek: AFTER }, "complete", "the season is complete"],
-      [{ code: "gameInProgress", gameId: "g" }, "regularSeason", "finish or quit your game first"],
+      [{ code: "gameInProgress", gameId: "g" }, "regularSeason", "finish your game first"],
     ];
     for (const [closed, phase, words] of cases) {
       s.view = { ...open, tradeClosed: closed, phase };

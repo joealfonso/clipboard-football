@@ -233,6 +233,7 @@ describe("every non-menu screen has at most seven choices (F3)", () => {
     ...S.BOX_TABS.map((t) => S.boxScreen(t)),
     S.pauseScreen({ hasPlay: true, speed: "1x" }),
     S.settingsScreen({ textSize: 200, reducedMotion: "system", markLabels: "involved", speed: "skip", systemReduced: true }),
+    S.gamePaceScreen({}),
     S.controlsScreen(),
     S.detailsScreen(),
     S.saveErrorScreen("older"),
@@ -248,9 +249,10 @@ describe("every non-menu screen has at most seven choices (F3)", () => {
   it("counts match the design's screen table", () => {
     expect(S.pregameScreen().rows).toHaveLength(6);
     expect(S.pauseScreen({ hasPlay: true, speed: "1x" }).rows).toHaveLength(7);
-    // Text size, motion, mark labels, what the mark label shows (usability pass U7), animation speed
-    // (main menu spec decision 6, MM9), auto-advance (calling screen pass Q1), Back.
-    expect(S.settingsScreen({ textSize: 100, reducedMotion: "on", markLabels: "all", labelContent: "rating" }).rows).toHaveLength(7);
+    // Text size, motion, mark labels, what the mark label shows (usability pass U7), Game pace
+    // (docs/specs/m2-auto-defense.md, which moved animation speed and auto-advance there), Back.
+    expect(S.settingsScreen({ textSize: 100, reducedMotion: "on", markLabels: "all", labelContent: "rating" }).rows).toHaveLength(6);
+    expect(S.gamePaceScreen({}).rows).toHaveLength(4);
     // The main menu: Quick play, Continue, Franchise, Settings, Controls (main menu spec MM5, MM23,
     // amended by docs/specs/m4-franchise-screens.md F1 and FR2).
     expect(S.titleScreen({ hasSave: true, storage: true }).rows).toHaveLength(5);

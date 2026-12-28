@@ -2,6 +2,8 @@
 // requests by walking their screens, and a whole game played through the worker Session.
 
 import { loadGameData } from "../../../scripts/game/data";
+import { prepareGame } from "../../sim/src/loop/play";
+import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../src/engine/playSettings";
 import type { FromWorker } from "../src/engine/protocol";
 import { Session, prepare, type Prepared } from "../src/engine/session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, GameState, Team } from "../src/engine/types";
@@ -11,6 +13,20 @@ let cached: Prepared | null = null;
 export function prepared(): Prepared {
   cached ??= prepare(loadGameData(), "test-data-hash", "test-code-hash");
   return cached;
+}
+
+let late: Prepared | null = null;
+
+/** The same as the games were recorded: a human defense asked after the run-off (GameKit.lateDefense), and no deep ball. */
+function preparedLate(): Prepared {
+  if (late === null) {
+    const p = prepared();
+    const { data } = p.kit;
+    const { standouts } = data.engine;
+    const before = { ...data, engine: { ...data.engine, standouts: { ...standouts, kinds: standouts.kinds.filter((k) => k.id !== "deepBall") } } };
+    late = { ...p, kit: { ...prepareGame(before, { standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }), lateDefense: true } };
+  }
+  return late;
 }
 
 /** A tiny deterministic hash so the scripted human varies its picks without an Rng. */
@@ -55,17 +71,27 @@ export interface Played {
   readonly session: Session;
 }
 
+/**
+ * The games as they were before the player's defense was asked ahead of the run-off
+ * (docs/specs/m2-defensive-timeouts.md) and before a quarterback's deep ball (docs/specs/m5-qb-star-play.md). The drawing tests name plays by seed and number and compare
+ * them with drawings captured from older trees, so they keep these games; everything else plays playGame's.
+ */
+export function playRecordedGame(seed: number, human: Team, salt = 0): Played {
+  return playGame(seed, human, salt, preparedLate());
+}
+
 /** A whole game through the worker Session, answering every request with the scripted human. */
-export function playGame(seed: number, human: Team, salt = 0): Played {
+export function playGame(seed: number, human: Team, salt = 0, game: Prepared = prepared()): Played {
   const sent: FromWorker[] = [];
-  const session = new Session(prepared(), (m) => sent.push(structuredClone(m)));
+  const session = new Session(game, (m) => sent.push(structuredClone(m)));
   session.handle({ t: "newGame", leagueSeed: 2026, seed, human });
   const requests: DecisionRequest[] = [];
   const answers: DecisionAnswer[] = [];
   const events: GameEvent[] = [];
   let state: GameState | null = null;
   for (let guard = 0; guard < 5000; guard++) {
-    const last = sent[sent.length - 1];
+    // The worker follows a final step with the game's win probability series (protocol.ts `winProbability`).
+    const last = [...sent].reverse().find((m) => m.t !== "winProbability");
     if (last === undefined || last.t !== "step") throw new Error(`unexpected ${last?.t ?? "nothing"}: ${JSON.stringify(last).slice(0, 300)}`);
     events.push(...last.events);
     state = last.state;

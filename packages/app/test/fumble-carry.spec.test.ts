@@ -99,7 +99,7 @@ import { at, timeline, type Key, type Pt, type Timeline, type TimelineCtx } from
 import { KICKOFF_UNIT, PUNT_RETURNED, snap } from "./fixtures";
 import { KR_FUMBLE } from "./kickoff-return.fixtures";
 import { stableHash } from "./stable-digest";
-import { playGame } from "./support";
+import { playRecordedGame as playGame } from "./support";
 
 const root = join(import.meta.dirname, "../../..");
 const read = (p: string): unknown => JSON.parse(readFileSync(join(root, p), "utf8"));

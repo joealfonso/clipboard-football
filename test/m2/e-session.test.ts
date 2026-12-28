@@ -60,8 +60,10 @@ const GAMES: Played[] = [
   play(13, "away", BUSY),
   play(45, "away", BUSY),
   play(30, "home", { prefer: lateGame("home") }),
-  play(44, "home", { prefer: lateGame("home") }),
+  play(43, "home", { prefer: lateGame("home") }),
   play(286, "home", { prefer: lateGame("home") }),
+  // Added with defensive timeouts (asked before the run-off), which moved these games: an AI onside kick and a human kneel-out.
+  play(11, "home", { prefer: lateGame("home") }),
 ];
 
 const short = (e: GameEvent): RequestEvent | { t: string } => {
@@ -144,7 +146,7 @@ describe("E2: seed plus input log replays the game exactly", () => {
 // ------------------------------------------------------------------ E3, and answerSession never mutates
 
 describe("E3: save and resume at every request", () => {
-  const g = GAMES.find((x) => x.seed === 44) as Played;
+  const g = GAMES.find((x) => x.seed === 43) as Played;
 
   it("the game holds a pending penalty and run-off request among its saves", () => {
     expect(g.asked.some((a) => a.request.kind === "penalty")).toBe(true);
@@ -168,7 +170,7 @@ describe("E3: save and resume at every request", () => {
 
 describe("answerSession never changes the session it is given", () => {
   it("every answer of two games, given a deep-frozen session, works and leaves it byte-identical", () => {
-    for (const g of [GAMES[1] as Played, GAMES.find((x) => x.seed === 44) as Played]) {
+    for (const g of [GAMES[1] as Played, GAMES.find((x) => x.seed === 43) as Played]) {
       let s = startSession(g.setup, kit, g.human);
       let n = 0;
       while (s.request !== null) {
@@ -313,7 +315,7 @@ describe("E5: only legal options, reasons on every off option, at most seven cho
   });
 
   it("every legal final path of every request in two games is accepted", () => {
-    for (const g of [GAMES[3] as Played, GAMES.find((x) => x.seed === 44) as Played]) {
+    for (const g of [GAMES[3] as Played, GAMES.find((x) => x.seed === 43) as Played]) {
       for (const a of g.asked) {
         for (const path of finalPaths(a.request, true)) {
           const r = answerSession(a.before, g.setup, kit, { seq: a.request.seq, path });
