@@ -6149,7 +6149,8 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
   margin: 8px 0;
 }
 /* The status line over the keys. It is held, so the keys never move when words come or go. */
-.main-menu .lineups .key-legend > .status {
+.main-menu .lineups .key-legend > .status,
+.main-menu .trade-frame .key-legend > [role="status"] {
   flex: 0 0 100%;
   margin: 0;
   min-height: calc(15px * 1.4 * var(--text-scale));
@@ -6216,6 +6217,17 @@ html.layout-stacked[style*="--text-scale: 2"] .menu-frame.on-leaders .key-legend
 html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.week-health .key-legend,
 html.layout-stacked[style*="--text-scale: 2"] .menu-frame.week-health .key-legend {
   position: static;
+}
+/* The trade screen's status, then, pins alone while it has words: the roster above it is longer than the screen. */
+html.layout-stacked[style*="--text-scale: 1.5"] .menu-frame.trade-frame.lineups > .status:not(:empty),
+html.layout-stacked[style*="--text-scale: 2"] .menu-frame.trade-frame.lineups > .status:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 0 calc(8px + var(--safe-bottom));
+  background: var(--bg);
+  color: var(--chalk);
 }
 html.layout-stacked[style*="--text-scale: 1.5"] .lineups .row,
 html.layout-stacked[style*="--text-scale: 2"] .lineups .row {
