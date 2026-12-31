@@ -242,7 +242,7 @@ function stats(m: PlayerCardModel): (HTMLElement | null)[] {
   });
   return [
     table,
-    cols.length === 0 ? h("p", { class: "pc-also" }, "Blocking stats aren't kept.") : null,
+    cols.length === 0 && rows.length > 0 ? h("p", { class: "pc-also" }, "Blocking stats aren't kept.") : null,
     ...also,
     // A lineman has no season row to say it in.
     cols.length === 0 && (season?.line === "failed" || season?.line === "working") ? h("p", { class: "pc-also" }, NO_LINE[season.line]) : null,
