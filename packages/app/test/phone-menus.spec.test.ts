@@ -521,21 +521,34 @@ describe("R20 (a): short mode's split form for the box score, log, halftime, fin
       // The rows land on the side column's x range: content, a 16 px gap, then rows.
       expect(geo.column.left + geo.column.width + 16).toBe(geo.side.left);
       expect(geo.side.left + geo.side.width).toBeLessThanOrEqual(w);
-      const [left, right] = panel.elements;
+      // docs/specs/m2-close-and-back.md: where Close shows, the title and Close lead across both columns, and no Back row is drawn.
+      const closes = top["id"] !== "halftime" && top["id"] !== "end";
+      const [head] = panel.elements;
+      if (closes) {
+        expect(head?.has("head-line")).toBe(true);
+        expect(head?.elements.map((e) => e.tagName)).toEqual(["h1", "button"]);
+        expect(declaredValue(pathOf(p, head as FakeEl, "panel"), "grid-column", p.env)).toBe("1 / -1");
+      }
+      const [left, right] = panel.elements.slice(closes ? 1 : 0);
       expect(left?.has("split-content")).toBe(true);
-      expect(right?.has("split-rows")).toBe(true);
-      // The title leads the content; the rows are all in the right column and none in the left.
-      expect(left?.elements[0]?.tagName).toBe("h1");
+      if (!closes) expect(left?.elements[0]?.tagName).toBe("h1");
       expect(left?.querySelectorAll(".rows")).toHaveLength(0);
+      expect(declaredValue(pathOf(p, left as FakeEl, "panel"), "overflow-y", p.env)).toBe("auto");
+      expect(declaredValue(pathOf(p, panel, "panel"), "grid-template-columns", p.env)).toBe("var(--split-content-w, 1fr) var(--split-rows-w, 1fr)");
+      // Controls is tables to read and nothing to pick: its content takes both columns.
+      if (top["id"] === "controls") {
+        expect(right?.has("panel-foot")).toBe(true);
+        expect(left?.has("whole")).toBe(true);
+        return;
+      }
+      expect(right?.has("split-rows")).toBe(true);
+      // The rows are all in the right column and none in the left.
       const rows = right?.querySelector(".rows") as FakeEl;
-      // Controls is tables to read and one Back row; every other split screen has several rows.
-      expect(rows.querySelectorAll(".row").length).toBeGreaterThanOrEqual(top["id"] === "controls" ? 1 : 2);
-      expect(rows.querySelectorAll(".row").some((r) => /back|menu|main menu/i.test(r.textContent))).toBe(true);
+      expect(rows.querySelectorAll(".row").length).toBeGreaterThanOrEqual(2);
+      expect(rows.querySelectorAll(".row").some((r) => /back|menu|main menu/i.test(r.textContent))).toBe(!closes);
       // The CSS that bottom-aligns and scrolls them (cascade, not layout).
       const pth = pathOf(p, right as FakeEl, "panel");
       expect(declaredValue(pth, "justify-content", p.env)).toBe("flex-end");
-      expect(declaredValue(pathOf(p, left as FakeEl, "panel"), "overflow-y", p.env)).toBe("auto");
-      expect(declaredValue(pathOf(p, panel, "panel"), "grid-template-columns", p.env)).toBe("var(--split-content-w, 1fr) var(--split-rows-w, 1fr)");
     });
 
     it("halftime and final: the left column holds the title, then the band, then the line score", () => {
@@ -665,7 +678,10 @@ describe("R20 (c): the Controls touch table is the 10 lines of the ruling and Ta
   const SPEC: readonly (readonly [string, string])[] = [
     ["Pick a row", "Tap it"],
     ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
-    ["Go back", "Tap Back, or use your phone's back gesture or button"],
+    // Added by docs/specs/m3-calling-screen-playbook-and-routes.md, step 7.
+    ["Why", "Tap Why on the calling screen for the coordinator's reasons"],
+    // Worded by docs/specs/m2-close-and-back.md.
+    ["Go back", "Tap Close or Back, or use your phone's back gesture or button"],
     ["Pause", "Tap Menu at the top right"],
     ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
     ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
@@ -919,8 +935,10 @@ describe("R20 (e): pinned rows that would take more than half the sheet follow t
     expect(panel.querySelectorAll(".follow")).toHaveLength(0);
   });
 
-  it("Settings, Controls, Final, halftime and the box score are under the rule (the choice is rows over half the sheet); Last play keeps its pinned rows (R9)", () => {
-    for (const top of [{ id: "settings" }, { id: "controls" }, { id: "end" }, { id: "halftime", done: false }, { id: "box", tab: "Team" }]) {
+  it("Settings, Final, halftime and the box score are under the rule (the choice is rows over half the sheet); Last play keeps its pinned rows (R9)", () => {
+    // docs/specs/m2-close-and-back.md: Controls draws no row, so it has none to pin.
+    expect((mountPanel(phoneApp(320, 480), { id: "controls" }) as FakeEl).querySelectorAll(".rows")).toHaveLength(0);
+    for (const top of [{ id: "settings" }, { id: "end" }, { id: "halftime", done: false }, { id: "box", tab: "Team" }]) {
       for (const [w, h, t] of [
         [320, 480, 200],
         [320, 480, 100],
@@ -934,7 +952,7 @@ describe("R20 (e): pinned rows that would take more than half the sheet follow t
         expect(r.follows, `${JSON.stringify(top)} at ${w}x${h} ${t}%: rows ${rowsHeight(p, rows, t)} of a ${r.panel.style["maxHeight"]} sheet`).toBe(over);
       }
     }
-    // Not extended to the Last play sheet: Back is never scrolled out of reach.
+    // Not extended to the Last play sheet (R9).
     expect(openSheet(phoneApp(320, 480, { text: 200 }), 200, { id: "details" }, 2000).follows).toBe(false);
   });
 
@@ -961,7 +979,10 @@ describe("R20 (g) and the Pregame row: the pregame screen put on the stack", () 
 
     it("the face-off is the title: the screen title is a label line, and the band, the tape and the rows follow in that order", () => {
       const { frame } = frameOf();
-      expect(frame.elements[0]?.has("pregame-label")).toBe(true);
+      // docs/specs/m2-close-and-back.md: the label shares its line with Close.
+      expect(frame.elements[0]?.has("head-line")).toBe(true);
+      expect(frame.elements[0]?.elements.map((e) => e.has("pregame-label") || e.has("close-btn"))).toEqual([true, true]);
+      expect(frame.elements[0]?.elements[0]?.has("pregame-label")).toBe(true);
       const sheet = frame.elements.find((e) => e.has("sheet")) as FakeEl;
       const kids = sheet.all().filter((e) => e.has("faceoff") || e.has("tape") || e.has("rows"));
       expect(kids.map((e) => (e.has("faceoff") ? "band" : e.has("tape") ? "tape" : "rows"))).toEqual(["band", "tape", "rows"]);

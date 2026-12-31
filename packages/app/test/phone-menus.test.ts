@@ -305,7 +305,10 @@ describe("Controls' touch table", () => {
     expect(TOUCH_CONTROLS).toEqual([
       ["Pick a row", "Tap it"],
       ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
-      ["Go back", "Tap Back, or use your phone's back gesture or button"],
+      // Added by docs/specs/m3-calling-screen-playbook-and-routes.md, step 7.
+      ["Why", "Tap Why on the calling screen for the coordinator's reasons"],
+      // Worded by docs/specs/m2-close-and-back.md.
+      ["Go back", "Tap Close or Back, or use your phone's back gesture or button"],
       ["Pause", "Tap Menu at the top right"],
       ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
       ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
@@ -350,15 +353,17 @@ describe("the App's chunk 5 screens", () => {
     return wrap;
   };
 
-  it("the box score's tabs are a wrapping strip on a phone: Back on its own line, the shown tab marked; a column of rows on desktop", () => {
+  it("the box score's tabs are a wrapping strip on a phone: Close in place of Back, the shown tab marked; a column of rows on desktop", () => {
     const r = phoneApp(390, 660);
     r.app["stack"] = [{ id: "game" }, { id: "box", tab: "Kicking" }];
     const rows = content(r).querySelector(".rows") as FakeEl;
     expect(rows.has("tab-strip")).toBe(true);
     const buttons = rows.querySelectorAll(".row");
-    expect(buttons).toHaveLength(6);
+    // docs/specs/m2-close-and-back.md: the five tabs, and no Back row.
+    expect(buttons).toHaveLength(5);
     expect(buttons.filter((b) => b.has("shown-tab")).map((b) => b.textContent)).toEqual([expect.stringContaining("Kicking")]);
-    expect(buttons.filter((b) => b.has("back-row")).map((b) => b.textContent)).toEqual([expect.stringContaining("Back")]);
+    expect(buttons.some((b) => b.textContent.includes("Back"))).toBe(false);
+    expect(content(r).querySelectorAll(".close-btn")).toHaveLength(1);
     const d = phoneApp(1280, 720);
     d.app["stack"] = [{ id: "game" }, { id: "box", tab: "Kicking" }];
     expect((content(d).querySelector(".rows") as FakeEl).has("tab-strip")).toBe(false);

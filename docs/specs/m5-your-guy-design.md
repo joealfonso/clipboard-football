@@ -31,7 +31,7 @@ Opens once, from Start the season.
 > Esc Not now
 
 - Seven choices, five decisions. Suggestions: starters who can reach 90 this season (80 to 89), those 3 to 8 trainings away first, so the wait lasts weeks.
-- Full roster opens Roster, where Enter picks. Backups read "Backup. May not play." OL, LB and P are off: "no star plays at this position". QBs are off too: "quarterbacks can't train yet" (Joseph, 2026-12-25).
+- Full roster opens Roster, where Enter picks. Backups read "Backup. May not play." OL, LB and P are off: "no star plays at this position". QBs train from the deep ball on (docs/specs/m5-qb-star-play.md).
 - You can change him any week. A team gets 10 points of training a season, whoever gets them, so switching gains nothing extra.
 
 ### 2. Hub
@@ -57,6 +57,7 @@ The countdown is the largest type.
 > Esc Back
 
 - Five choices, four decisions. The numbers shown are exactly what you get.
+- Row 1 is the star rating closest to 90. Then the other star ratings under 90 from high to low, those already at 90, and the rest (Joseph, 2026-12-27).
 - After a drill: "Speed 86, now 87. 3 to go." Its row reads "This week's training". You can switch drills until the week's first game.
 - A drill that would put 90 out of reach this season says so on its row.
 - At 90: "Speed 90. Star plays are on." (Lead, 2026-12-25: the line about a white star is gone, because the game draws no star.)

@@ -112,9 +112,11 @@ States: every request kind today (offense, defense, kick, try, continue, challen
 - **GD39. Coin toss** (`situationPlate` with `state` null): the band runs from the bug to the legend. Choice block, `surface`, 560 px wide, bottom center, square, 2 px `bg` edge: "COIN TOSS" 56 px, then the commands. VS disc centered at 36% of the height; nicknames above it, never behind the block.
 - `startIntro` (app.ts:4437) reads plate positions; it must land on the new ones. New builder `heroFrame`, used by `panelContent` (9427) and `menuFrame` (7734) only when `this.wide`.
 
+**Sentences are not in caps (Joseph, 2026-12-27: "way too much all caps text", then "it's fine for short stuff and headline, but there were sentences").** Where this spec says caps for commands (GD9), titles (GD40) and the call in the matchup rail (GD30), text that ends in . ? or ! or has seven words or more with no colon or comma ("Same call: Under center, Play action pass" is a label) is sentence case (`isSentence`, ui/text.ts), and one such command puts its whole list in sentence case. The hub's place line (GD45) and the penalty choices are always sentence case. A sentence title takes line height 0.95.
+
 ## 8. Split frame: settings, controls, game pace, pause, new franchise, franchise entry, notices
 
-- **GD40.** New builder `splitFrame({ title, body, status, commands, footer })`, used by `panelContent` and `menuFrame` in desk and wide for: `settings`, `gamePace`, `controls`, pause, `franchise`, `franchiseNew`, `franchiseReplace`, `franchiseRoute`, `saveError`, `franchiseSaveError`, `simError`, `notice`. It replaces the 640 px centered frame for these in desk mode. Its root in menu mode keeps the class `menu-frame` (the push-in and push-back use it). DOM order: title, body, commands, status, footer.
+- **GD40.** New builder `splitFrame({ title, body, status, commands, footer })`, used by `panelContent` and `menuFrame` in desk and wide for: `settings`, `gamePace`, `controls`, pause, `franchise`, `franchiseNew`, `franchiseReplace`, `franchiseRoute`, `saveError`, `franchiseSaveError`, `simError`, `notice`, and `backup` and `loadConfirm` (GD61 to GD66). It replaces the 640 px centered frame for these in desk mode. Its root in menu mode keeps the class `menu-frame` (the push-in and push-back use it). DOM order: title, body, commands, status, footer.
 
 | | Wide | Desk |
 |---|---|---|
@@ -127,9 +129,32 @@ States: every request kind today (offense, defense, kick, try, continue, challen
 - **GD42.** Rows start at the top of the commands column. Controls: its key table takes the commands column and scrolls; Back stays pinned under it. Longest title word, "FRANCHISE", fits at `20cqw`.
 - **GD43. Reading screens** (`details`, `box`, `log`, `roster`, `card`, `ratingDetail`), wide: title 56 px at the top left, content in the left column at up to 1040 px and scrolling, commands docked right at 440. Desk: skin only.
 - **GD44. Pick your team** (`pickTeamBody`, app.ts:10287), wide: the left column is one slab in the highlighted team's color, set on `.team-side`. City 28 px, nickname `min(200px k, 17cqw)`, then the team's lines and rivals in the outline color, 20 px. Team list docked right, scrolling if needed. Color changes with the highlight at once, no tween (a crossfade between team colors passes through colors nobody owns).
-- **GD45. Franchise hub, wide:** a hero screen (GD35, GD38). This week's face-off across the window, the week or round in the block on the seam. Under it on the left your record and standing, the division table (the conference seeds in the playoffs) and the playoff line; the commands docked right. With no game to show (bye, your game final, season over, season complete) the band is one slab in your team's color with the nickname and record, and the state's line leads the content. Choices, order, names and keys do not change. Desk keeps the older layout with the skin.
+- **GD45. Franchise hub, wide:** a hero screen (GD35, GD38). This week's face-off across the window, the week or round in the block on the seam. Under it on the left the status line, then your record and standing, the division table (the conference seeds in the playoffs) and the playoff line; the commands docked right, alone in the dock (seven rows leave a 720 px window no room for a line under them). With no game to show (bye, your game final, season over, season complete) the band is one slab in your team's color with the nickname and record, and the state's line leads the content, over the status line; with the season complete the status line leads, across both columns. Choices, order, names and keys do not change. Desk keeps the older layout with the skin.
 - **GD45a. Draft room and franchise tables:** skin only: radii, seams, section 3 label type on non-table rows. No column width changes. On the wide stage the draft bug is the score bug's strip, 64 px, flush and full width, and the key legend runs edge to edge; the board takes the height that frees.
 - **GD45b. Controls, wide:** the commands column is 55% and the keys read down two columns.
+
+### Back up and Load confirm (added 2026-12-27; GD61 to GD66, because GD52 to GD60 were taken)
+
+Joseph asked for the desktop look on these two screens (`backup`, `loadConfirm`). They join the split frame, desk and wide. Words, choices, keys and starting focus stay as in `m4-save-backup-design.md`. Phones keep their current markup and CSS.
+
+- **GD61. Frame.** Both ids go in `SPLIT_SCREENS`, and the 640 px sheet stays for phones only. Everything there is to read goes in the title block, in today's order: title, verdict, the two franchises, the file's game, the version warning, what is lost. The dock holds only the rows, with the status line at its foot. The verdict stays out of the dock because there it would push the rows down and split the text in two. The legend is the full-width strip.
+- **GD62. Title.** Back up keeps the split title (GD40): "BACK UP TO A FILE" takes two lines at most. Load confirm, both titles, uses `min(72px k, 12cqw)` wide and `min(40px, 12cqw)` desk, times the text size. Here the verdict is the news, not the title, and at GD40's size BADGERHOUNDS does not fit the column.
+- **GD63. Text.** 17 px k wide, 15 px desk, line height 1.4, `chalk`. Leads and the two headings are weight 600. Paragraphs are at most 44 characters wide, except the verdict and the pair, which take the block's full width. The pair sits side by side, 24 px apart, when each side gets 13.5em or more; otherwise Here now is over In the file, 16 px apart. No team color, swatch or slab: both copies are often the same team, so color would say nothing about which is which, and the verdict already does.
+- **GD64. Overflow.** Only the title column scrolls; the rows, status and legend stay put. The column (`.sf-head`) on these two screens is a focusable region named "[title], details" and scrolls like other framed content (ruling 21). When it overflows, a 10 px bar in `chalk-soft` always shows (Chrome and Safari), because a Mac hides scrollbars and the last line is the one about loss. Load confirm opens with it at the top and focus on Back, and a pointer at rest never takes the highlight from Back: only a real move does, also after a redraw or a failed write. It returns to the top when the comparison is redrawn from new facts, not on other rebuilds.
+- **GD65. States.**
+  - *No franchise here:* no verdict, no Here now, no "Only a backup file..." line. In the file stands alone, at most 44 characters wide, with no empty column. Rows: Load it, Back.
+  - *What's here won't open:* no verdict; both sides show, with the existing words.
+  - *Refused file:* Load confirm never opens. The message is in the status line of the screen he picked from, already a split frame.
+  - *A wait, a failed write, or "What's here has changed":* the status line at the dock's foot, wrapping upward as needed. Text and rows do not move, and a waiting row looks as it does today.
+- **GD66. Passes when:**
+  1. `stageFrameKind` gives `split` for both ids, desk and wide. On a phone the DOM of both screens is unchanged.
+  2. DOM order is `h1`, `.load-verdict`, `#load-here`, `#load-file`, the other lines, `.rows`, `.status`, `.panel-foot`, with one of each. The rows group's label is still `groupLabel()`, and Back on Load confirm still has `aria-describedby="load-here load-file"`.
+  3. With the longest content (Badgerhounds, older by season, a conference championship game, unsaved, version warning), Load confirm at 100% text shows everything with no scroll at 1200x700, 1280x720 and 1440x900. So does Back up.
+  4. With the same content, at 800x536 at 100%, and at 200% at 800x536, 1280x720 and 1440x900, the title and the whole verdict show on opening, the title column scrolls to its last line by keyboard alone, and every row shows without scrolling.
+  5. At every GD55 size and 100% to 200% text, no word of either title is cut or broken, and nothing scrolls sideways.
+  6. Load confirm opens on its last row, and Enter there writes nothing. With nothing here, `.load-sides` has one child.
+  7. The new CSS passes GD59's scan: no gradient, blur, glow or slant, and gold only on the cursor and signals.
+
 
 ## 9. Main menu
 
@@ -215,7 +240,7 @@ Chunk 1 (sections 1 to 6 and 10):
 
 Chunk 2 (sections 7 to 9), accepted by the lead 2026-12-26:
 
-13. A framed screen's status line sits at the foot of its command dock, like the calling panel's (GD40, GD41).
+13. A framed screen's status line sits at the foot of its command dock, like the calling panel's (GD40, GD41). The hub's sits over your season (GD45).
 14. Final's band is 38% of the height, to give the win probability chart room (GD35).
 15. No VS disc between two scores. The HALFTIME or FINAL block sits where the seam meets the band's foot (GD36).
 16. Coin toss, pregame and intro nicknames go to 200 px k, both at the smaller one's size. The VS disc scales with k (GD37, GD39).
@@ -226,7 +251,7 @@ Chunk 2 (sections 7 to 9), accepted by the lead 2026-12-26:
 21. The page no longer scrolls, so the content region (on Controls, the key table) takes focus with Tab and, when it overflows, scrolls with the arrow keys; Page Up and Page Down scroll it from anywhere (GD8). A click in it takes no keys from the menu.
 22. The clipboard has no text outside its paper, so GD51 moves nothing and the main menu has no strip.
 23. The pre-snap nickname does not wipe at the snap (GD31).
-24. Pregame's tape and a player card's rating bars are drawn larger on the wide stage (GD38, GD43).
+24. Pregame's tape is drawn larger on the wide stage (GD38, GD43). A player card has no rating bars now (docs/specs/m2-player-cards.md).
 25. Desk hero, reading, coin toss and pick-your-team screens keep their earlier layout with the new skin.
 
 - After merging `m2/playable` (lead, 2026-12-26): the training screens that landed meanwhile join the frames. `pickGuy` is a split frame (GD40). `guy` is a reading screen (GD43), with `.guy-countdown` at 112 px k so it stays the largest type on it, and his facts at 20 px k.

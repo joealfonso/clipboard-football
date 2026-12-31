@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadWpModel, scriptDescriber } from "../../../scripts/game/wp-data";
+import { loadClockSense } from "../../../scripts/game/clock-sense-layer";
 import { loadGameData } from "../../../scripts/game/data";
 import type { WpModel } from "@clipboard-football/shared";
 import type { FromWorker } from "../src/engine/protocol";
@@ -13,6 +14,7 @@ import { game } from "../../sim/test/wp/wp-support";
 import { scriptedAnswer } from "./support";
 
 const data = loadGameData();
+const sense = loadClockSense();
 const model = loadWpModel();
 
 function play(p: Prepared, seed: number): FromWorker[] {
@@ -29,7 +31,7 @@ function play(p: Prepared, seed: number): FromWorker[] {
 }
 
 describe("the quick game's win probability push, with the shipped model", () => {
-  const sent = play(prepare(data, "d", "c", {}, model), 41);
+  const sent = play(prepare(data, sense, "d", "c", {}, model), 41);
 
   it("comes exactly once, right after the step whose state is final, and never before it", () => {
     const at = sent.flatMap((m, i) => (m.t === "winProbability" ? [i] : []));
@@ -63,7 +65,7 @@ describe("a failure building the series never fails the game (WP18)", () => {
   it("a model that makes the builder throw: the final step arrives, then `noSeries`, and no simError", () => {
     // A feature the evaluator doesn't know makes wpLogit read an undefined function and throw.
     const broken = { ...model, features: ["noSuchFeature"], coefficients: [1] } as unknown as WpModel;
-    const sent = play(prepare(data, "d", "c", {}, broken), 41);
+    const sent = play(prepare(data, sense, "d", "c", {}, broken), 41);
     expect(sent.some((m) => m.t === "simError")).toBe(false);
     const last = sent.at(-1);
     expect(last).toEqual({ t: "winProbability", seed: 41, reply: { unavailable: "noSeries" } });
@@ -72,7 +74,7 @@ describe("a failure building the series never fails the game (WP18)", () => {
   });
 
   it("without a model: the push says `noModel`", () => {
-    const sent = play(prepare(data, "d", "c", {}, null), 41);
+    const sent = play(prepare(data, sense, "d", "c", {}, null), 41);
     expect(sent.at(-1)).toEqual({ t: "winProbability", seed: 41, reply: { unavailable: "noModel" } });
   });
 });

@@ -1,0 +1,35 @@
+{
+  "note": "sha256 of JSON.stringify(state), every number rounded to 1e-6, after the draft, after the regular season and at the end, for the soak's first franchises (scripts/franchise/soak.ts) with clock sense off; withoutStats leaves out the season stats (lines, linesFrom).",
+  "franchises": [
+    {
+      "seed": 1,
+      "drafted": "b8745ed234320859ee0a0577c46032c87ed62e5d103bdf907756830639653f0a",
+      "regularSeason": "9c6ada932808529803e9ecae132a3880843cec46a52adee7fc7cf4a167a8fe7a",
+      "final": "9a9a7588f19cbb1df0b2e9a453c802f70983033356bfc16cbee1b07e0304a121",
+      "withoutStats": {
+        "regularSeason": "43df3e7d360a55cd00126e87ca32313448f76ffb4bd33d74ac174a5fe8c15f49",
+        "final": "d3cd3c23741766b0488893d88fca77e48c4e01f72695b1ca6581b6b7b9950312"
+      }
+    },
+    {
+      "seed": 2,
+      "drafted": "82c44d79e7a9d7b36f58e54828e7d4cc324cee50959b3f7a4f078f29b0b6a171",
+      "regularSeason": "3a3900400cfdd4aaa27f113eb871209797f9c43a5941d6227e4d9480a7f00bde",
+      "final": "33f9d0403a72ae748cb40080ce0d347463c28afcf03bba5562dfd3fb66d87456",
+      "withoutStats": {
+        "regularSeason": "f1c1d644242ef7c40578658256d85eb77dc2fca8684d422eb01eee3c82c5c524",
+        "final": "616ef46a0a1bd6705e59c6ff70b47c22caa566ace84e7b231c3d5abcf5591ee8"
+      }
+    },
+    {
+      "seed": 3,
+      "drafted": "4b7fff1f043f45d988d2ab52ce5810b7eb471d5e7b2e3ac2b2c6224fbefccc89",
+      "regularSeason": "bca0c1dde44a6b33d49879855d493a95e1f51cc572187883a37102ce2fa6cc5d",
+      "final": "a475b1003f9bf416a39f5ff7ebf66ed97313677ba77216b283fb6e9b425672c0",
+      "withoutStats": {
+        "regularSeason": "6023af5ed0b405b55baa727002f12edca4736c9339fca34f46452f181865ee36",
+        "final": "29a47485251ae2e00229a1c3ddd725fab1f7171c25dbeec922dff9089db78e0d"
+      }
+    }
+  ]
+}

@@ -25,7 +25,7 @@ export const TRADE_UNIT_WORD: Readonly<Record<(typeof TRADE_UNITS)[number], stri
  */
 export function tradeClosedReason(closed: SeasonView["tradeClosed"], phase: FranchisePhase, afterWeek: number): string | null {
   if (closed === null) return null;
-  if (closed.code === "gameInProgress") return "finish or quit your game first";
+  if (closed.code === "gameInProgress") return "finish your game first";
   switch (closed.reason) {
     case "draft":
       return "the draft isn't over";
@@ -267,7 +267,7 @@ export function answerOff(a: TradeAnswer, userTeam: TeamId, nick: (id: TeamId) =
     case "windowClosed":
       return a.reason === "weekInProgress" ? "Finish this week's games first." : a.reason === "deadlinePassed" ? `Trading closed after week ${a.afterWeek}.` : a.reason === "draft" ? "The draft isn't over." : "Trading is closed for the season.";
     case "gameInProgress":
-      return "Finish or quit your game first.";
+      return "Finish your game first.";
     case "notYourPlayer":
       return "A player in this offer isn't on that roster.";
     case "needsCuts":

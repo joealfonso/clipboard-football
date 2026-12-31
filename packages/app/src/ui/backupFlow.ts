@@ -11,6 +11,7 @@ import { readStoredFranchise } from "./franchiseMenu";
 import { noteSaveStored } from "./keepStorage";
 import type { ScreenModel } from "./screens";
 import { readFranchiseSave, swapFranchiseSave, type FranchiseRecord } from "./storage";
+import { placeOf } from "./tokens";
 
 /** Back up: `file` is undefined while it is being made, `facts` until the worker answers; `facts` null when the save won't open here. `unsaved`: the confirm it was opened from said so. */
 export interface BackupScreen {
@@ -163,7 +164,7 @@ export class BackupFlow {
     if (e.key === "Tab") return false;
     const top = this.host.top();
     const mine = isBackup(top) || isConfirm(top) || (/^[1-7 ]$|^Enter$/.test(e.key) && BACKUP_ACTIONS.has(actionOf(e.key) ?? ""));
-    if (e.repeat && !e.key.startsWith("Arrow") && (this.held || mine)) return true;
+    if (e.repeat && !/^(Arrow|Page|Home$|End$)/.test(e.key) && (this.held || mine)) return true;
     // Its repeats do nothing until another key goes down.
     if (!e.repeat) this.held = true;
     // The Esc or Enter that closed the picker. Some browsers never say that it closed.
@@ -173,6 +174,12 @@ export class BackupFlow {
     if (this.blocks(e.key === "Escape" || e.key === "Backspace" ? "Esc" : "")) return true;
     if (!e.repeat) this.held = mine;
     return false;
+  }
+
+  /** Close or the phone's Back: no key, so the one that closed the picker isn't waited for any more. */
+  noKey(): void {
+    this.pickerOpen = false;
+    this.pickerClosedAt = Number.NEGATIVE_INFINITY;
   }
 
   /** A row's action. True when it was one of these. */
@@ -449,7 +456,7 @@ export class BackupFlow {
     const rest = `${unsaved ? T.NOT_SAVED : time === null ? "Saved time unknown." : `Last saved ${time}.`}${seed === undefined ? "" : ` Seed ${seed}.`}`;
     const game = facts === null || facts === undefined ? null : T.ownGameText(facts);
     return [
-      h("p", {}, team === undefined ? null : h("span", { class: "strong" }, `${team.place} ${team.nickname}`), team === undefined ? rest : `${where}. ${rest}`),
+      h("p", {}, team === undefined ? null : h("span", { class: "strong" }, `${placeOf(team.nickname, team.place)} ${team.nickname}`), team === undefined ? rest : `${where}. ${rest}`),
       h("p", {}, T.COPY_AS_OF_NOW),
       ...(game === null ? [] : [h("p", {}, game)]),
       ...(file?.ok === true ? [h("p", { class: "file-name" }, ...breakable(file.name), ", ", h("span", { "aria-hidden": "true" }, `${T.megabytes(file.bytes)} MB`), h("span", { class: "visually-hidden" }, `${T.megabytes(file.bytes)} megabytes`))] : []),
@@ -489,9 +496,9 @@ export class BackupFlow {
 function copyLine(savedAt: string, save: unknown, facts: SaveFacts | null): string {
   const time = T.savedTime(savedAt);
   const saved = time === null ? "Saved time unknown." : `Saved ${time}.`;
-  if (facts !== null) return `${facts.team.place} ${facts.team.nickname}, ${T.standing(facts, teamsIn(save))}. ${saved} Seed ${facts.seed}.`;
+  if (facts !== null) return `${placeOf(facts.team.nickname, facts.team.place)} ${facts.team.nickname}, ${T.standing(facts, teamsIn(save))}. ${saved} Seed ${facts.seed}.`;
   const known = readStoredFranchise(save);
-  return `${T.WONT_OPEN} ${known === null ? "" : `${known.team.place} ${known.team.nickname}. `}${saved}${known === null ? "" : ` Seed ${known.seed}.`}`;
+  return `${T.WONT_OPEN} ${known === null ? "" : `${placeOf(known.team.nickname, known.team.place)} ${known.team.nickname}. `}${saved}${known === null ? "" : ` Seed ${known.seed}.`}`;
 }
 
 /**

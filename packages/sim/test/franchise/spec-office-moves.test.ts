@@ -383,7 +383,7 @@ describe("Switch: settings.office", () => {
 // ---------------------------------------------------------------- the data file
 
 describe("Data: data/franchise/office.json", () => {
-  const SPEC = { QB: 46, RB: 44, WR: 44, TE: 46, OL: 44, DL: 44, LB: 45, CB: 44, S: 45, K: 40, P: 44 };
+  const SPEC = { QB: 61, RB: 57, WR: 57, TE: 59, OL: 58, DL: 58, LB: 58, CB: 58, S: 59, K: 64, P: 64 };
 
   it("holds the spec's replacement overalls, designed, and is loaded as FranchiseData.office", () => {
     const raw = rawFiles().office;

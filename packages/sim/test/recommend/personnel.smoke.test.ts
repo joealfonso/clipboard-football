@@ -61,9 +61,22 @@ describe("personnel rows", () => {
     }
     expect(seen).toContain("Nobody on your side is a big-play threat.");
     expect(seen).toContain("Nobody on their side is a standout pass rusher.");
+    expect(seen).toContain("Nobody on your side has a standout deep arm.");
     // Standouts off: average players change nothing at all.
     const off = createValuer(valueKit(game, { standouts: false }), s);
     for (const call of CALLS) expect(personnelRows(off, off.against(flat), call, "nickelCover3", "offense")).toEqual([]);
+  });
+
+  it("a star quarterback's row is the offense's, on a deep pass only (docs/specs/m5-qb-star-play.md)", () => {
+    const pool = average(matchup.offense.pool);
+    const qb = pool.players.findIndex((p) => p.position === "QB");
+    const players = pool.players.map((p, i) => (i === qb ? { ...p, skills: { ...p.skills, accuracy: 94 } } : p));
+    const valuer = createValuer(valueKit(game, { standouts: true }), toSituation(scrimmageState(40, 1, 10), game.engine.rules));
+    const on = valuer.against({ offense: { pool: { ...pool, players } }, defense: { pool: average(matchup.defense.pool) } });
+    const rowOf = (play: string, advised: "offense" | "defense") => personnelRows(valuer, on, { play, formation: "shotgun" }, "nickelCover3", advised).find((r) => r.id === "deepBall");
+    expect(rowOf("deepPass", "offense")).toMatchObject({ kind: "standout", players: [{ side: "mine", position: "QB", rating: "accuracy", value: 94 }] });
+    expect(rowOf("deepPass", "defense")).toMatchObject({ kind: "standout", players: [{ side: "theirs", position: "QB" }] });
+    expect(rowOf("screenPass", "offense")).toBeUndefined();
   });
 
   it("a player who is out is never named", () => {

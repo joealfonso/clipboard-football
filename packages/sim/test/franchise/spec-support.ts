@@ -35,6 +35,7 @@ export interface RawFiles {
   office: Record<string, unknown>;
   training: Record<string, unknown>;
   overallWeights: unknown;
+  clockSense: unknown;
 }
 
 export function rawFiles(): RawFiles {
@@ -49,6 +50,7 @@ export function rawFiles(): RawFiles {
     office: readJson("data/franchise/office.json") as Record<string, unknown>,
     training: readJson("data/franchise/training.json") as Record<string, unknown>,
     overallWeights: (readJson("data/ui/templates.json") as { overallWeights: unknown }).overallWeights,
+    clockSense: readJson("data/game/clock-sense.json"),
   };
 }
 

@@ -594,23 +594,18 @@ describe("6'. a screen that opens starts at scrollTop 0, then reveals its select
     expect(s.scroll()).toBe(200);
   });
 
-  it("Enter on Controls in a scrolled pause sheet opens Controls from the top: its Back row (under the key table) just clear", () => {
+  it("Enter on Controls in a scrolled pause sheet opens Controls from the top: no row to reveal (docs/specs/m2-close-and-back.md: Close is in its header line)", () => {
     const s = pause();
     s.press("ArrowDown", 5);
     expect(s.scroll()).toBe(24);
     s.press("Enter");
     expect(topId(s.h.app)).toBe("controls");
     expect(s.hl()).toBe(0);
-    // Controls' key table (n lines of 36 px, header included) starts 180 px in; the Back row (the
-    // selected row) follows 16 px under it. At scrollTop 0 its bottom is 64 + 180 + 36n + 16 + 48:
-    // below the legend's top, so the reveal from 0 brings it just clear. Kept from the sheet (24) it
-    // would not be.
-    const n = linesOf(s.h.panel).length;
-    const bottomAt0 = PORT.top + 180 + n * LINE_H + 16 + 48;
-    expect(bottomAt0, "Back is hidden at scrollTop 0").toBeGreaterThan(s.limit());
-    fullyClear(s, 0);
-    expect(s.at(0).bottom).toBe(s.limit());
-    expect(s.scroll()).toBe(bottomAt0 - s.limit());
+    expect(linesOf(s.h.panel).length).toBeGreaterThan(0);
+    expect(buttonsOf(s.h.panel).filter((b) => b.attrs.has("data-i"))).toHaveLength(0);
+    expect(s.h.panel.querySelectorAll(".close-btn")).toHaveLength(1);
+    // The sheet's 24 px aren't kept.
+    expect(s.scroll()).toBe(0);
   });
 
   it("Back from a scrolled Controls lands on the pause sheet's Controls row: from the top, just clear of the legend", () => {

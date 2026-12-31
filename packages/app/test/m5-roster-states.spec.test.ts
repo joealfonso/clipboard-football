@@ -3,7 +3,7 @@
 // unchanged" and E7 (docs/specs/m5-rosters-systems.md).
 
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseData, FranchiseState, PlayerView, Position, TeamSummary, TradeOffer } from "@clipboard-football/shared";
 import type { DecisionRequest } from "../src/engine/types";
@@ -218,7 +218,10 @@ describe("RD10: touch alone changes a starter and undoes it", () => {
     tap(r, r.frame(), "A");
     await r.settle();
     expect(at(r.state, "QB")).toEqual(qb);
-    tap(r, r.frame(), "Esc");
+    // docs/specs/m2-close-and-back.md: Close, not an Esc key in the legend.
+    const close = r.frame().querySelector(".close-btn");
+    close?.fire("pointerdown", { button: 0, pointerType: "touch" });
+    close?.fire("click", { detail: 1 });
     await r.settle();
     expect(r.top.id).toBe("fRoster");
 
@@ -279,7 +282,7 @@ describe("a switch that is off draws nothing of its part", () => {
 
   it("depth only: M and A and 1st, 2nd; no snaps, stamina or injuries", async () => {
     const v = await visit("depth");
-    expect(v.keys).toEqual(["1", "Enter", "M", "A", "Esc"]);
+    expect(v.keys).toEqual(["1", "V", "Enter", "M", "A", "Esc"]);
     expect(v.depth).toBe("1st");
     expect(v.hubNote).toBeUndefined();
     for (const text of [v.roster, v.card, v.other]) expect(text).not.toMatch(/Snaps|Stamina|Plays about|Out \d+ game|Plays hurt/);
@@ -287,7 +290,7 @@ describe("a switch that is off draws nothing of its part", () => {
 
   it("rotation only: snaps and stamina; no keys and no injuries", async () => {
     const v = await visit("rotation");
-    expect(v.keys).toEqual(["1", "Enter", "Esc"]);
+    expect(v.keys).toEqual(["1", "V", "Enter", "Esc"]);
     expect(v.roster).toContain("Snaps: about how much he'll play.");
     expect(v.card).toContain("Stamina");
     expect(v.hubNote).toBeUndefined();
@@ -296,7 +299,7 @@ describe("a switch that is off draws nothing of its part", () => {
 
   it("injuries only: games out; no keys, snaps or stamina, and Depth as it was before", async () => {
     const v = await visit("injuries");
-    expect(v.keys).toEqual(["1", "Enter", "Esc"]);
+    expect(v.keys).toEqual(["1", "V", "Enter", "Esc"]);
     expect(v.depth).toBe("Out 3 games");
     expect(v.hubNote).toBe("1 out, 1 starter");
     for (const text of [v.roster, v.card, v.other]) expect(text).not.toMatch(/Snaps|Stamina|Plays about|Your order|Move up|Automatic/);
@@ -361,7 +364,7 @@ describe("old saves unchanged", () => {
 describe("E7: no session call outside the two places that are allowed one", () => {
   it("only the franchise worker (with the hook) and quick play's worker call startSession, answerSession or replaySession", () => {
     const src = join(import.meta.dirname, "../src");
-    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts"));
+    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts")).map((f) => f.split(sep).join("/"));
     const callers = files.filter((f) => /\b(startSession|answerSession|replaySession)\s*[(<]/.test(readFileSync(join(src, f), "utf8"))).sort();
     // deadBall.ts is the wrapper both go through; it passes every argument on.
     expect(callers).toEqual(["engine/deadBall.ts", "engine/franchise.ts", "engine/session.ts"]);

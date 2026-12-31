@@ -1,6 +1,7 @@
 // A timeout called with the clock running is dropped, uncharged, when the run-off before it reaches the
 // two-minute warning or the end of the 1st or 3rd quarter. The offense is then asked again in the same dead
-// ball, and a second timeout there used to throw in the sim. engine/deadBall.ts turns the option off.
+// ball, and a second timeout there used to throw in the sim and leave the save stuck (review of
+// milestone B, docs/specs/m3-sim-through-and-speed.md). engine/deadBall.ts turns the option off.
 
 import { describe, expect, it, vi } from "vitest";
 import { loadFranchise } from "../../../scripts/franchise/data";
@@ -37,9 +38,40 @@ function quick() {
     return m;
   };
   const answer = (path: string[]): void => s.handle({ t: "answer", answer: { seq: step().request?.seq ?? 0, path } });
+  const coach = (): void => s.handle({ t: "autoAnswer", seq: step().request?.seq ?? 0, stretch: true });
   const auto = (): void => s.handle({ t: "autoAnswer", seq: step().request?.seq ?? 0 });
-  return { s, last, step, answer, auto };
+  return { s, last, step, answer, coach, auto };
 }
+
+/** Seed 90, league 2026, his team at home: the coach's timeout on request 126 is dropped at the end of the 3rd quarter. */
+function seed90() {
+  const q = quick();
+  q.s.handle({ t: "newGame", leagueSeed: 2026, seed: 90, human: "home" });
+  const toss = q.step().request as DecisionRequest;
+  q.answer([toss.kind === "toss" ? "defer" : "continue"]);
+  while ((q.step().request?.seq ?? 0) < 127) q.coach();
+  return q;
+}
+
+describe("the coach, seed 90", () => {
+  it("the dropped timeout isn't asked for again, and the game plays to Final", () => {
+    const q = seed90();
+    expect(q.step().save.log.at(-1)).toEqual({ seq: 126, path: ["timeout"] });
+    expect(dropped(q.step().request)).toBe(true);
+    while (q.step().request !== null) q.coach();
+    expect(q.step().state?.phase).toBe("final");
+  });
+
+  it("a save already stuck there loads with the option off and carries on", () => {
+    const { save } = seed90().step();
+    const q = quick();
+    q.s.handle({ t: "resume", save });
+    expect(q.step().request?.seq).toBe(127);
+    expect(timeoutOf(q.step().request)).toEqual(OFF);
+    q.coach();
+    expect(q.step().request?.seq).toBeGreaterThan(127);
+  });
+});
 
 /** The scripted player calls timeout wherever a stoppage is close; the first save of each kind of stoppage that drops one. */
 function playerDrops(): Map<string, Step> {
@@ -184,7 +216,14 @@ describe("a franchise game", () => {
     b.send({ op: "load", save: structuredClone(a.fs.current) });
     b.send({ op: "startUserGame" });
     expect(b.req()).toEqual(stuck);
-    b.answer([...scriptedAnswer(stuck).path]);
+    b.send({ op: "autoAnswerUserGame", seq: stuck.seq, stretch: true });
     expect(b.req()?.seq).toBeGreaterThan(stuck.seq);
+    // And by his own answer.
+    const c = open();
+    c.send({ op: "load", save: structuredClone(a.fs.current) });
+    c.send({ op: "startUserGame" });
+    expect(c.req()).toEqual(stuck);
+    c.answer([...scriptedAnswer(stuck).path]);
+    expect(c.req()?.seq).toBeGreaterThan(stuck.seq);
   });
 });

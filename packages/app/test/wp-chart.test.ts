@@ -567,7 +567,8 @@ describe("the App: the chart on Final and the franchise box score only", () => {
     const at = kids.findIndex((k) => k.has("wp-section"));
     expect(kids[at]?.has("wp-state-ready")).toBe(true);
     expect(kids[at - 1]?.textContent).toBe("You win.");
-    expect(kids[at + 1]?.textContent).toMatch(/Top players|No player stats yet\./);
+    // The top players' place. The box score hasn't arrived here, so it says so (boxNow).
+    expect(kids[at + 1]?.textContent).toBe("Loading the box score...");
   });
 
   it("franchise Final: asks gameWinProbability for its game id when the game becomes final, reads the reply", () => {

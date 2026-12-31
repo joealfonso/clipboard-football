@@ -541,6 +541,7 @@ describe("re-check: the Propose lock, off legend keys, the meter's designed scal
     expect(a.hh.app["status"]).toBe("Waiting for the answer...");
     a.pump();
     expect(a.frameText()).toMatch(/say no\./);
+    expect(a.hh.app["status"]).toBe("");
   });
 
   it("DESIGN.md Rows, Off: an off legend key (Propose on an empty offer) has no outline at rest; dashed only with keyboard focus", () => {

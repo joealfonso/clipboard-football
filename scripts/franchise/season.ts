@@ -2,12 +2,14 @@
 // team drafted by the computer (the user's team by auto-draft) and every game simmed headless,
 // printed as text.
 //
-//   pnpm sim:season -- --seed <n>
+//   pnpm sim:season -- --seed <n> [--no-clock-sense]
 //
 // Prints the seed, the draft's first round, each team's summary after the draft, the final
 // standings by division, the playoff seeds, the bracket with scores and the champion. Same seed,
 // same data and code, same output, byte for byte: nothing here reads a clock. The user's team is
 // T00 and the kit settings are createFranchise's defaults (standouts and close calls off).
+// Every game plays with clock sense on, as in the app; --no-clock-sense plays with it off. The third
+// line says which.
 //
 // The play functions here (draftFranchise, playRegularSeason, playPlayoffs) are also what the soak
 // drives (scripts/franchise/soak.ts). They only call the franchise API and stop on any typed error
@@ -15,7 +17,7 @@
 
 import type { Bracket, FranchiseData, FranchiseResult, FranchiseState, FranchiseTeam, Standings, TeamSummary } from "../../packages/shared/src/franchise";
 import { bracket, createFranchise, draftLog, leagueSummaries, runDraft, setAutoDraft, simFranchiseTo, simFranchiseWeek, standings } from "../../packages/sim/src/franchise/index";
-import { loadFranchise } from "./data";
+import { loadFranchiseFor } from "./data";
 
 export const DEFAULT_SEED = 1;
 /** The team the (scripted) user holds. Auto-draft makes his picks; every game of his is simmed. */
@@ -170,7 +172,7 @@ export function renderSeason(played: PlayedSeason, data: FranchiseData): string 
   const lines = [
     `seed ${final.seed}`,
     `user team ${user.id} ${label(user)} (auto-draft on, every game simmed headless), season ${final.season.index}`,
-    `standouts ${final.settings.standouts ? "on" : "off"}, close calls ${final.settings.closeCalls ? "on" : "off"}`,
+    `standouts ${final.settings.standouts ? "on" : "off"}, close calls ${final.settings.closeCalls ? "on" : "off"}, clock sense ${data.clockSense === "off" ? "off" : "on"}`,
     "",
     ...draftRound(drafted, data, teams),
     "",
@@ -196,7 +198,7 @@ function seedArg(args: readonly string[]): number {
   return n;
 }
 
-export function simSeason(args: readonly string[], data: FranchiseData = loadFranchise()): string {
+export function simSeason(args: readonly string[], data: FranchiseData = loadFranchiseFor(args)): string {
   return renderSeason(playSeason(data, seedArg(args)), data);
 }
 

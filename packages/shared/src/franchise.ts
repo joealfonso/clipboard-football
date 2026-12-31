@@ -3,7 +3,7 @@
 // schemas that produce the data types live in franchise-schema.ts. Everything here is designed
 // unless a data file cites a source (docs/specs/m4-franchise-core.md).
 
-import type { BaseRating, Position, StandoutKindId } from "./engine";
+import type { BaseRating, CurvePoint, Position, StandoutKindId } from "./engine";
 import type { DecisionAnswer, DefenseLine, GameData, KickingLine, PassingLine, PlayerLine, PuntingLine, ReceivingLine, RushingLine } from "./game";
 import type { StaffConfig } from "./recommend";
 
@@ -56,6 +56,26 @@ export interface PoolAdjust {
   readonly offset: number;
 }
 
+/**
+ * Optional pro-league pool model (data/franchise/pool.json): generates an established pro league
+ * where player ratings share correlated talent (Gaussian copula mapped through `curve`), and
+ * franchiseKit re-centers engine rating effects and participant tilts on `leagueCenter`.
+ */
+export interface ProLeagueConfig {
+  /** Target deployed starter mean rating (e.g. 80); franchiseKit centers distributions and participant tilts here. */
+  readonly leagueCenter: number;
+  /** Piecewise-linear percentile curve [0..1] -> rating for overall-weighted ratings before adjust. */
+  readonly curve: readonly CurvePoint[];
+  /** Piecewise-linear percentile curve [0..1] -> rating for secondary ratings not weighed by overall. */
+  readonly secondaryCurve: readonly CurvePoint[];
+  /** Latent talent weight for weighted ratings (0..1; pairwise skill correlation is talentCorrelation^2). */
+  readonly talentCorrelation: number;
+  /** Latent talent weight for secondary ratings (0..1). */
+  readonly secondaryCorrelation: number;
+  /** Optional target deployed SD of weighted ratings during pool tuning (defaults to quick play's SD). */
+  readonly targetRatingSd?: number | undefined;
+}
+
 /** data/franchise/pool.json (designed, tuned on simulated leagues). */
 export interface PoolConfig {
   readonly schemaVersion: number;
@@ -66,6 +86,8 @@ export interface PoolConfig {
   readonly adjust: Readonly<Record<Position, Readonly<Record<string, PoolAdjust>>>>;
   /** The lowest adjusted rating. */
   readonly floor: number;
+  /** Optional established pro-league distribution; absent keeps the M1 curve centered on 65. */
+  readonly proLeague?: ProLeagueConfig | undefined;
   /** The franchise's own standout centering, used by franchiseKit in place of data/engine/standouts.json's. */
   readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
   /** Full names are unique within a pool: a repeat is redrawn up to `maxRedraws` times, then the next free pair is taken. */
@@ -318,15 +340,37 @@ export interface RosterPlayConfig {
     /** The user's training project can't get hurt (Joseph, 2026-12-25; until a second season exists). */
     readonly projectProtected: boolean;
   };
+  /**
+   * Who gets the credit, in the same franchises as standoutCentering: `sackerTilt` and
+   * `interceptorTilt` replace the sacker's pass rush tilt and the interceptor's ball skills tilt in
+   * participants.json. Names only: no outcome reads them.
+   */
+  readonly credit: { readonly sackerTilt: number; readonly interceptorTilt: number };
   /** Used by franchiseKit in place of training.json's in a franchise with training and every roster switch on. */
   readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
   /** Where `onField`, `tired.offset`, `level` and `standoutCentering` came from. Nothing reads it. */
   readonly tuning: { readonly date: string; readonly command: string; readonly seeds: string };
 }
 
+// AI coach clock sense (docs/specs/m2-ai-coach-clock.md): quick play uses it too. Here because the sim
+// may import this file and not clock-sense-schema.ts (zod).
+
+export type ClockRuleId = "R1" | "R2" | "R3" | "R4" | "R5";
+
+/** A rule's state: every named view field inside its inclusive range (or equal, for a flag). */
+export type ClockState = Readonly<Record<string, { readonly min?: number | undefined; readonly max?: number | undefined } | boolean>>;
+
+/** data/game/clock-sense.json, as the layer reads it. */
+export interface ClockSense {
+  /** R4's `kick`: inside its state, where the kneel becomes a field goal and not another choice. */
+  readonly rules: Readonly<Record<ClockRuleId, { readonly state: ClockState }>> & { readonly R4: { readonly kick: ClockState } };
+}
+
 /** Everything the franchise layer reads. Its own bundle: GameData gains no field. */
 export interface FranchiseData {
   readonly game: GameData;
+  /** data/game/clock-sense.json, for every team's coach. "off" only in tests and scripts that ask for it: parseFranchiseData never gives it. */
+  readonly clockSense: ClockSense | "off";
   readonly league: FranchiseLeagueConfig;
   readonly roster: RosterConfig;
   readonly pool: PoolConfig;
@@ -562,7 +606,7 @@ export const SEASON_LINE_GROUPS = Object.keys(SEASON_LINE_COLUMNS) as readonly S
 
 /** One player's season so far, as the save keeps it. */
 export interface StoredSeasonLine {
-  /** Games he was among the first men at his position in the pool at kickoff, as many as the engine needs there. */
+  /** Games he was one of the 11 men on the field for his team's first offensive or first defensive run or pass snap (docs/RULES.md, "Games started"). Kickers and punters get none. */
   readonly starts: number;
   /** SEASON_LINE_COLUMNS' groups in order: [] for a group he has no stat in, empty groups at the end left off. */
   readonly totals: readonly (readonly number[])[];
@@ -748,7 +792,7 @@ export type FranchiseError =
 /** M5 training refusals, beside `notRegularSeason` (the draft, or the season is complete) and `gameInProgress`. */
 export type TrainingError =
   | { readonly code: "notYourPlayer"; readonly playerId: string; readonly teamId: TeamId }
-  /** His position has no star rating it may train (OL, LB and P have none; QBs are left out of training.json), so he can't be a project. */
+  /** His position has no star rating it may train (OL, LB and P have none), so he can't be a project. */
   | { readonly code: "noStarRating"; readonly playerId: string; readonly position: Position }
   /** He is hurt and misses this many more of his team's games: no training until he is back. */
   | { readonly code: "playerOut"; readonly playerId: string; readonly gamesLeft: number }

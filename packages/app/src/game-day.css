@@ -368,6 +368,26 @@ html[data-stage="wide"] .call-left .result-none {
   margin: 0;
 }
 
+/* While your quarterback is out (docs/specs/m5-qb-injury.md) the words stack, the result first, and
+   the board gives up the height (app.ts fitStageBoard). Without his line the strip is one row, as above. */
+html[data-stage="wide"] .call-left > .ov-report > .report:has(> .qb-line) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: baseline;
+  gap: 0 14px;
+  padding: 8px 20px;
+}
+html[data-stage="wide"] .call-left .report:has(> .qb-line) > p {
+  grid-column: 2;
+}
+html[data-stage="wide"] .call-left .report:has(> .qb-line) .key-hints {
+  grid-area: 1 / 3;
+}
+html[data-stage="wide"] .call-left .report > .qb-line {
+  margin-top: 4px;
+}
+
 /* GD19: the situation, on your team's color. */
 html[data-stage="wide"] .situation-plate {
   display: grid;
@@ -387,7 +407,7 @@ html[data-stage="wide"] .situation-plate > .sit-down {
 }
 html[data-stage="wide"] .situation-plate .sit-dd,
 html[data-stage="wide"] .situation-plate .sit-dd-old {
-  font-size: min(calc(96px * var(--text-scale) * var(--display-k)), 21cqw);
+  font-size: min(calc(96px * var(--text-scale) * var(--display-k)), 21cqw, var(--dd-most, 21cqw));
   line-height: 0.9;
   color: inherit;
 }
@@ -396,6 +416,10 @@ html[data-stage="wide"] .situation-plate .sit-dd-old {
 }
 html[data-stage="wide"] .situation-plate.long .sit-dd {
   font-size: min(calc(96px * var(--text-scale) * var(--display-k)), 16cqw);
+}
+/* "2nd & Goal", the widest down, is 4.33 em: it stops 40 px short of the plate's padding, clear of the side glyph. */
+html[data-stage="wide"] .situation-plate.goal {
+  --dd-most: calc((100cqw - 80px) / 4.35);
 }
 html[data-stage="wide"] .situation-plate > .sit-spot {
   grid-area: 2 / 1 / 3 / 3;
@@ -419,7 +443,7 @@ html[data-stage="wide"] .situation-plate .sit-side {
 @media (max-height: 759px) {
   html[data-stage="wide"] .situation-plate .sit-dd,
   html[data-stage="wide"] .situation-plate .sit-dd-old {
-    font-size: min(calc(80px * var(--text-scale)), 21cqw);
+    font-size: min(calc(80px * var(--text-scale)), 21cqw, var(--dd-most, 21cqw));
   }
   html[data-stage="wide"] .situation-plate > .sit-down {
     padding-top: 12px;
@@ -496,6 +520,32 @@ html[data-stage="wide"] .ov-menu > .status {
   min-height: 28px;
   margin: auto 0 0;
   padding: 2px 20px 5px;
+}
+/* A call card with no room to keep for its status: a message lies over the card's foot and moves nothing, and
+   the row under it still takes the pointer. An off row's reason is there for screen readers only: the row shows it. */
+html[data-stage="desk"] .ov-menu.tight:has(> .no-room) {
+  position: relative;
+}
+html[data-stage="desk"] .ov-menu.tight > .status.no-room:not(:empty) {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 24px 8px;
+  border-radius: inherit;
+  background: var(--surface);
+  pointer-events: none;
+}
+html[data-stage="desk"] .ov-menu.tight > .status.no-room.quiet:not(:empty),
+html[data-stage="desk"] .ov-menu.tight > .status.no-room > .quiet {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 html[data-stage="wide"] .rows:not(.clip-sheet *) > .row .label {
   font-size: calc(28px * var(--text-scale));
@@ -598,6 +648,16 @@ html[data-stage="wide"] .play-card-art svg {
   height: 100%;
   max-height: none;
 }
+/* Full sentences are never in caps (ui/text.ts isSentence): a title or call by itself, commands as a whole list. */
+html[data-stage] .rows.sentence:not(.clip-sheet *) > .row .label,
+html[data-stage] .sf-title.sentence,
+html[data-stage="wide"] .matchup-call.sentence,
+html[data-stage] .play-card-why {
+  text-transform: none;
+}
+html[data-stage] .sf-title.sentence {
+  line-height: 0.95;
+}
 html[data-stage] .play-card-label {
   font-family: var(--font-display);
   font-size: calc(16px * var(--text-scale));
@@ -683,6 +743,565 @@ html[data-stage="wide"] :is(.ov-menu, .sf-dock) .key {
   font-size: calc(13px * var(--text-scale) * var(--display-k));
 }
 
+/* ---------------------------------------------------------------- Home */
+/* The coordinator's picks (docs/specs/m3-calling-screen-playbook-and-routes.md, "Home on desktop, once for
+   both layouts"; homeDom.ts, app.ts fitHome), one build for the desk and the wide stage. The heading is at the
+   top and the fixed rows at the foot; the advice takes the height between, so nothing it holds moves them. */
+html[data-stage] .ov-menu.home {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  --cell: var(--surface);
+  --cell-hl: color-mix(in srgb, var(--chalk) 10%, var(--surface));
+}
+html[data-stage] .ov-menu.home > * {
+  flex: none;
+}
+html[data-stage="wide"] .panel.screen.wide > .ov-menu.home > * {
+  max-width: none;
+}
+html[data-stage] .home-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding-bottom: 8px;
+}
+html[data-stage] .home-head > .crumbs {
+  margin: 0;
+}
+html[data-stage] .home-coach {
+  margin: 0;
+  color: var(--chalk);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  line-height: 1.2;
+}
+/* The least height holds a pick and its reason; under that the card itself scrolls. */
+html[data-stage] .ov-menu.home > .home-advice {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(153px * var(--text-scale));
+  overflow: hidden auto;
+}
+html[data-stage] .home-picks {
+  --row-cap: 76px;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-block: var(--seam) solid var(--bg);
+}
+html[data-stage] .home-picks:not(.cards-row) {
+  border-bottom-color: transparent;
+}
+html[data-stage] .home-picks.none {
+  justify-content: center;
+}
+/* Fourth down's options: no taller than their rows, so the reason stands right under the last and spare height goes below it. */
+html[data-stage] .home-picks.choice {
+  max-height: calc(var(--picks) * var(--row-cap) * var(--text-scale) * var(--display-k) + 2 * var(--seam));
+}
+html[data-stage] .home-none {
+  margin: 0;
+  color: var(--chalk-soft);
+  font-size: calc(17px * var(--text-scale));
+  text-align: center;
+}
+html[data-stage] .home-picks .play-card-art svg :is(polyline, line, rect, .generic) {
+  vector-effect: non-scaling-stroke;
+}
+/* Cards: three slots, each part on one line across them, so the art keeps one scale. A tall panel's spare
+   height goes under them. */
+html[data-stage] .home-picks.cards-row {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, calc(178px * var(--display-k))) repeat(3, auto) 1fr;
+  gap: 0 var(--seam);
+  min-height: 0;
+  background: var(--bg);
+}
+html[data-stage] .home-slot {
+  grid-row: 1 / -1;
+  background: var(--cell);
+}
+html[data-stage] .panel.screen .home-picks > .play-card {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 8px 8px 16px;
+  border-radius: 0;
+  background: var(--cell);
+}
+html[data-stage] .home-picks > .play-card::before,
+html[data-stage] .ov-menu.home .row::before {
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  border-radius: 0;
+}
+html[data-stage] .home-picks > .play-card .key {
+  position: absolute;
+  top: 8px;
+  left: 16px;
+}
+html[data-stage] .home-picks .play-card-art {
+  min-height: 0;
+  margin: 28px 8px 6px 0;
+}
+html[data-stage] .home-picks .play-card-art svg {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+html[data-stage] .home-picks .play-card-label {
+  display: block;
+  font-size: calc(22px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .home-picks.small .play-card-label {
+  font-size: calc(20px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] :is(.home-sub, .home-conf) {
+  color: var(--chalk);
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+  font-weight: 500;
+  line-height: 1.3;
+}
+html[data-stage] .home-picks > .play-card > :is(.home-sub, .home-conf) {
+  margin-top: 2px;
+}
+html[data-stage] .home-conf {
+  --square: calc(var(--text-scale) * var(--display-k));
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8px * var(--square));
+}
+html[data-stage] .home-squares {
+  display: inline-flex;
+  gap: calc(4px * var(--square));
+}
+html[data-stage] .home-square {
+  box-sizing: border-box;
+  width: calc(8px * var(--square));
+  height: calc(8px * var(--square));
+  border: 1px solid var(--chalk-soft);
+  border-radius: var(--radius-sm);
+}
+html[data-stage] .home-square.on {
+  border-color: var(--chalk);
+  background: var(--chalk);
+}
+/* Text rows: the title, where under it, and how sure at the right end. When height is short and every
+   row has the width, all on one line (.line). */
+html[data-stage] .ov-menu.home .row {
+  min-height: 48px;
+  padding: 4px 12px 4px 16px;
+  border-radius: 0;
+  background: var(--cell);
+}
+html[data-stage] .ov-menu.home .row .label {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: calc(22px * var(--text-scale) * var(--display-k));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+html[data-stage] .ov-menu.home .home-row {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 0 12px;
+  border-bottom: var(--seam) solid var(--bg);
+  max-height: calc(var(--row-cap) * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .home-row > .key,
+html[data-stage] .home-row > .home-conf,
+html[data-stage] .home-row > .label:nth-last-child(2) {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+/* As wide as "Strong pick", so the squares line up down the rows. */
+html[data-stage] .home-row > .home-conf {
+  grid-column: 3;
+  min-width: 8.6em;
+}
+html[data-stage] .home-row > .home-sub {
+  grid-area: 2 / 2;
+}
+html[data-stage] .under > .home-row > .label:not(:nth-last-child(2)) {
+  grid-column: 2 / -1;
+}
+html[data-stage] .under > .home-row > .home-sub + .home-conf {
+  grid-row: 2;
+  min-width: 0;
+}
+html[data-stage] .line > .home-row {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+html[data-stage] .line > .home-row > * {
+  grid-row: 1;
+  align-self: center;
+  white-space: nowrap;
+}
+html[data-stage] .line > .home-row > .home-sub {
+  grid-column: 3;
+}
+html[data-stage] .line > .home-row > .home-conf {
+  grid-column: 4;
+}
+/* The fixed rows: a call each, two to a line when their labels fit, and never the big rows of .few. */
+html[data-stage] .home-fixed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--seam);
+  background: var(--bg);
+  border-block: var(--seam) solid var(--bg);
+}
+html[data-stage] .home-fixed > .row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  gap: 0 12px;
+}
+html[data-stage] .home-fixed > .row:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+html[data-stage] .home-fixed > .row > .key {
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+html[data-stage] .home-fixed > .row > .label:last-child {
+  grid-row: 1 / span 3;
+}
+html[data-stage] .home-fixed > .row > .label {
+  white-space: nowrap;
+}
+html[data-stage] .home-fixed > .row > :is(.note, .reason) {
+  grid-column: 2;
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+  line-height: 1.3;
+}
+html[data-stage] .home-fixed.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-stage] .home-fixed.one > .row > .label {
+  white-space: normal;
+}
+html[data-stage] .home-head.short .home-judged,
+html[data-stage] .home-head.bare > .home-coach,
+html[data-stage] .pick-note.short:not(.place) > * > :is(.own, .sep),
+html[data-stage] .pick-note.short.place > * > :is(.sep, .pick),
+html[data-stage] .brief > .home-why > .home-say > .home-close,
+html[data-stage] .brief > .home-why .home-rest,
+html[data-stage] .home-fixed .paren {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* The highlight, and a card or row that only came to rest under the pointer: a quiet fill and no gold. */
+html[data-stage] .ov-menu.home :is(.row, .play-card) .key,
+html[data-stage] .ov-menu.home :is(.row, .play-card):hover:not(.hl) .key {
+  border: 1px solid var(--hairline-strong);
+  background: transparent;
+  color: var(--chalk-soft);
+}
+html[data-stage] .panel.screen .ov-menu.home :is(.row, .play-card):hover:not(.hl) {
+  background: color-mix(in srgb, var(--chalk) 6%, var(--surface));
+}
+html[data-stage] .ov-menu.home :is(.row, .play-card):hover:not(.hl)::before {
+  transform: scaleY(0);
+}
+html[data-stage] .panel.screen .ov-menu.home :is(.row, .play-card).hl:not(.off) {
+  background: var(--cell-hl);
+}
+html[data-stage] .ov-menu.home :is(.row, .play-card).hl:not(.off) .key {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+/* The reason line: as tall as the tallest line it can show here, two at least, whichever shows. */
+html[data-stage] .home-why {
+  position: relative;
+  flex: none;
+  display: grid;
+  align-content: start;
+  min-height: calc(42px * var(--text-scale) + 12px);
+  padding: 6px 0;
+}
+html[data-stage] .home-advice.pin > .home-why {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+}
+html[data-stage] .home-why > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  color: var(--chalk);
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+}
+html[data-stage] .home-why > :is(.home-cand, .quiet) {
+  visibility: hidden;
+}
+html[data-stage] .home-call {
+  font-weight: 600;
+}
+/* "W Why" stands at the reason's right end, out of the flow, so it adds no height; each line that can show there leaves it the same room. */
+html[data-stage] .home-why.asks > p::before {
+  content: "";
+  float: right;
+  width: calc(68px * var(--text-scale) * var(--display-k));
+  height: 1.4em;
+}
+html[data-stage] .home-why > .home-ask {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: inherit;
+  padding-left: 0;
+  border: 0;
+  background: transparent;
+  color: var(--chalk);
+  font: 600 calc(13px * var(--text-scale) * var(--display-k)) var(--font-ui);
+  cursor: pointer;
+}
+html[data-stage] .home-ask > kbd {
+  min-width: calc(24px * var(--text-scale) * var(--display-k));
+  height: calc(21px * var(--text-scale) * var(--display-k));
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+/* The clock advice, over the picks: it takes its height from them, never from the fixed rows. */
+html[data-stage] .home-clock {
+  flex: none;
+  margin: 0;
+  padding: 0 0 6px;
+  color: var(--chalk);
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+/* A row the coordinator can take: the longest note holds its place under the one that shows. */
+html[data-stage] .rows:not(.clip-sheet *) > .row .pick-note:not(.bug-note),
+html[data-stage] .home-fixed > .row > .pick-note {
+  display: inline-grid;
+  justify-items: end;
+}
+html[data-stage] .panel.compact .rows > .row > .pick-note:not(.bug-note),
+html[data-stage] .rows:not(.clip-sheet *) > .row.stack > .pick-note:not(.bug-note),
+html[data-stage] .home-fixed > .row > .pick-note {
+  justify-items: start;
+}
+html[data-stage] .home-fixed > .row > .pick-note {
+  margin-right: -8px;
+}
+/* The note wraps before the label does. */
+html[data-stage] .rows:not(.clip-sheet *) > .row.wrap:not(.stack):has(> .pick-note) > .label {
+  flex: none;
+}
+html[data-stage] .pick-note > * {
+  grid-area: 1 / 1;
+}
+html[data-stage] .pick-room {
+  visibility: hidden;
+}
+html[data-stage] .pick-note .pick,
+html[data-stage] .pick-note.short.place .pick-now > .own {
+  color: var(--chalk);
+  font-weight: 500;
+}
+/* Advice on the try and Continue: a fixed place under the rows, blank until there is some. */
+html[data-stage] .advice-under {
+  min-height: 0;
+}
+html[data-stage] .advice-under:not(.asks) > p {
+  text-wrap: pretty;
+}
+/* It stands right under the last row; spare height goes below it. The rows are as tall as where they grow. */
+html[data-stage="wide"] .ov-menu:not(.over) > .rows:has(+ .advice-under) {
+  flex: 0 1 auto;
+}
+html[data-stage="wide"] .ov-menu:not(.over) > .rows:has(+ .advice-under) > .row {
+  flex-basis: calc(76px * var(--display-k));
+}
+html[data-stage="wide"] .ov-menu:not(.over) > .rows.few:has(+ .advice-under) > .row {
+  flex-basis: calc(96px * var(--display-k));
+}
+html[data-stage] .ov-menu.held {
+  overflow: hidden auto;
+}
+html[data-stage] .advice-under > .home-say {
+  position: absolute;
+  grid-area: auto;
+  inset: 0;
+  padding: inherit;
+  overflow: hidden auto;
+}
+/* A message covers the reason and takes no room, so nothing moves when it comes. The storage warning stays, in a strip. */
+html[data-stage] .home-why.told > .home-say {
+  visibility: hidden;
+}
+html[data-stage] .home-why > .status {
+  position: absolute;
+  grid-area: auto;
+  inset: 0;
+  min-height: 0;
+  padding: inherit;
+  overflow: hidden auto;
+  color: var(--chalk-soft);
+}
+/* One line where a clock's line leaves the last row too little: the call's name, and "W Why" for the rest. */
+html[data-stage] .brief > .home-why {
+  min-height: 32px;
+  align-content: center;
+  padding-block: 0;
+}
+html[data-stage] .brief > .home-why > .home-cand {
+  display: none;
+}
+html[data-stage] .brief > .home-why > .home-ask {
+  z-index: 2;
+  bottom: 0;
+}
+/* A message of two lines grows up over the last pick's foot, and that row still takes the pointer. */
+html[data-stage] .brief > .home-why > .status {
+  z-index: 1;
+  inset: auto 0 0;
+  min-height: 100%;
+  align-content: center;
+  overflow: visible;
+  background: var(--surface);
+  pointer-events: none;
+}
+html[data-stage] .brief > .home-why > .status:empty {
+  display: none;
+}
+html[data-stage] .home-strip {
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 0 5px;
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .home-strip {
+  padding-inline: 20px;
+}
+html[data-stage] .ov-menu.home.tight .row {
+  min-height: 42px;
+  padding-block: 2px;
+}
+html[data-stage] .ov-menu.home.tight > .home-head {
+  padding-bottom: 4px;
+}
+html[data-stage] .ov-menu.home.tight .home-why {
+  padding-block: 3px;
+}
+html[data-stage="wide"] .ov-menu.home > .home-head {
+  align-items: center;
+  align-content: center;
+  min-height: 36px;
+  padding: 4px 20px;
+}
+html[data-stage="wide"] :is(.home-coach, .home-head > .crumbs) {
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .home-why {
+  padding: 5px 20px;
+}
+html[data-stage="wide"] :is(.home-why > p, .home-clock) {
+  font-size: calc(15px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .home-clock {
+  padding-inline: 20px;
+}
+html[data-stage="wide"] .ov-menu.home .row {
+  padding-inline: 20px;
+}
+html[data-stage="wide"] .panel.screen .home-picks > .play-card {
+  padding-left: 20px;
+}
+html[data-stage="wide"] .home-picks .play-card-art {
+  margin-right: 12px;
+}
+html[data-stage="wide"] .home-picks > .play-card .key {
+  left: 20px;
+}
+
+/* A tall panel stacks the cards: number, words, and the art at the right end. */
+html[data-stage="wide"] .stacked .home-picks.cards-row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--seam);
+}
+html[data-stage="wide"] .stacked .home-slot {
+  grid-row: auto;
+}
+html[data-stage="wide"] .panel.screen .stacked .home-picks > .play-card {
+  --side: 20px;
+  grid-row: auto;
+  /* The art is 36% of the card, its padding included. */
+  grid-template-columns: calc(24px * var(--display-k)) minmax(0, 1fr) calc(36% + 0.72 * var(--side));
+  grid-template-rows: 1fr repeat(3, auto) 1fr;
+  gap: 0 12px;
+  padding: 8px var(--side);
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card .key {
+  position: static;
+  grid-area: 1 / 1 / -1 / 2;
+  align-self: center;
+}
+html[data-stage="wide"] .stacked .home-picks .play-card-art {
+  grid-area: 1 / 3 / -1 / 4;
+  margin: 0;
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card > :is(.play-card-label, .home-sub, .home-conf) {
+  grid-column: 2;
+}
+html[data-stage="wide"] .stacked .home-picks .play-card-label {
+  grid-row: 2;
+  font-size: calc(28px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .stacked .home-picks.small .play-card-label {
+  font-size: calc(22px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card > :is(.home-sub, .home-conf) {
+  margin-top: 4px;
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card > .home-sub {
+  grid-row: 3;
+}
+html[data-stage="wide"] .stacked .home-picks > .play-card > .home-conf {
+  grid-row: 4;
+}
+html[data-stage="wide"] .stacked .home-why > :is(.home-say, .home-cand) {
+  font-size: calc(17px * var(--text-scale) * var(--display-k));
+  line-height: 1.45;
+}
+
+html[data-stage="wide"] .stacked .home-picks.choice {
+  --row-cap: 96px;
+}
+html[data-stage="wide"] .ov-menu.home.stacked .choice > .row .label {
+  font-size: calc(28px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .stacked .choice > .home-row > :is(.home-sub, .home-conf) {
+  font-size: calc(15px * var(--text-scale) * var(--display-k));
+}
+html[data-stage="wide"] .advice-under.tall > p {
+  font-size: calc(17px * var(--text-scale) * var(--display-k));
+  line-height: 1.45;
+}
+
 /* ---------------------------------------------------------------- the play screen, wide */
 /* GD30: the matchup, two slabs and the key strip, beside the field. */
 html[data-stage="wide"] .play-rail {
@@ -761,6 +1380,161 @@ html[data-stage="wide"] .play-rail > .rail-keys {
   background: var(--score-box);
 }
 
+/* ---------------------------------------------------------------- the Why sheet */
+/* docs/specs/m3-calling-screen-playbook-and-routes.md, "First slice"; whyDom.ts. The whole command panel, or on the desk the call card, in the player card's dress. */
+html[data-stage] .why-sheet.sheet-in {
+  animation: sheet-in var(--dur-slow) var(--ease-out) both;
+}
+/* It fills the panel's box, which scrolls. `clip` makes no scroller of its own, so the heading and the tabs can stay in sight. */
+html[data-stage] .why-sheet {
+  --k: calc(var(--text-scale) * var(--display-k));
+  --inset: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 0 var(--inset) 12px;
+  overflow: clip;
+}
+html[data-stage="wide"] .why-sheet {
+  --inset: 20px;
+}
+html[data-stage] .why-top {
+  margin: 0 calc(-1 * var(--inset)) 8px;
+  padding: 0 var(--inset);
+  background: var(--overlay);
+}
+html[data-stage] .pinned > .why-top {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+html[data-stage] .pinned.scrolled > .why-top {
+  box-shadow: 0 1px var(--hairline);
+}
+html[data-stage] .why-sheet .card-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 calc(-1 * var(--inset));
+  padding: 8px var(--inset);
+}
+html[data-stage] .why-sheet .name {
+  min-width: 0;
+  margin: 0;
+  font-size: calc(28px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .why-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--chalk-soft);
+  font: 500 calc(13px * var(--text-scale) * var(--display-k)) var(--font-ui);
+  cursor: pointer;
+}
+html[data-stage] .why-sheet .tabs {
+  flex-wrap: wrap;
+  margin: 0 -8px;
+  padding: 4px 0;
+}
+html[data-stage] .why-sheet .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(28px * var(--k));
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+/* The selected tab is marked already; a ring would be a second mark. */
+html[data-stage] .why-sheet .tab.sel:focus-visible {
+  outline: none;
+}
+html[data-stage] .why-key {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(24px * var(--k));
+  height: calc(24px * var(--k));
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+html[data-stage] .tab.sel > .why-key {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+html[data-stage] .why-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+html[data-stage] .why-body p {
+  max-width: 65ch;
+  margin: 0 0 4px;
+  font-size: calc(15px * var(--text-scale) * var(--display-k));
+  line-height: 1.4;
+}
+html[data-stage] .why-body > .why-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin: 0;
+}
+html[data-stage] .why-pick > .home-conf {
+  font-size: calc(15px * var(--text-scale) * var(--display-k));
+  font-weight: 400;
+  line-height: 1.4;
+}
+html[data-stage] .why-body > .why-coach {
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+  font-weight: 500;
+  line-height: 1.3;
+}
+html[data-stage] .why-body .why-lead {
+  font-size: calc(17px * var(--text-scale) * var(--display-k));
+  line-height: 1.45;
+}
+html[data-stage] .why-body > .why-lead {
+  margin-top: 8px;
+}
+html[data-stage] .roomy > .why-body > .why-lead {
+  margin-top: 12px;
+}
+html[data-stage] .why-size {
+  font-weight: 600;
+}
+html[data-stage] .why-row > h3 {
+  margin: 8px 0 2px;
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .roomy .why-row > h3 {
+  margin-top: 16px;
+}
+html[data-stage] .why-row > p:last-child {
+  margin-bottom: 0;
+}
+html[data-stage] .why-body > .hint {
+  margin: auto 0 0;
+  padding-top: 12px;
+  font-size: calc(13px * var(--text-scale) * var(--display-k));
+}
+/* Esc closes the sheet, not the game: the top bar's hint waits, in its place. */
+html[data-stage] .bar-keys.why-over {
+  visibility: hidden;
+}
+
 /* ---------------------------------------------------------------- the draft and franchise legend */
 /* GD54: buttons, so nothing drops; it may wrap. */
 html[data-stage] .menu-frame .key-legend {
@@ -809,6 +1583,19 @@ html[data-stage] .menu-frame:not(.splash, .stage-frame, .dashboard, .draft-room)
   min-height: 100%;
   margin-block: 0;
   padding-bottom: 0;
+}
+/* League and Roster keep their keys at the window's foot, however long the table, so V and the tabs never move them. */
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) {
+  box-sizing: border-box;
+  min-height: 100%;
+  margin-block: 0;
+  padding-bottom: 0;
+}
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) > .sheet {
+  margin-bottom: 12px;
+}
+html[data-stage] .menu-frame:is(.league-frame, .franchise-roster-frame) > .key-legend {
+  margin-top: auto;
 }
 html[data-stage] .menu-frame:not(.stage-frame) > .panel-foot {
   margin-top: auto;
@@ -880,6 +1667,10 @@ html[data-stage] .sf-dock > .rows {
 }
 html[data-stage] .sf-dock > .rows > .row {
   min-height: 48px;
+}
+/* With no line under the rows, the last one's seam would hang out of a full dock and make it scroll. */
+html[data-stage] .sf-dock > .rows:last-child > .row:not(:has(~ .row))::after {
+  display: none;
 }
 /* A long note wraps before its label does: the label is what you scan. */
 html[data-stage] .sf-dock > .rows:not(.clip-sheet *) > .row.wrap > .label {
@@ -956,6 +1747,55 @@ html[data-stage="wide"] .sf-block {
 }
 html[data-stage="wide"] .sf-block > p {
   font-size: calc(17px * var(--text-scale) * var(--display-k));
+}
+/* GD62 to GD64: Back up and Load confirm. All there is to read is in the title column, which scrolls. On Load
+   confirm the verdict is the news, so its title is smaller. */
+html[data-stage] .split[data-screen="loadConfirm"] .sf-title {
+  font-size: min(calc(40px * var(--text-scale)), 12cqw);
+}
+html[data-stage="wide"] .split[data-screen="loadConfirm"] .sf-title {
+  font-size: min(calc(72px * var(--text-scale) * var(--display-k)), 12cqw);
+}
+html[data-stage] .sf-block > .load-verdict {
+  max-width: none;
+}
+html[data-stage] .sf-block > .file-name {
+  overflow-wrap: anywhere;
+}
+html[data-stage] .sf-block .strong {
+  font-weight: 600;
+}
+html[data-stage] .sf-block > .load-sides {
+  gap: 16px 24px;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.4;
+}
+html[data-stage="wide"] .sf-block > .load-sides {
+  font-size: calc(17px * var(--text-scale) * var(--display-k));
+}
+html[data-stage] .load-sides > section {
+  margin: 0;
+}
+html[data-stage] .load-sides > section:only-child {
+  max-width: 44ch;
+}
+html[data-stage] .load-sides p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* A bar of our own, so a Mac that hides scrollbars still shows there is more to read. */
+html[data-stage] .sf-head[tabindex]::-webkit-scrollbar {
+  width: 10px;
+}
+html[data-stage] .sf-head[tabindex]::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+html[data-stage] .sf-head[tabindex]::-webkit-scrollbar-thumb {
+  background: var(--chalk-soft);
+}
+html[data-stage] .sf-head:focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: -2px;
 }
 html[data-stage] .sf-dock > .sf-keys + .rows {
   flex: none;
@@ -1241,7 +2081,7 @@ html[data-stage="wide"] .toss-block > .ov-menu > .status:empty {
   }
 }
 
-/* The tale of the tape and a player's rating bars, at the size their screens have room for. */
+/* The tale of the tape, at the size its screen has room for. */
 html[data-stage="wide"] .hero > .sf-body > .tape {
   gap: calc(20px * var(--display-k));
   margin-top: 8px;
@@ -1256,25 +2096,12 @@ html[data-stage="wide"] .hero > .sf-body .tape-label {
   min-width: 7em;
   font-size: calc(17px * var(--text-scale) * var(--display-k));
 }
-html[data-stage="wide"] .hero > .sf-body .tape-bar,
-html[data-stage="wide"] .read > .sf-body .bar-track {
+html[data-stage="wide"] .hero > .sf-body .tape-bar {
   height: calc(12px * var(--display-k));
   border-radius: 0;
 }
-html[data-stage="wide"] .hero > .sf-body .tape-fill,
-html[data-stage="wide"] .read > .sf-body .bar-fill {
+html[data-stage="wide"] .hero > .sf-body .tape-fill {
   border-radius: 0;
-}
-html[data-stage="wide"] .read > .sf-body .bar {
-  gap: 20px;
-  margin: calc(14px * var(--display-k)) 0;
-  font-size: calc(20px * var(--text-scale) * var(--display-k));
-}
-html[data-stage="wide"] .read > .sf-body .bar-value {
-  font-family: var(--font-display);
-  font-size: calc(32px * var(--text-scale) * var(--display-k));
-  font-weight: 700;
-  line-height: 1;
 }
 
 /* GD45: the franchise hub: a hero screen, its week on the seam, your season under the band. */
@@ -1307,6 +2134,22 @@ html[data-stage="wide"] .hub-standing {
   align-items: baseline;
   gap: 4px 20px;
 }
+html[data-stage="wide"] .hero > .sf-body > .hub-status {
+  min-height: 1.4em;
+  margin: 0 0 8px;
+  line-height: 1.4;
+  font-size: calc(17px * var(--text-scale));
+  color: var(--chalk);
+}
+/* Your season scrolls in a short window: a message stays in view over it. */
+html[data-stage="wide"] .hero > .sf-body > .hub-status:not(:empty) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  /* It holds under the content's top padding: this covers what scrolls past above it. */
+  box-shadow: 0 -20px 0 var(--bg);
+}
 html[data-stage="wide"] .hub-standing > .hub-title {
   margin: 0;
   font-size: calc(56px * var(--text-scale));
@@ -1319,7 +2162,6 @@ html[data-stage="wide"] .hero > .sf-body .hub-place {
   font-weight: 600;
   line-height: 1.1;
   color: var(--chalk-soft);
-  text-transform: uppercase;
 }
 html[data-stage="wide"] .hero > .sf-body .hub-sheet {
   padding: 0;
@@ -1459,10 +2301,19 @@ html[data-stage="wide"] .hero > .sf-body > .hub-result {
 html[data-stage="wide"] .hero > .sf-body > .hub-standing:empty {
   display: none;
 }
-/* Season complete: the champion, then your season, beside the last table. */
+/* A short window gives the status its line from the space between the others, so the playoff line still shows once your game is final. */
+@media (max-height: 799px) {
+  html[data-stage="wide"] .hero > .sf-body > :is(.hub-result, .hub-status) {
+    margin-bottom: 4px;
+  }
+  html[data-stage="wide"] .hero > .sf-body .hub-line {
+    margin-top: 6px;
+  }
+}
+/* Season complete: the status across the top, the champion, then your season, beside the last table. */
 html[data-stage="wide"] .stage-frame[data-screen="hub"] > .sf-body:has(> .hub-champion) {
   display: grid;
-  grid-template: auto auto 1fr / minmax(0, 1fr) auto;
+  grid-template: auto auto auto 1fr / minmax(0, 1fr) auto;
   align-items: start;
   column-gap: 32px;
 }
@@ -1478,7 +2329,10 @@ html[data-stage="wide"] .sf-body:has(> .hub-champion) > :not(.hub-side) {
   grid-column: 1;
 }
 html[data-stage="wide"] .sf-body:has(> .hub-champion) > .hub-side {
-  grid-area: 1 / 2 / 4 / 3;
+  grid-area: 2 / 2 / 5 / 3;
+}
+html[data-stage="wide"] .sf-body:has(> .hub-champion) > .hub-status {
+  grid-area: 1 / 1 / 2 / 3;
 }
 html[data-stage="wide"] .sf-body > .hub-champion .champion-block {
   container-type: inline-size;
@@ -1496,4 +2350,34 @@ html[data-stage="wide"] .guy-countdown {
 }
 html[data-stage="wide"] .guy-countdown ~ .note {
   font-size: calc(20px * var(--text-scale) * var(--display-k));
+}
+
+/* ---------------------------------------------------------------- Close on the framed screens */
+/* docs/specs/m2-close-and-back.md: a band over the dock, 48 px and a seam; the dock's list scrolls under it. It is in
+   the page right after the title, whose Tab stop it follows, so it is placed over the dock's column. */
+html[data-stage] .stage-frame > .dock-band {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: var(--dock);
+  height: calc(48px + var(--seam));
+  padding: 0 12px;
+  border-bottom: var(--seam) solid var(--bg);
+  border-left: var(--seam) solid var(--bg);
+  background: var(--surface);
+}
+html[data-stage] .stage-frame > .dock-band ~ .sf-dock {
+  margin-top: calc(48px + var(--seam));
+}
+/* Pregame: the window's corner, over the face-off. */
+html[data-stage] .stage-frame > .close-corner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
 }

@@ -143,7 +143,7 @@ describe("RD3: the games field the order shown, minus the men who are out", () =
 
   it("rotation on, nobody hurt: over fourteen games simmed for him each man takes about the Snaps the Roster showed, and the man moved up takes more than the man he passed", async () => {
     const prep = prepare(withInjuryRate(0));
-    const save = drafted(prep, 42);
+    const save = drafted(prep, 45);
     const before = summary(prep, save);
     const r = await new Rig(prep).load(save);
     await reorder(r);
@@ -204,7 +204,7 @@ describe("RD3: the games field the order shown, minus the men who are out", () =
   // (m5-rosters-systems.md C, "No empty positions"; docs/MODEL.md, "Plays hurt"). Only then.
   it("many injuries, everything on: nobody shown as out is on the field unless men hurt in the game leave too few, and then behind every healthy man, in five games", async () => {
     const prep = prepare(withInjuryRate(8));
-    const r = await new Rig(prep).load(drafted(prep, 43));
+    const r = await new Rig(prep).load(drafted(prep, 44));
     await reorder(r);
     let state = structuredClone(r.state);
     let outSeen = 0;
@@ -251,7 +251,10 @@ describe("RD4: the Snaps shown are the sim's expected share to the nearest 5%", 
         await r.to(l.id);
         await r.key("Enter");
         const card = r.text();
-        if (want === "") expect(card).not.toContain("Plays about");
+        // A man who plays hurt behind enough healthy ones hardly plays: his card says so in place of a share (m5-rosters-design.md).
+        const hurt = want === "0%" && l.depth === "Plays hurt";
+        if (hurt) expect(card).toContain("Plays hurt");
+        if (want === "" || hurt) expect(card).not.toContain("Plays about");
         else expect(card).toContain(`Plays about ${want} of snaps`);
         await r.key("Escape");
         n++;

@@ -159,16 +159,16 @@ describe("F5 words", () => {
   it("Decision 4: the reveal pace at 1x, 2x, Skip and with reduced motion", () => {
     const m = MOTION.draft;
     expect(m).toMatchObject({ revealMs: 200, revealMaxMs: 6000 });
-    // Version 8 added the required draft block (version 9 the trade block); parseMotion refuses it missing, not a number, 0 or less, or revealMs above revealMaxMs.
+    // Version 8 added the required draft block (version 9 the trade block, 10 the speed steps); parseMotion refuses it missing, not a number, 0 or less, or revealMs above revealMaxMs.
     const raw = JSON.parse(readFileSync(join(import.meta.dirname, "../../../data/ui/motion.json"), "utf8")) as Record<string, unknown>;
-    expect(raw["version"]).toBe(9);
+    expect(raw["version"]).toBe(10);
     const withDraft = (d: unknown): unknown => ({ ...raw, draft: d });
     const without = { ...raw };
     delete without["draft"];
     expect(() => parseMotion(without)).toThrow(/draft must be an object/);
     for (const bad of [{ revealMs: "200", revealMaxMs: 6000 }, { revealMs: 0, revealMaxMs: 6000 }, { revealMs: 200, revealMaxMs: -1 }]) expect(() => parseMotion(withDraft(bad))).toThrow(/draft\.reveal/);
     expect(() => parseMotion(withDraft({ revealMs: 7000, revealMaxMs: 6000 }))).toThrow(/revealMs is above/);
-    expect(() => parseMotion({ ...raw, version: 8 })).toThrow(/needs version 9/);
+    expect(() => parseMotion({ ...raw, version: 8 })).toThrow(/needs version 10/);
     expect(D.revealStep(12, "1x", false, m)).toBe(200);
     expect(D.revealStep(60, "1x", false, m) * 60).toBeLessThanOrEqual(6000);
     expect(D.revealStep(60, "2x", false, m) * 60).toBeLessThanOrEqual(3000);
@@ -777,7 +777,9 @@ describe("art-director gate: one cursor, the card header, the tracker's type", (
     a.key("c");
     let frame = a.hh.call<FakeEl>("menuFrame");
     expect(frame.querySelectorAll(".draft-overlay .rows")).toHaveLength(0);
-    expect(frame.querySelectorAll(".draft-overlay .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["S", "Enter", "Esc"]);
+    expect(frame.querySelectorAll(".draft-overlay .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["S", "Enter"]);
+    // docs/specs/m2-close-and-back.md: Close by the title, not an Esc key in the legend.
+    expect(frame.querySelectorAll(".draft-overlay .close-btn")).toHaveLength(1);
     // Two headed columns per team on the comparison side.
     a.key("ArrowDown");
     frame = a.hh.call<FakeEl>("menuFrame");
@@ -786,7 +788,8 @@ describe("art-director gate: one cursor, the card header, the tracker's type", (
     expect(a.top().id).toBe("fRoster");
     frame = a.hh.call<FakeEl>("menuFrame");
     expect(frame.querySelectorAll(".rows")).toHaveLength(0);
-    expect(frame.querySelectorAll(".key-legend .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["1", "Enter", "Esc"]);
+    expect(frame.querySelectorAll(".key-legend .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["1", "Enter"]);
+    expect(frame.querySelectorAll(".close-btn")).toHaveLength(1);
     a.key("Escape");
     a.key("Escape");
     a.key("Escape");
@@ -794,7 +797,8 @@ describe("art-director gate: one cursor, the card header, the tracker's type", (
     expect(a.top().id).toBe("draftLog");
     frame = a.hh.call<FakeEl>("menuFrame");
     expect(frame.querySelectorAll(".draft-overlay .rows")).toHaveLength(0);
-    expect(frame.querySelectorAll(".draft-overlay .legend-key")).toHaveLength(2);
+    expect(frame.querySelectorAll(".draft-overlay .legend-key")).toHaveLength(1);
+    expect(frame.querySelectorAll(".draft-overlay .close-btn")).toHaveLength(1);
   });
 
   it("the franchise card's header band is a team plate (fill and ring from CSS on .card-head.team-band)", () => {

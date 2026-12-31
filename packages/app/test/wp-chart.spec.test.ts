@@ -5,10 +5,11 @@
 // real sim and the shipped model (packages/sim/test/wp), not from the hand-scripted fixtures.
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { WinProbabilityReply, WinProbabilitySeries, WpPoint } from "@clipboard-football/shared";
+import { loadClockSense } from "../../../scripts/game/clock-sense-layer";
 import { loadWpModel } from "../src/engine/data";
 import type { FromWorker } from "../src/engine/protocol";
 import { Session, prepare } from "../src/engine/session";
@@ -479,7 +480,7 @@ describe("WP18 a missing or invalid wp.json, in the app", () => {
 
   function playToEnd(wp: typeof model | null): { sent: FromWorker[]; steps: Extract<FromWorker, { t: "step" }>[] } {
     const sent: FromWorker[] = [];
-    const s = new Session(prepare(simData, "h-data", "h-code", {}, wp), (m) => sent.push(structuredClone(m)));
+    const s = new Session(prepare(simData, loadClockSense(), "h-data", "h-code", {}, wp), (m) => sent.push(structuredClone(m)));
     s.handle({ t: "newGame", leagueSeed: 2026, seed: 41, human: "home" });
     for (let guard = 0; guard < 5000; guard++) {
       const last = [...sent].reverse().find((m) => m.t === "step");
@@ -662,12 +663,15 @@ function literals(file: string): { text: string; where: string }[] {
 }
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : n.endsWith(".ts") ? [join(d, n)] : []));
 
+/** A source file's path under src, with forward slashes on every platform. */
+const rel = (f: string): string => relative(appSrc, f).split(sep).join("/");
+
 describe("WP28 and WPC1 the phrase and the section appear only on the post-game screens", () => {
   const files = walk(appSrc);
   const phrase = /win probability|chance to win/i;
 
   it("the user-facing phrase is a string literal in wpchart.ts only; no other source file in the app writes it", () => {
-    const hits = files.flatMap((f) => literals(f).filter((l) => phrase.test(l.text)).map((l) => `${relative(appSrc, f)}: ${l.text.slice(0, 60)}`));
+    const hits = files.flatMap((f) => literals(f).filter((l) => phrase.test(l.text)).map((l) => `${rel(f)}: ${l.text.slice(0, 60)}`));
     const outside = hits.filter((h) => !h.startsWith("ui/wpchart.ts") && !h.startsWith("ui/wpWire.ts"));
     // The engine files write it only in a console warning for a missing wp.json, which is never shown on a screen.
     expect(outside.filter((h) => !/did not load|games will have no win probability/.test(h))).toEqual([]);
@@ -685,7 +689,7 @@ describe("WP28 and WPC1 the phrase and the section appear only on the post-game 
             where = p.name?.getText() ?? where;
             break;
           }
-          calls.push(`${relative(appSrc, f)}:${where}`);
+          calls.push(`${rel(f)}:${where}`);
         }
         ts.forEachChild(n, visit);
       };
