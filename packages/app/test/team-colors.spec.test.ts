@@ -556,13 +556,13 @@ describe("TC2: colors are in no hash", () => {
     expect(after.franchise.franchiseDataHash).toBe(before.franchise.franchiseDataHash);
 
     const sent: FromWorker[] = [];
-    const s = new Session(prepare(before.data, before.dataHash, "code"), (m) => sent.push(structuredClone(m)));
+    const s = new Session(prepare(before.data, before.clockSense, before.dataHash, "code"), (m) => sent.push(structuredClone(m)));
     s.handle({ t: "newGame", leagueSeed: 2026, seed: 5, human: "home" });
     for (let i = 0; i < 12; i++) s.handle({ t: "answer", answer: scriptedAnswer((sent.at(-1) as StepMsg).request as never) });
     const last = sent.at(-1) as StepMsg;
     expect(JSON.stringify(last.save)).not.toMatch(/teamColors|colors\.json/);
     const got: FromWorker[] = [];
-    new Session(prepare(after.data, after.dataHash, "code"), (m) => got.push(structuredClone(m))).handle({ t: "resume", save: structuredClone(last.save) });
+    new Session(prepare(after.data, after.clockSense, after.dataHash, "code"), (m) => got.push(structuredClone(m))).handle({ t: "resume", save: structuredClone(last.save) });
     expect(got[0]).toMatchObject({ t: "step", resumed: true, request: last.request, state: last.state });
   });
 

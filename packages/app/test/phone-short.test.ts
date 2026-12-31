@@ -308,9 +308,11 @@ describe("R9: the Last play sheet in short mode", () => {
     expect(panel.style["--split-left"]).toBe(`${geo.column.left}px`);
     expect(panel.style["--split-content-w"]).toBe(`${geo.column.width}px`);
     expect(panel.style["--split-rows-w"]).toBe(`${geo.side.width}px`);
-    const [content, rows] = panel.elements;
+    // docs/specs/m2-close-and-back.md: the title and Close first, across the sheet.
+    const [head, content, rows] = panel.elements;
+    expect(head?.has("head-line")).toBe(true);
+    expect(head?.querySelector("h1")).not.toBeNull();
     expect(content?.has("split-content")).toBe(true);
-    expect(content?.querySelector("h1")).not.toBeNull();
     expect(content?.querySelector(".rows")).toBeNull();
     expect(rows?.has("split-rows")).toBe(true);
     expect(rows?.querySelector(".rows")).not.toBeNull();

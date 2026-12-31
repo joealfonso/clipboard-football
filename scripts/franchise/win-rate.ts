@@ -1,7 +1,7 @@
 // How the user's team does over a regular season after drafting it a named way (docs/specs/
 // m4-ai-draft-qb.md, milestone 1, W1 to W3). Simulated leagues only; writes nothing.
 //
-//   node --import ./scripts/engine/register.mjs scripts/franchise/win-rate.ts --from <seed> --count <n> [--strategies needQB1,need,auto] [--file <draft-ai.json>] [--jobs 4]
+//   node --import ./scripts/engine/register.mjs scripts/franchise/win-rate.ts --from <seed> --count <n> [--strategies needQB1,need,auto] [--file <draft-ai.json>] [--jobs 4] [--no-clock-sense]
 //
 // For each franchise seed and strategy it drafts T00 as draft-strength.ts does (the app's settings,
 // standouts and close calls on; every other team by the AI policy), then plays the regular season week
@@ -25,7 +25,7 @@ import { POSITIONS } from "../../packages/shared/src/engine";
 import type { FranchiseData } from "../../packages/shared/src/franchise";
 import { depthChart, draftProfiles, rosterLimits, standings } from "../../packages/sim/src/franchise/index";
 import * as tol from "../../packages/sim/test/franchise/tolerances";
-import { FRANCHISE_FILES, loadFranchise, readJson } from "./data";
+import { FRANCHISE_FILES, loadFranchise, readJson, withoutClockSense } from "./data";
 import { draftAs, SHARP_STYLE, STRATEGIES } from "./draft-strength";
 import type { Strategy } from "./draft-strength";
 import { must, playRegularSeason, USER_TEAM } from "./season";
@@ -161,6 +161,8 @@ interface Job {
   readonly seeds: readonly number[];
   readonly draftAi: unknown;
   readonly strategies: readonly Strategy[];
+  /** False with --no-clock-sense: every coach the plain average coach, unlike the app. */
+  readonly clockSense: boolean;
 }
 
 async function main(): Promise<void> {
@@ -180,7 +182,7 @@ async function main(): Promise<void> {
   let done = 0;
   const parts = await Promise.all(
     Array.from({ length: Math.min(jobs, seeds.length) }, (_, j) => {
-      const job: Job = { seeds: seeds.filter((_, i) => i % jobs === j), draftAi, strategies };
+      const job: Job = { seeds: seeds.filter((_, i) => i % jobs === j), draftAi, strategies, clockSense: !args.includes("--no-clock-sense") };
       return new Promise<Season[]>((resolve, failed) => {
         const got: Season[] = [];
         const w = new Worker(fileURLToPath(import.meta.url), { workerData: { winRate: job } });
@@ -194,7 +196,7 @@ async function main(): Promise<void> {
     }),
   );
   const rows = parts.flat().sort((a, b) => a.seed - b.seed || strategies.indexOf(a.strategy) - strategies.indexOf(b.strategy));
-  console.log(`franchise seeds ${from} to ${from + count - 1}, draft-ai ${file ?? FRANCHISE_FILES.draftAi}, user team ${USER_TEAM}, standouts and close calls on, regular season, user games simmed, no trades`);
+  console.log(`franchise seeds ${from} to ${from + count - 1}, draft-ai ${file ?? FRANCHISE_FILES.draftAi}, user team ${USER_TEAM}, standouts and close calls on, regular season, user games simmed, no trades${args.includes("--no-clock-sense") ? ", clock sense off" : ""}`);
   for (const seed of seeds) {
     const here = rows.filter((r) => r.seed === seed);
     console.log(`${seed} ${here.map((r) => { const u = r.teams[0] as TeamSeason; return `${r.strategy}:${u.w}-${u.l}-${u.t} place ${place(r).place}`; }).join(" ")}`);
@@ -213,7 +215,8 @@ async function main(): Promise<void> {
 
 if (!isMainThread && (workerData as { winRate?: Job } | null)?.winRate !== undefined) {
   const job = (workerData as { winRate: Job }).winRate;
-  const data = loadFranchise({ draftAi: job.draftAi });
+  const loaded = loadFranchise({ draftAi: job.draftAi });
+  const data = job.clockSense ? loaded : withoutClockSense(loaded);
   for (const seed of job.seeds) for (const st of job.strategies) parentPort?.postMessage(playAs(data, seed, st));
   parentPort?.postMessage(null);
 } else if (isMainThread && process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

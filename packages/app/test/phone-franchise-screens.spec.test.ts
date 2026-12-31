@@ -88,6 +88,16 @@ function phoneApp(w: number, hgt: number, settings: Any = {}) {
   };
   const tap = (key: string): void => {
     const f = frame();
+    // docs/specs/m2-close-and-back.md: where a screen has Close, that is what a finger presses in place of its Esc key.
+    const close = key === "Esc" ? scope(f).querySelector(".close-btn") : null;
+    if (close !== null) {
+      expect(buttonFor(f, key), `no Esc button beside Close on ${top().id}`).toBeUndefined();
+      app["closedAt"] = null; // a moment after his last one
+      close.fire("pointerdown", { button: 0, pointerType: "touch" });
+      close.fire("click", { detail: 1 });
+      pump();
+      return;
+    }
     const b = buttonFor(f, key);
     if (b === undefined) throw new Error(`no button "${key}" to tap on ${top().id}`);
     press(f, b);
@@ -229,7 +239,8 @@ describe("chunk 6: every franchise screen on an upright phone, by touch", () => 
 
   it("Touch for every key: each key a screen offers has a control to tap for it", () => {
     for (const s of shots) {
-      const has = (k: string): boolean => s.buttons.some((b) => b.getAttribute("data-key") === k);
+      // Close is Esc's control where a screen has it (docs/specs/m2-close-and-back.md).
+      const has = (k: string): boolean => s.buttons.some((b) => b.getAttribute("data-key") === k || (k === "Esc" && b.has("close-btn")));
       const missing = s.model.rows
         .map((r) => r.key)
         // The draft room's Position (Left and Right) is Previous and Next, its Sort the sort line.

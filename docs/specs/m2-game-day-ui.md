@@ -129,7 +129,7 @@ States: every request kind today (offense, defense, kick, try, continue, challen
 - **GD42.** Rows start at the top of the commands column. Controls: its key table takes the commands column and scrolls; Back stays pinned under it. Longest title word, "FRANCHISE", fits at `20cqw`.
 - **GD43. Reading screens** (`details`, `box`, `log`, `roster`, `card`, `ratingDetail`), wide: title 56 px at the top left, content in the left column at up to 1040 px and scrolling, commands docked right at 440. Desk: skin only.
 - **GD44. Pick your team** (`pickTeamBody`, app.ts:10287), wide: the left column is one slab in the highlighted team's color, set on `.team-side`. City 28 px, nickname `min(200px k, 17cqw)`, then the team's lines and rivals in the outline color, 20 px. Team list docked right, scrolling if needed. Color changes with the highlight at once, no tween (a crossfade between team colors passes through colors nobody owns).
-- **GD45. Franchise hub, wide:** a hero screen (GD35, GD38). This week's face-off across the window, the week or round in the block on the seam. Under it on the left your record and standing, the division table (the conference seeds in the playoffs) and the playoff line; the commands docked right. With no game to show (bye, your game final, season over, season complete) the band is one slab in your team's color with the nickname and record, and the state's line leads the content. Choices, order, names and keys do not change. Desk keeps the older layout with the skin.
+- **GD45. Franchise hub, wide:** a hero screen (GD35, GD38). This week's face-off across the window, the week or round in the block on the seam. Under it on the left the status line, then your record and standing, the division table (the conference seeds in the playoffs) and the playoff line; the commands docked right, alone in the dock (seven rows leave a 720 px window no room for a line under them). With no game to show (bye, your game final, season over, season complete) the band is one slab in your team's color with the nickname and record, and the state's line leads the content, over the status line; with the season complete the status line leads, across both columns. Choices, order, names and keys do not change. Desk keeps the older layout with the skin.
 - **GD45a. Draft room and franchise tables:** skin only: radii, seams, section 3 label type on non-table rows. No column width changes. On the wide stage the draft bug is the score bug's strip, 64 px, flush and full width, and the key legend runs edge to edge; the board takes the height that frees.
 - **GD45b. Controls, wide:** the commands column is 55% and the keys read down two columns.
 
@@ -240,7 +240,7 @@ Chunk 1 (sections 1 to 6 and 10):
 
 Chunk 2 (sections 7 to 9), accepted by the lead 2026-12-26:
 
-13. A framed screen's status line sits at the foot of its command dock, like the calling panel's (GD40, GD41).
+13. A framed screen's status line sits at the foot of its command dock, like the calling panel's (GD40, GD41). The hub's sits over your season (GD45).
 14. Final's band is 38% of the height, to give the win probability chart room (GD35).
 15. No VS disc between two scores. The HALFTIME or FINAL block sits where the seam meets the band's foot (GD36).
 16. Coin toss, pregame and intro nicknames go to 200 px k, both at the smaller one's size. The VS disc scales with k (GD37, GD39).
@@ -251,7 +251,7 @@ Chunk 2 (sections 7 to 9), accepted by the lead 2026-12-26:
 21. The page no longer scrolls, so the content region (on Controls, the key table) takes focus with Tab and, when it overflows, scrolls with the arrow keys; Page Up and Page Down scroll it from anywhere (GD8). A click in it takes no keys from the menu.
 22. The clipboard has no text outside its paper, so GD51 moves nothing and the main menu has no strip.
 23. The pre-snap nickname does not wipe at the snap (GD31).
-24. Pregame's tape and a player card's rating bars are drawn larger on the wide stage (GD38, GD43).
+24. Pregame's tape is drawn larger on the wide stage (GD38, GD43). A player card has no rating bars now (docs/specs/m2-player-cards.md).
 25. Desk hero, reading, coin toss and pick-your-team screens keep their earlier layout with the new skin.
 
 - After merging `m2/playable` (lead, 2026-12-26): the training screens that landed meanwhile join the frames. `pickGuy` is a split frame (GD40). `guy` is a reading screen (GD43), with `.guy-countdown` at 112 px k so it stays the largest type on it, and his facts at 20 px k.

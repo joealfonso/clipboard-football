@@ -542,13 +542,13 @@ describe("PH24: the player card never covers its mark, and pages by buttons and 
     expect(markAt(marks, 100, 127, 40)?.id).toBe("a");
   });
 
-  it("the stacked card's footer has Previous, Next and Back", () => {
+  it("the stacked card's footer has Previous, Next and Close (docs/specs/m2-close-and-back.md)", () => {
     installFakeDom(390, 660);
     const g = simGames(1)[0] as ReturnType<typeof simGames>[number];
     const hh = appHarness({ matchup: g.matchup, human: g.human });
     Object.assign(hh.app, { layoutModeNow: "stacked", phoneGeo: stackedGeometry(390, 660, NO_INSETS) });
     const foot = hh.call<FakeEl>("cardFooter");
-    expect(foot.querySelectorAll("button").map((b) => b.textContent)).toEqual(["Previous", "Next", "Back"]);
+    expect(foot.querySelectorAll("button").map((b) => b.textContent)).toEqual(["Previous", "Next", "Close"]);
   });
 });
 

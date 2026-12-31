@@ -6,6 +6,7 @@
 import type { FranchiseState, PlayerLine, Position, StoredSeasonLine } from "@clipboard-football/shared";
 import type { GameRecord } from "@clipboard-football/sim";
 import { playerBoxScore } from "../../sim/src/loop/player-box";
+import { cardRow, rowLabel, wantRow } from "./card-reader";
 import type { FakeEl } from "./fake-dom";
 import { ME, Rig, data, short } from "./m5-roster-spec-support";
 
@@ -236,11 +237,26 @@ export function rosterDrawn(r: Rig): RosterDrawn {
 /** The coverage line above the roster's table. */
 export const covers = (r: Rig): string => all(r.frame(), ".roster-help").map((e) => squash(e.textContent)).join("|");
 export const selected = (r: Rig): string | null => all(r.frame(), "tr").find((tr) => tr.has("sel"))?.getAttribute("id") ?? null;
-/** What the card says from "This season" or "Since week" on, or null without the line. */
-export function cardLine(r: Rig): string | null {
-  const text = squash(r.text());
-  const at = text.search(/This season|Since week \d+:|Stats start with/);
-  return at < 0 ? null : text.slice(at);
+export interface CardSeason {
+  /** His season row and what is outside its columns, as card-reader.ts writes them; "" without either. */
+  readonly row: string;
+  /** What the numbers cover and his starts, or the state's sentence. */
+  readonly note: string;
+}
+/** The season's part of the card on screen. */
+export function cardSeason(r: Rig): CardSeason {
+  const card = all(r.frame(), ".franchise-card")[0] as FakeEl;
+  const parts = card.elements;
+  // Before the ratings' heading: the note after it is stamina's.
+  const head = parts.slice(0, parts.findIndex((e) => e.tagName === "h3"));
+  return { row: cardRow(parts, "season"), note: head.filter((e) => e.has("pc-note")).map((e) => squash(e.textContent)).join("|") };
+}
+/** What the season row on the card on screen is called, or null with no row. */
+export const seasonLabel = (r: Rig): string | null => rowLabel(all(r.frame(), ".franchise-card"), "season");
+/** What the card must say for a man at `position` with these totals and starts: no count of starts at none. */
+export function cardByHand(t: Tally | undefined, position: string, starts: number, covers = "Regular season"): CardSeason {
+  const none = position === "OL" ? "" : "No stats yet";
+  return { row: t === undefined || Object.keys(t).length === 0 ? none : wantRow(position, t as unknown as Parameters<typeof wantRow>[1]), note: `${covers}.${starts === 0 ? "" : ` ${starts} ${starts === 1 ? "start" : "starts"}.`}` };
 }
 
 /** Hub, then League's Leaders tab. */

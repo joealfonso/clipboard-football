@@ -11,7 +11,7 @@ import type { Position } from "../../../shared/src/engine";
 import type { FranchiseBuild, FranchiseData, FranchiseLoad, FranchiseState, PoolPlayer, TeamId, TradeOffer } from "../../../shared/src/franchise";
 import { parseFranchiseSave, SAVE_MAX_DEPTH } from "../../../shared/src/franchise-schema";
 import { createFranchiseSave, evaluateTrade, legalNumbers, overall, proposeTrade, restoreFranchise, runDraft, setAutoDraft, simFranchiseWeek, stampBuild } from "../../src/franchise/index";
-import { franchiseFiles, loadFranchise } from "../../../../scripts/franchise/data";
+import { franchiseFiles, loadFranchise, withoutClockSense } from "../../../../scripts/franchise/data";
 import { loadFranchiseData, must } from "./support";
 
 const data = loadFranchiseData();
@@ -60,9 +60,11 @@ describe("stampBuild: a warned franchise keeps its earlier build until it meets 
   });
 
   it("probe4: a playoff save loaded under a build with another tiebreak order keeps its warning through save and reload", () => {
+    // Clock sense off: seed 11's standings as they were when it was picked, with a tie the order decides.
+    const off = withoutClockSense(data);
     let s = drafted(11, "T00");
-    while (s.phase === "regularSeason") s = must(simFranchiseWeek(s, data, { includeUser: true })).state;
-    s = must(simFranchiseWeek(s, data, { includeUser: true })).state;
+    while (s.phase === "regularSeason") s = must(simFranchiseWeek(s, off, { includeUser: true })).state;
+    s = must(simFranchiseWeek(s, off, { includeUser: true })).state;
     expect(s.phase).toBe("playoffs");
     const files = franchiseFiles() as { playoffs: { tiebreakers: { division: { twoClubs: unknown[] } } } };
     const playoffs = structuredClone(files.playoffs);

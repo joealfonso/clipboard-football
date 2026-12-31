@@ -2747,6 +2747,7 @@ H5 in docs/specs/m4-franchise-core.md goes from 2 MB to 5 MB. A finished season 
 - Likely cause of what is left, not isolated: a session asks for his offense call before the run-off where the headless loop asks after it.
 - One timeout a dead ball, dropped ones included (`packages/app/src/engine/deadBall.ts`). A timeout called with the clock running lets the clock run first. When that reaches the two-minute warning or the end of the 1st or 3rd quarter, the sim drops the timeout uncharged and asks again with timeout still on, and a second one threw and left the save stuck. The app now shows it off ("one timeout per dead ball") and refuses it, for the coach and the player. It is fixed in the app because a sim edit changes the code hash and with it every game in progress.
 - What would change it: the late cost passing 3 points, or a sim change that asks before the run-off on both sides.
+- With clock sense and the deep ball merged (2026-12-28), the same command and seeds: win rate -0.9 points and points -0.11 a game, both within the bounds. With clock sense off, -0.5 and -0.06. The second half alone reads -2.2 with it on (standard error 1.1) and -1.5 with it off; the bound is for all 8,000 games. The late cost is -1.1 points with it on and -0.7 off (standard error 0.4). The coach who answers for him has every clock sense rule but R2, the timeout before a run-off that would end the period, because the session never asks him for it. The average coach's own late timeout is missing the same way. Not changed here.
 
 ### Sim ahead, as built (milestone C, 2026-12-26)
 
@@ -3418,8 +3419,24 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Playtest (2026-12-27, seeds in the 700000s and 800000s, league 2026 and three others): nothing blocks H. A style is hard to notice from the calls alone. Against the same roster and seed, a +2 coach passes 71.4% of the time instead of 68.0%, goes for it 2.44 times a game instead of 2.05, and blitzes 10.5 times instead of 8.0. Only the blitz shows within a few games.
 - Playtest, the rest: no silly call comes from styles (the ones found, the average coach makes at nearly the same rate). 56 franchise seasons, 28 with styles and 28 without, ran cleanly with believable totals: 21.99 against 22.07 points a team, 10.7% against 10.0% of games decided by 22 or more. No style clearly wins or loses.
 - Tests that disagreed: settled by the test-writer, 2026-12-26. None had caught a bug. The week 5 injured cornerback was the approved "plays hurt" rule, and the old test only passed on its own seed.
-- Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on.
+- Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on. Measured with styles on, 2026-12-27: every row passes (docs/CLOCK_REPORT.md, "With coach styles on").
 - Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.
+
+### Calling screen, first slice (spec)
+
+- Date: 2026-12-26 (designer, designed; not built)
+- State: spec only, docs/specs/m3-calling-screen-playbook-and-routes.md, "First slice". It covers Home (the coordinator's picks) and the Why sheet. Browsing the named plays, the stop at the line and route drawing come later.
+- Decision: Home sits in front of today's first screen, which opens whole under 4 All calls with its own numbers.
+- Decision (Joseph, 2026-12-26, FS-Q3): on Home a number shows a call and Enter calls it, and the highlight starts on All calls. Old habits, or Enter pressed to skip a play, then can't call a pick. The advice stays as it is, wrong late-game picks included.
+- Decision (Joseph, 2026-12-26, FS-Q1): no percentages on Home. The share of coaches and the expected points gap show on the Why sheet only, in the shipped sentences. reasons.json isn't edited.
+- Decision: Q waits for the stop at the line, which it exists to skip.
+- Protocol: `UiData.reasons` follows from CR4, approved. A `staffs` field on the franchise's `userGame` reply: approved by Joseph, 2026-12-26 (FS-Q2). No save or engine change.
+
+### Home stacks its picks in tall windows (Joseph, 2026-12-27)
+
+- Joseph: "stack the picks". On the calling screen the coordinator's picks stand one under another when the window is tall enough (1280x900, 1440x900, 1920x1080), and side by side in columns otherwise (1280x720, 1200x700).
+- Known cost: a few downs at 1280x900 switch to columns, when the block above the picks grows (the score by quarter, or "& GOAL" on two lines).
+- The rule is in docs/specs/m3-calling-screen-playbook-and-routes.md, "Home on desktop, once for both layouts".
 
 ## Team colors by name, and road whites
 
@@ -3429,6 +3446,40 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision: a picture of one game shows what the teams wore. A list shows each team's own color.
 - Known limit: 36 names share 8 colors. Silver at silver is the hardest pairing to tell apart; a darker road kit for silver teams is the fallback.
 - Tests: seven that held the old rule were changed to the new one, in the four files the spec lists (docs/specs/m2-team-colors.md, section 9).
+
+## AI coach clock sense approved (Joseph, 2026-12-25)
+- Decision (Joseph, "Approve the clock spec"): docs/specs/m2-ai-coach-clock.md is approved with its recommended answers:
+  - the fix is a layer over the average coach, on in quick play and franchise, off in the calibrated baseline;
+  - leaders may still call a timeout after a 4th-quarter kneel (real teams did it 20 times in 2,095 games);
+  - R1 and R2 cover overtime only if milestone 0 finds at least 10 real cases and none contrary;
+  - R1 extends from the 40 to the 42 only if milestone 0 finds no contrary case there;
+  - the new data file data/game/clock-sense.json and its schema are OK.
+- Weak side, accepted: calibration no longer measures exactly the coach you play against, so the in-sample checks also run with the layer on.
+- Milestone 0 settled the conditions (2024 and 2025 not read; docs/CLOCK_REPORT.md): R1 reaches the 42, not overtime (9 real cases); R2 covers overtime (10 cases, none contrary); R6 is dropped (7 real kneels).
+- Found, not fixed: pipeline/game/load.py sorts by `play_id`, which misplaces 4,257 rows in 2016-2023. About 0.1% of its dead balls read differently in `order_sequence` order. Fixing it moves fitted tables, so it needs Joseph's decision.
+
+## Clock sense milestone 1: both misses accepted (Joseph, 2026-12-26)
+- Decision (Joseph, "Accept both misses"), for the layer-on run only; the calibrated baseline and its tolerances don't change:
+  - C9: timeouts per team-game, 3.354 with the layer on against 3.665 real (tolerance 0.3; 3.431 with it off). R3 stays in. The baseline passed by counting timeouts after halftime kneels, 0.079 per team-game, that real teams never call.
+  - C8: one Q2 timeout after a kneel in 10,000 games (league 5, seed 578). A pre-snap foul clears `lastSnap.kneel`.
+- Seven older accepted misses are slightly further from real with the layer on (docs/CLOCK_REPORT.md) and stay accepted.
+- Weak side: AI coaches call slightly too few timeouts, mostly before the last 5:00, where no rule reaches.
+- Later: fix the C8 case the next time packages/sim/src/loop/play.ts has to be re-pinned for another reason, with a separate flag for a kneel before a foul (the baseline reads `kneel` itself). Look at early-game timeouts at the next recalibration.
+
+## Clock sense milestone 2: the values after R4's kick accepted (Joseph, 2026-12-27)
+- Decision (Joseph, relayed by the lead session): the seven values R4's kick moved slightly further from real than milestone 1's are accepted for the layer-on run: timeouts per team-game and six of the older accepted misses (docs/CLOCK_REPORT.md, "Calibration and checks with the layer on"). The calibrated baseline and its tolerances don't change.
+
+## Clock sense over coach styles (2026-12-27, merge of M3's milestone H)
+- Decision: the order is the average coach, his team's style, then clock sense outermost, in quick play and franchise (`playCoaches`, packages/sim/src/coach/play.ts). A style draws the offense's call itself, so the other order would drop R1, R4 and R5 without an error.
+- Decision: where R4 or R5 has the coach choose again, he chooses as his own team's styled coach, not the average one.
+- With styles off, games are the ones milestone 2 recorded. With clock sense off, they are milestone H's. Both are pinned by digest or by test.
+- Decision: scripts/recommend stays without clock sense. Milestones G and H were scored that way, on seeds used once.
+- Decision: the season stats report and its committed section are played with clock sense on, as the app plays. The section was regenerated; with the layer off the script still gives the section it replaced.
+- Decision: the committed soak report and season digests stay without styles. `--coach-styles` on soak.ts, balance.ts, training-report.ts and clock-sense-on.ts plays with them and writes no committed file.
+- Result with styles on: no gate passes with clock sense off and fails with it on. Timeouts per team-game are 3.372 (real 3.665, tolerance 0.3), so they pass by 0.007. H6's gain against a run-first opponent falls from 0.8 to 0.1 standard errors and still counts as a pass. Nothing was tuned. All values: docs/CLOCK_REPORT.md, "With coach styles on".
+- The season leaders check ran again with clock sense on (2026-12-27), because the layer changes its games: every row passes, with nothing tuned. The interception leader's median is 7.5 and the most 11; the sack leader's 19 and 24. The "only" check runs under "Sack credit and the order of the drills" were without clock sense. Coach styles are off in both.
+- A restarted game is said on the season hub (clock sense's C14) and again as the game starts (the save fixes' R1). Sim ahead (PR 102) built the same line on the hub and on Pregame, over the choices, until his first answer; the merge keeps that one and drops this branch's (lead, 2026-12-28).
+- On the wide stage every other hub message sits over your season too, above that line: at 1280 x 720 seven rows fill the dock, and the status line was drawn over the last one (GD45).
 
 ## Windows checkouts (2026-12-25)
 
@@ -3442,6 +3493,22 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Engine pipeline on Windows: not fixed (Joseph, 2026-12-25: drop the fix, keep the record). pipeline/engine/build.py keys the engine validation's `fileHashes` and the report's file sizes by `str(path)`, so a run on Windows would write backslash keys into data/engine/validation.json. Run `pipeline.engine` on macOS or Linux only.
 - Engine run 17, 2026-12-25 (post hoc; a holdout run, made with the path fix in place): run in full, output not committed, so data/engine/validation.json and docs/ENGINE_REPORT.md still hold run 16 and the run table above stops at 16. The next engine run is 18. It was meant to be pins only, metrics matching run 16, and it did not match: nflverse re-released its play-by-play files (2016-2020 on 2026-11-28, 2021-2025 on 2026-12-17, by their Last-Modified dates) and the run downloaded them fresh. The code before the fix, run on the same downloads without validation, gives the same five generated files byte for byte, so the data moved the numbers, not the fix. baseline.scrimmage.json, baseline.penalties.json and matchup.centered.json changed; 37 of 118 holdout and 56 of 114 in-sample metrics moved (largest 0.015 yards), no status changed, 0 gated failures.
 - Consequence: no copy of the older files was found on Joseph's PC or Mac, so no engine run can reproduce run 16 exactly. The next change to code the engine validation's hash covers has to adopt the revised data (new engine tables, then a new game calibration). Keep a dated copy of the downloads when that happens.
+
+## Player cards: portrait, stat table, ratings grid
+
+- Date: 2026-12-27 (Joseph)
+- Request: "include player cards like this", with a screenshot of a baseball sim's card: the man first, then a stat table with the row that applies now highlighted, then the detail in columns.
+- Decision: one card in the game, on the quick-play roster and on the franchise roster (docs/specs/m2-player-cards.md): a header with his field figure cropped to head and shoulders, a stat table by position, his last play, and the ratings in up to three columns. `packages/app/src/ui/playerCard.ts` builds all three. The draft room's detail pane keeps its bars.
+- The spec's defaults stand on its open questions, until Joseph says otherwise.
+- During a play the card shows nothing of its result: "This game" reads "Shown after the play" until the play ends, even when the worker's reply is already here. Season totals asked for during a game's last play, which the worker has already added this game to, read "Loading..." until it ends, as any pending reply does: other words would tell that the game is ending.
+- A franchise shows no league ranks (Decision 13), in the game too, where the old card showed them.
+- On the franchise roster the card's table replaces the "This season: 5 starts. ..." sentence of S3's screens. It reads the season reply Roster already has, so a card sends no request, and there is no season before the draft is over. A card in a franchise game still asks for its own.
+- One wording for a state on Roster's season stats and on its card, and it is Roster's: "Working...", "No games played yet.", "Stats start with week 6. Nothing counted yet.", "This season started before stats were kept.", "Since week 6." Why: they are one tap apart and read one reply. A card in a game keeps "Loading...", the word of its "This game" row.
+- No count of starts at zero, where the sentence said "0 starts.".
+- A season counted from a later week names its row "Since week 6", in a game and on the roster: "This season" would claim games that aren't in it. The caption stays as it was.
+- Another man's card starts at its top. Only the same man's card, redrawn, keeps its scroll.
+- Tests: the halftime stats and season stats tests that read the old card lines now read the table through packages/app/test/card-reader.ts, whose columns and words are written by hand. The same facts are checked.
+- Tests: two cases in under-the-lights.test.ts read the old markup (the rating table's selectors, the header helper's source) and now check the same rules on the new card. No rule was dropped.
 
 ## QB star play: the deep ball (2026-12-26)
 
@@ -3474,3 +3541,10 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Joseph on the live site: franchise setup didn't seem clickable, phone text was cut off, and it needed back buttons. The site publishes `m1/full-game`, which was 485 commits behind `m2/playable`, where the phone franchise screens, the Back buttons and the fix for a tap that picked a second thing already were.
 - This branch merges `m2/playable` into `m1/full-game`. In touch mode, menu rows now also carry the legend buttons' fill (DESIGN.md, Touch mode).
 - Work that lands only in `m2/playable` is not on the site until it is merged into `m1/full-game`.
+
+## Close button, and Back goes up one screen (2026-12-28)
+
+- Request (Joseph, 2026-12-28): "When I go into a menu there's no way to get back. If I press back it goes to the last webpage. I need a close button."
+- Decision (designer; docs/specs/m2-close-and-back.md): a "Close" button at the top right of every screen that Esc closes, in place of the Esc rows there. The browser's and phone's Back goes up one screen anywhere past the main menu.
+- Replaces: the menu half of m2-phone-layout.md's Decision 11 and PH17.
+- What would change it: Back leaving the site early on Joseph's phone (CB19).

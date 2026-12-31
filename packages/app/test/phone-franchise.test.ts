@@ -200,7 +200,8 @@ describe("the draft room on a phone (Every screen, Draft room)", () => {
     expect(a.frame().querySelector(".room-detail")).toBeNull();
     a.hh.call("roomPoint", 1, null);
     expect(a.frame().querySelector(".room-detail")).not.toBeNull();
-    (a.frame().querySelector(".detail-shut") as FakeEl).fire("click");
+    // docs/specs/m2-close-and-back.md: the sheet's own Close is the one Close button.
+    ((a.frame().querySelector(".room-detail") as FakeEl).querySelector(".close-btn") as FakeEl).fire("click");
     expect(a.frame().querySelector(".room-detail")).toBeNull();
     expect((a.room()["view"] as { picks: unknown[] }).picks).toHaveLength(picks);
   });

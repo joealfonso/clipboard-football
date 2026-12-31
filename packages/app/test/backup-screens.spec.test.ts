@@ -248,6 +248,17 @@ async function app(o: { storage?: boolean } = {}) {
     /** The highlighted row's label. */
     at: () => a.rows().find((r) => r.el.classList.contains("hl"))?.label,
     focused: () => a.rows().find((r) => r.el === doc().activeElement)?.label,
+    /** The screen's Close (docs/specs/m2-close-and-back.md), which stands in for a drawn Esc row where it shows. */
+    close: () => screen().querySelector(".close-btn"),
+    leave: (how: How) => {
+      if (how === "number") return a.key("Escape");
+      clock += 1000;
+      const b = a.close() as FakeEl;
+      if (how === "tap") b.fire("pointerdown", { button: 0, pointerType: "touch" });
+      if (how === "tap" || how === "reader") return b.fire("click", { detail: how === "tap" ? 1 : 0 });
+      b.focus();
+      a.key(how === "enter" ? "Enter" : " ");
+    },
     status: () => screen().querySelector(".status")?.textContent ?? "",
     text: () => screen().textContent,
     statusLines: () => screen().querySelectorAll(".status").length,
@@ -419,13 +430,16 @@ function said(a: App, words: string): void {
 describe("SB1: the choices on each screen", () => {
   it("F2: Continue, New franchise, Back up, Load, Esc", async () => {
     const a = await f2(week5);
-    expect(a.list()).toEqual(["1 Continue", "2 New franchise", "3 Back up to a file", "4 Load a backup", "Esc Back"]);
+    expect(a.list()).toEqual(["1 Continue", "2 New franchise", "3 Back up to a file", "4 Load a backup"]);
+    // docs/specs/m2-close-and-back.md: Close in place of the drawn Esc row, here and below.
+    expect(a.close()?.getAttribute("aria-label")).toBe("Close Franchise");
   });
 
   it("F3 adds Load after Start the draft", async () => {
     const a = await app();
     await a.franchise();
-    expect(a.list()).toEqual(["1 Your team", "2 Draft position", "3 Seed", "4 Start the draft", "5 Load a backup", "Esc Back"]);
+    expect(a.list()).toEqual(["1 Your team", "2 Draft position", "3 Seed", "4 Start the draft", "5 Load a backup"]);
+    expect(a.close()?.getAttribute("aria-label")).toBe("Close New franchise");
     expect(a.row("Load a backup").note).toBe("(from another browser or device)");
   });
 
@@ -433,7 +447,8 @@ describe("SB1: the choices on each screen", () => {
     store({ ...week5, future: 1 });
     const a = await app();
     await a.franchise();
-    expect(a.list()).toEqual(["1 New franchise", "2 Back up to a file", "3 Load a backup", "Esc Main menu"]);
+    expect(a.list()).toEqual(["1 New franchise", "2 Back up to a file", "3 Load a backup"]);
+    expect(a.close()?.getAttribute("aria-label")).toBe("Close Saved franchise");
     expect([a.at(), a.focused()]).toEqual(["Back up to a file", "Back up to a file"]);
     expect(a.text()).toContain("This version of the game can't open your saved franchise. A newer version might. You can keep a copy before you replace it.");
   });
@@ -442,7 +457,8 @@ describe("SB1: the choices on each screen", () => {
     const a = await f2(week5);
     await a.go("Continue");
     a.key("Escape");
-    expect(a.list()).toEqual(["1 Settings", "2 Controls", "3 Save and exit to main menu", "4 Back up to a file", "Esc Back"]);
+    expect(a.list()).toEqual(["1 Settings", "2 Controls", "3 Save and exit to main menu", "4 Back up to a file"]);
+    expect(a.close()?.getAttribute("aria-label")).toBe("Close Franchise menu");
     await a.go("Back up to a file");
     expect(a.title()).toMatch(/back up to a file/i);
     a.key("Escape");
@@ -460,7 +476,8 @@ describe("SB1: the choices on each screen", () => {
   it("Back up has two choices; Load confirm three, or two with nothing to replace", async () => {
     const a = await f2(week5);
     await a.go("Back up to a file");
-    expect(a.list()).toEqual(["1 Download the file", "Esc Back"]);
+    expect(a.list()).toEqual(["1 Download the file"]);
+    expect(a.close()?.getAttribute("aria-label")).toBe("Close Back up to a file");
     a.key("Escape");
     await a.load(file(week3));
     expect(a.title()).toBe(`Replace the ${nick()} franchise?`);
@@ -1275,7 +1292,8 @@ describe("SB12: keyboard alone and touch alone finish a backup and a load", () =
     await a.go("Download the file", how);
     expect(downloads).toHaveLength(1);
     const made = await (downloads[0]?.blob as Blob).text();
-    await a.go("Back", how);
+    a.leave(how);
+    await settle();
     expect(a.top()).toBe("franchise");
     // Another device with nothing on it: the file goes in from New franchise setup.
     idb.store.clear();

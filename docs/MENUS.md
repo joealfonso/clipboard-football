@@ -6,6 +6,7 @@ The list here must match the game's menu file, `data/calls/catalog.json`. A test
 
 ## How the menus fit together
 
+- Before the catalog screens below, the app shows **Home** on every scrimmage down, defensive call and two-point try (after Go for two). Home holds up to three coordinator picks on keys 1 to 3, then 4 All calls, 5 Same call, T Timeout (where offered) and Esc Menu (Back on a two-point try), plus W for the read-only Why sheet when picks are present. On Home, 1 to 3 and 5 highlight and preview a call and Enter calls it; 4 and T act at once. 4 All calls opens the catalog's first screen unchanged, and Esc there returns to Home.
 - On offense, you pick a play type first, then the play. Before any run or pass you also pick a formation. The computer coach picks the play first and the formation second; either order ends in the same call.
 - After your touchdown you choose between the extra point kick and going for two. Going for two takes you to the play type menu, where only Run and Pass can be picked.
 - On defense, you pick a package (how many defensive backs), then one of the plays in it. There are 13 defensive plays in all.
