@@ -133,7 +133,12 @@ describe("the project", () => {
       }
       const s = value(r);
       expect(currentProject(s)).toBe(id);
-      for (const rating of CHOICES[position] ?? []) expect(now(value(trainProject(s, data, rating)), id, rating), `${position} ${rating}`).toBe(Math.min(99, now(base, id, rating) + 1));
+      for (const rating of CHOICES[position] ?? []) {
+        const before = now(base, id, rating);
+        const trained = trainProject(s, data, rating);
+        if (before >= 99) expect(errorCode(trained), `${position} ${rating}`).toBe("ratingAtMax");
+        else expect(now(value(trained), id, rating), `${position} ${rating}`).toBe(before + 1);
+      }
       // Every drill of the position, in the design's order (m5-your-guy-design.md, 3): star ratings under 90 from the
       // highest, star ratings at 90 or more, then the others as listed.
       const high = (rs: readonly string[]): string[] => [...rs].sort((a, b) => now(base, id, b) - now(base, id, a));

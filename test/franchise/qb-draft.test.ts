@@ -212,7 +212,7 @@ describe("determinism: same seed, same draft and the same readings", () => {
 describe("R1: a round-1 AI QB 5 or more overall below the best QB left at that pick is a reach (hand-built round 1)", () => {
   it("counts by the picking team's style, compares against the QBs left (not the ones taken), leaves the user out, and stops at round 1", () => {
     expect(REACH_MARGIN).toBe(5);
-    const base = draftAs(data, 1, "auto");
+    const base = draftAs(data, 8, "auto");
     const ovr = OVR(base);
     const qbs = base.players
       .filter((p) => p.position === "QB")
@@ -360,10 +360,10 @@ function runWinRate(seed: number, ...more: string[]): string {
 
 describe("win-rate.ts on one seed: T00's record, place by record and best record as the spec defines them, the same in a fresh process as in this one", () => {
   it("matches playAs, counts half a place per team level with T00, and calls a tie at the top the best record", () => {
-    // Seed 38: T00 (needQB1) ties another team for the league's best record, so both the half place per
+    // Seed 5: T00 (needQB1) ties another team for the league's best record, so both the half place per
     // level team and "a tie at the top counts as the best record" are exercised. Clock sense off: the
     // season the seed was picked for.
-    const seed = 38;
+    const seed = 5;
     const season = playAs(withoutClockSense(data), seed, "needQB1");
     expect(season.teams.length).toBe(32);
     const wins = (t: { w: number; t: number }): number => t.w + t.t / 2;
@@ -382,9 +382,9 @@ describe("win-rate.ts on one seed: T00's record, place by record and best record
     expect(out).toContain(`QB1 overall ${u.qb1.toFixed(2)}`);
   }, LONG);
 
-  it("counts a tie as half a win (seed 14, clock sense off: T00 ties a game)", () => {
-    const out = runWinRate(14, "--no-clock-sense");
-    const m = /^14 needQB1:(\d+)-(\d+)-(\d+) place /m.exec(out);
+  it("counts a tie as half a win (seed 25, clock sense off: T00 ties a game)", () => {
+    const out = runWinRate(25, "--no-clock-sense");
+    const m = /^25 needQB1:(\d+)-(\d+)-(\d+) place /m.exec(out);
     expect(m).not.toBeNull();
     const [w, l, t] = (m as RegExpExecArray).slice(1, 4).map(Number) as [number, number, number];
     expect(t).toBeGreaterThan(0);

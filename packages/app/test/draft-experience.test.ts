@@ -143,7 +143,7 @@ describe("draft room DOM: upgraded tracker, detail pane, and phone/narrow Needs 
     expect(trk.querySelector(".tracker-progress")?.textContent).toContain("Bk 0/20");
     const detail = frame.querySelector(".draft-detail") as FakeEl;
     expect(detail.querySelector(".detail-ovr")?.textContent).toMatch(/Overall · (Superstar|Pro Bowler|Starter|Backup|Depth)/);
-    expect(detail.querySelector(".detail-impact")?.textContent).toMatch(/Fills your #1 starting/);
+    expect(detail.querySelector(".detail-fit")?.textContent).toMatch(/Fills your #1 starting/);
     // Also check standalone needsSummaryBar renders OVR, units, starter/backup counts and toggle button.
     const view = (hh.app as unknown as { fr: { room: { view: DraftView } } }).fr.room.view;
     const mine = view.summaries.find((s) => s.teamId === view.userTeam) as TeamSummary;
@@ -156,7 +156,7 @@ describe("draft room DOM: upgraded tracker, detail pane, and phone/narrow Needs 
     expect(standalone.querySelectorAll(".tracker-table tr")).toHaveLength(11);
     const topPlayer = D.boardRows(view, "All", "overall")[0] as AvailablePlayer;
     const dp = detailPane({ p: topPlayer, view, target: false, skills: D.positionSkills(topPlayer.position, data.overallWeights), personnel: null, posSummary: mine.positions[topPlayer.position] }) as unknown as FakeEl;
-    expect(dp.querySelector(".detail-impact")?.textContent).toContain("starting");
+    expect(dp.querySelector(".detail-fit")?.textContent).toContain("starting");
   });
 
   it("phone draft room shows Team OVR & Needs bar and opens/filters/closes the interactive Needs sheet", () => {

@@ -4319,7 +4319,7 @@ hr.hairline {
   padding-top: 6px;
 }
 .tracker-table {
-  font-size: calc(14px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   font-variant-numeric: tabular-nums;
 }
 .main-menu .tracker-table tr + tr > * {
@@ -4349,7 +4349,7 @@ hr.hairline {
 }
 .tracker-counts {
   white-space: nowrap;
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
 }
 .tracker-counts .st-ct.open {
   color: var(--chalk);
@@ -4375,7 +4375,7 @@ hr.hairline {
   align-items: center;
   justify-content: center;
   width: 19px;
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -4599,7 +4599,7 @@ hr.hairline {
 .detail-ovr {
   margin: 8px 0;
 }
-.detail-impact {
+.detail-fit {
   color: var(--chalk);
   font-weight: 600;
 }
@@ -4609,7 +4609,6 @@ hr.hairline {
 }
 .elite-star {
   margin-right: 2px;
-  font-size: 0.85em;
 }
 .board-table td.use-starter {
   color: var(--chalk);
@@ -4650,7 +4649,6 @@ hr.hairline {
   background: var(--overlay);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-3);
   padding: 16px;
   max-height: calc(var(--layout-h) - 160px);
   overflow-y: auto;

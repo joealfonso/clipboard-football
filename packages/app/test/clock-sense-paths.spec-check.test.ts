@@ -301,15 +301,22 @@ describe("a human's own kneel is never changed", () => {
   }
 
   it("franchise: the same kneel in the user's game is a kneel", () => {
-    const a = newFranchise(5);
-    const cur = currentUserGame(trainWeek(a.state(), data), data);
-    if (!cur.ok || cur.value === null) throw new Error("no user game");
-    const { setup, side } = cur.value;
-    // The week 1 game again with other picks, until one reaches the snap; that one is then played through the app.
-    let salt = 0;
-    while (salt < 200 && lateSnaps(firstHalf(cur.value, kneeler(salt)), side).length === 0) salt++;
-    const snaps = lateSnaps(playUser(a, kneeler(salt)).events, side);
+    let found: { a: ReturnType<typeof newFranchise>; cur: CurrentUserGame; salt: number } | null = null;
+    for (let seed = 5; seed < 25 && found === null; seed++) {
+      const a = newFranchise(seed);
+      const cur = currentUserGame(trainWeek(a.state(), data), data);
+      if (!cur.ok || cur.value === null) continue;
+      for (let salt = 0; salt < 200; salt++) {
+        if (lateSnaps(firstHalf(cur.value, kneeler(salt)), cur.value.side).length > 0) {
+          found = { a, cur: cur.value, salt };
+          break;
+        }
+      }
+    }
+    expect(found, "a franchise game that reaches a late-half kneel").not.toBeNull();
+    const { a, cur, salt } = found as NonNullable<typeof found>;
+    const snaps = lateSnaps(playUser(a, kneeler(salt)).events, cur.side);
     expect(snaps.length).toBeGreaterThan(0);
-    expectKneels(snaps, setup[side].coach);
+    expectKneels(snaps, cur.setup[cur.side].coach);
   });
 });

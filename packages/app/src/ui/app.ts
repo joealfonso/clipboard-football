@@ -5434,6 +5434,7 @@ export class App {
     if (pending !== null && g.shownPending !== pendingKey(pending.play)) {
       this.queue = this.queue
         .then(async () => {
+          if (this.gameLeft(g)) return;
           await this.showPending(g, pending);
           if (this.gameLeft(g)) return;
           g.requestAt = performance.now();
@@ -5880,6 +5881,7 @@ export class App {
    * ruled play first, then ask.
    */
   private async showPending(g: GameView, req: PendingPlay): Promise<void> {
+    if (this.gameLeft(g)) return;
     const key = pendingKey(req.play);
     if (g.shownPending === key || g.state === null) return;
     const ev = pendingEvent(g.state, req);

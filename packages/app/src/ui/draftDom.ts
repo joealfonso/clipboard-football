@@ -306,7 +306,7 @@ export function detailPane(o: {
     h("hr", { class: "hairline" }),
     ...o.skills.map((k) => ratedBar(k, p.skills[k] ?? 0)),
     h("p", { class: "note" }, `Would be your ${ordinal(p.depthRank)} ${p.position}.`),
-    impact === null ? null : h("p", { class: "note detail-impact" }, impact),
+    impact === null ? null : h("p", { class: "note detail-fit" }, impact),
     lines === null ? null : h("p", { class: "note" }, lines),
   );
 }
