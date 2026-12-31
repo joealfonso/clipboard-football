@@ -148,7 +148,7 @@ export const NO: readonly Bare[] = [
   { id: "champion", start: HUB, open: put({ id: "champion" }), esc: false },
   { id: "game", from: "the coin toss", start: TOSS, open: keys(), esc: true },
   { id: "game", from: "the first call screen", start: GAME, open: keys(), esc: true },
-  { id: "game", from: "a later call screen", start: GAME, open: keys("1"), esc: true },
+  { id: "game", from: "a later call screen", start: GAME, open: async (b) => { await b.key("4"); expect(b.call).toBe(2); }, esc: true },
   { id: "game", from: "replay mode", start: PLAYED, open: async (b) => { await b.key("r"); expect(b.app["replay"], "replay mode is on").not.toBeNull(); }, esc: true, only: "phone" },
   { id: "game", from: "a player's card", start: PLAYED, open: async (b) => { await b.openCard(); expect(b.app["markCard"]).not.toBeNull(); }, esc: true, only: "desktop" },
   { id: "notice", start: GAME, open: put({ id: "notice", title: "Notice", lines: ["A line."], done: () => undefined }), esc: false },

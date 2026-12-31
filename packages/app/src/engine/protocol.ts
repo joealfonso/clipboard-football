@@ -20,6 +20,7 @@ import type {
   InjuryNotice,
   PlayoffGame,
   Position,
+  ReasonsConfig,
   Recommendation,
   RosterUnit,
   ScheduledGame,
@@ -75,6 +76,8 @@ export interface UiData {
   readonly teamColors?: Readonly<Record<string, number>>;
   /** data/teams/codes.json by nickname: the franchise screens' team codes on a phone (phone layout spec, R18). */
   readonly teamCodes?: Readonly<Record<string, string>>;
+  /** data/recommend/reasons.json: the words the app writes the coordinators' reasons with (ui/advice.ts). Absent when the advice files did not load; then there are no picks. */
+  readonly reasons?: ReasonsConfig;
 }
 
 export interface Matchup {
@@ -409,6 +412,8 @@ export type FranchiseReply =
       readonly endedDrive?: Drive | null;
       /** M5: the injuries and returns of the events this step carries (`play` indexes the whole game's events); a resumed step's are the game's so far. Absent with injuries off. */
       readonly injuries?: readonly InjuryNotice[];
+      /** M3 (FS-Q2): both teams' coordinators, from the franchise's seed, matching quick play's TeamSummary.staff. Absent when advice data didn't load. */
+      readonly staffs?: { readonly home: Staff; readonly away: Staff };
     }
   | { readonly op: "answerError"; readonly code: string; readonly message: string }
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */

@@ -204,6 +204,7 @@ export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = 
     dataHash: p.dataHash,
     ...(teamColors === undefined ? {} : { teamColors }),
     teamCodes: p.teamCodes,
+    ...(p.recommend === null ? {} : { reasons: p.recommend.reasons }),
   };
 }
 

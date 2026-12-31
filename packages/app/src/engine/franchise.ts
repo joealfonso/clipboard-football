@@ -65,7 +65,7 @@ import {
   type SimRun,
   type WinProbabilityKit,
 } from "@clipboard-football/sim";
-import { adviceFor, type RecommendFiles } from "./advice";
+import { adviceFor, staffField, type RecommendFiles } from "./advice";
 import type { LoadedFranchise } from "./data";
 import { PLAY_COACH_STYLES } from "./playSettings";
 import type { BoxTag, FranchiseGamePeek, FranchiseOp, FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SaveFacts, SeasonView } from "./protocol";
@@ -309,6 +309,11 @@ export class FranchiseSession {
       result = done.result === undefined ? null : lean(done.result);
       this.game = null;
     }
+    const rec = this.p.ok ? (this.p.recommend ?? null) : null;
+    const leagueSeed = g.cur.setup.leagueSeed;
+    const homeStaff = leagueSeed === null ? undefined : staffField(rec, g.cur.kit.data, leagueSeed, g.cur.setup.home.name).staff;
+    const awayStaff = leagueSeed === null ? undefined : staffField(rec, g.cur.kit.data, leagueSeed, g.cur.setup.away.name).staff;
+    const staffs = homeStaff !== undefined && awayStaff !== undefined ? { home: homeStaff, away: awayStaff } : undefined;
     this.reply({
       op: "userGame",
       gameId: g.cur.gameId,
@@ -326,6 +331,7 @@ export class FranchiseSession {
       drive,
       endedDrive: ended,
       ...(injuries === undefined ? {} : { injuries }),
+      ...(staffs === undefined ? {} : { staffs }),
     });
   }
 

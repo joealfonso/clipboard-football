@@ -3422,6 +3422,22 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Open: the franchise balance checks (docs/FRANCHISE_REPORT.md) were measured with styles off. New franchises play with them on. Measured with styles on, 2026-12-27: every row passes (docs/CLOCK_REPORT.md, "With coach styles on").
 - Owed: playbook milestone G (play designs) hasn't landed. No play design reaches the engine and `settings.playbook` is always false. PR5 of docs/specs/m3-m4-reconciliation.md, the run with both switches on, is therefore owed by playbook G when it lands.
 
+### Calling screen, first slice (spec)
+
+- Date: 2026-12-26 (designer, designed; not built)
+- State: spec only, docs/specs/m3-calling-screen-playbook-and-routes.md, "First slice". It covers Home (the coordinator's picks) and the Why sheet. Browsing the named plays, the stop at the line and route drawing come later.
+- Decision: Home sits in front of today's first screen, which opens whole under 4 All calls with its own numbers.
+- Decision (Joseph, 2026-12-26, FS-Q3): on Home a number shows a call and Enter calls it, and the highlight starts on All calls. Old habits, or Enter pressed to skip a play, then can't call a pick. The advice stays as it is, wrong late-game picks included.
+- Decision (Joseph, 2026-12-26, FS-Q1): no percentages on Home. The share of coaches and the expected points gap show on the Why sheet only, in the shipped sentences. reasons.json isn't edited.
+- Decision: Q waits for the stop at the line, which it exists to skip.
+- Protocol: `UiData.reasons` follows from CR4, approved. A `staffs` field on the franchise's `userGame` reply: approved by Joseph, 2026-12-26 (FS-Q2). No save or engine change.
+
+### Home stacks its picks in tall windows (Joseph, 2026-12-27)
+
+- Joseph: "stack the picks". On the calling screen the coordinator's picks stand one under another when the window is tall enough (1280x900, 1440x900, 1920x1080), and side by side in columns otherwise (1280x720, 1200x700).
+- Known cost: a few downs at 1280x900 switch to columns, when the block above the picks grows (the score by quarter, or "& GOAL" on two lines).
+- The rule is in docs/specs/m3-calling-screen-playbook-and-routes.md, "Home on desktop, once for both layouts".
+
 ## Team colors by name, and road whites
 
 - Date: 2026-12-26 (Joseph)

@@ -405,3 +405,18 @@ The review of slice 2d: the back-off put a blocker on his old position's side of
 S, plays failing (bar): N1 540 (547), N3 46 (54), N4 71 (88), N5 moving 366 (369), N5 engaged 380 (384), N6 settle 324 (334, was 333), N6 anchors 1 (1), A3 0 (2), R-C5 2 (7), M5 2 (2), M7 0 (4). R-C8 windows missed: 0 at the table, 40, 65 and 90.
 
 Version 6 (2026-11-24): the 0.2 yd slack is now `ratings.scrimmage.stalk.clearYards` 1.2 in `motion.json`, with every drawn key identical to slice 2e (every play of seeds 1 to 12, kicks included, rated and unrated, natural and raw, and the fixtures unrated).
+
+## Calling screen: Home and Why sheet heights (2026-12-30, M3 first slice)
+
+Consolidated from the Step 3 to Step 6 Chromium measurements recorded in `docs/specs/m3-calling-screen-playbook-and-routes.md` ("First slice", FS-18 and FS-19) and verified against `packages/app/src/styles.css` and `packages/app/src/game-day.css` (Apple Silicon Mac, Node 24, Vitest 5.1.0; live Chromium browser pass on desktop/phone still owed at the playtest gate):
+
+- **Desktop Home** (`game-day.css`, wide stage at 100% text):
+  - Command panel height floor: ~366 px at 1200x700; 1280x720, 1440x900 and 1920x1080 do not scroll with three picks and a clock line.
+  - Clock line height: 27 px on one line, 48 px on two lines. At 1280x720 (100% text), every measured clock line fits on one line, shifting card art from 104 px to 77–79 px. At 1200x700, a clock line would drop art from 65 px to 38–39 px (under the 48 px floor), so the screen switches to text rows. At 1440x900 and 1920x1080 it costs 0–10 px.
+  - Stacked full-width cards trigger from `400 px * textScale` of picks + reason height (1280x900, 1440x900, 1920x1080); shorter viewports (1280x720, 1200x700) use three columns; text rows start at 1024x600 or 150% text.
+  - 4th-down choice rows: up to 96 px when stacked; on 1024x600 (100% text) with a clock line, the pick's reason collapses to one 32 px call + `W Why` line so the last row stays whole.
+- **Phone Home & Why sheet** (`styles.css`, 375x548, 390x660, 320x480, 750x360):
+  - Tile height floor: 48 px across all fit steps (Home opts out of `.reach` compaction).
+  - Why button, Why tabs, and Why Close button: 44 px minimum width and height in both `layout-stacked` and `layout-short`.
+  - Why sheet header/tabs remain pinned unless `.why-top` exceeds 35% of sheet height (`WHY_HEAD_MOST = 0.35`, with `.card-head { min-height: 0 }` so sideways sheets don't waste header padding).
+- **Sim & bundle overhead**: `HOME_ON` runs advice strictly in the worker (`recommend` / `recommendation`) without mutating sim state or changing game records (FS-14) or the sim code hash (FS-22).
