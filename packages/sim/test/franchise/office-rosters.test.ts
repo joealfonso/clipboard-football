@@ -160,11 +160,11 @@ describe("hurt free players and the fill", () => {
   };
 
   it("step 1 passes over a hurt man, and a hurt starter is still nobody's cut", () => {
-    const men = (out: number) => (q: Position, by: ReadonlySet<string>) => free.filter((x) => q === p && !by.has(x.id)).map((x) => ({ id: x.id, position: p, overall: eye.base(x), ...(x.id === best.id ? { out } : {}) }));
+    const men = (out: number) => (q: Position, by: ReadonlySet<string>) => free.filter((x) => q === p && !by.has(x.id)).map((x) => ({ id: x.id, position: p, overall: x.overall, ...(x.id === best.id ? { out } : {}) }));
     const roster = rated(start, "T05");
     const lbs = roster.filter((x) => x.position === p);
     const short = roster.filter((x) => x.position !== p || lbs.indexOf(x) < limits[p].min - 1);
-    const signs = (out: number): string[] => fillRoster(short, short.length + 1, men(out), limits, data.tradeAi).moves.map((m) => m.player.id);
+    const signs = (out: number): string[] => fillRoster(short, short.length + 1, men(out), limits, data.tradeAi, eye).moves.map((m) => m.player.id);
     expect(signs(0)[0]).toBe(best.id);
     expect(signs(3)[0]).toBe(free[1]?.id);
     // Over size: the same man goes whoever is hurt.
