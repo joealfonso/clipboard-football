@@ -58,7 +58,7 @@ function annotation(kind, { file, line, title }, message) {
 }
 
 function parseArgs(argv) {
-  const args = { report: undefined, list: undefined, root: undefined, runEnd: undefined };
+  const args = { report: undefined, list: undefined, root: undefined, runEnd: undefined, partial: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -69,6 +69,7 @@ function parseArgs(argv) {
     if (a === "--list") args.list = value();
     else if (a === "--root") args.root = value();
     else if (a === "--run-end") args.runEnd = value();
+    else if (a === "--partial") args.partial = true;
     else if (a.startsWith("--")) throw new Error(`unknown option ${a}`);
     else if (args.report === undefined) args.report = a;
     else throw new Error(`unexpected argument ${a}`);
@@ -162,7 +163,7 @@ function loadList(path) {
   return { entries: value, errors };
 }
 
-function check({ reportPath, listPath, root, runEndPath }) {
+function check({ reportPath, listPath, root, runEndPath, partial = false }) {
   const listName = toRepoPath(root, listPath);
   const lines = [];
   const errors = [];
@@ -231,10 +232,12 @@ function check({ reportPath, listPath, root, runEndPath }) {
   // Index every test by file plus full name. The same name can repeat in one file
   // (it.each with a fixed title), so keep every status.
   const statuses = new Map();
+  const ranFiles = new Set();
   const failedTests = [];
   let total = 0;
   for (const file of data.testResults) {
     const repoFile = toRepoPath(root, String(file.name ?? ""));
+    ranFiles.add(repoFile);
     const assertions = Array.isArray(file.assertionResults) ? file.assertionResults : [];
     const failedHere = assertions.filter((a) => a.status === "failed");
     const message = typeof file.message === "string" ? file.message.trim() : "";
@@ -274,6 +277,7 @@ function check({ reportPath, listPath, root, runEndPath }) {
   const duplicated = [];
   const mismatched = [];
   for (const e of entries) {
+    if (partial && !ranFiles.has(e.file)) continue;
     const key = `${e.file}\u0000${e.name}`;
     const s = statuses.get(key);
     if (s === undefined) {
@@ -375,6 +379,7 @@ function main() {
     listPath: resolve(args.list ?? resolve(repoRoot, "test", "known-failures.json")),
     root,
     runEndPath: resolve(args.runEnd),
+    partial: args.partial,
   });
   for (const l of result.lines) out(l);
   if (result.code !== 0) {
