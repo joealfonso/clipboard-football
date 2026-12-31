@@ -28,13 +28,13 @@
     }
   },
   "level": {
-    "RB": { "speed": 4.5, "strength": 4.31, "agility": 4.77, "awareness": 0, "ballSecurity": 4.17, "elusiveness": 5.01 },
+    "RB": { "speed": 4.05, "strength": 3.86, "agility": 4.32, "awareness": 0, "ballSecurity": 3.72, "elusiveness": 4.56 },
     "WR": { "speed": 1.07, "strength": 0, "agility": 1.18, "awareness": 0, "hands": 1.15, "routeRunning": 1.34 },
-    "TE": { "speed": 1.67, "strength": 1.78, "agility": 0, "awareness": 0, "hands": 1.8, "routeRunning": 1.97, "runBlock": 1.98 },
-    "OL": { "speed": 0, "strength": 0.89, "agility": 0, "awareness": 0.77, "passBlock": 0.93, "runBlock": 0.92 },
+    "TE": { "speed": 1.42, "strength": 1.53, "agility": 0, "awareness": 0, "hands": 1.55, "routeRunning": 1.72, "runBlock": 1.73 },
+    "OL": { "speed": 0, "strength": 0.69, "agility": 0, "awareness": 0.57, "passBlock": 0.73, "runBlock": 0.72 },
     "DL": { "speed": 2.77, "strength": 3.03, "agility": 0, "awareness": 0, "passRush": 3.1, "runStop": 3.23 },
     "LB": { "speed": 1.72, "strength": 1.67, "agility": 0, "awareness": 1.84, "tackling": 2.04, "coverage": 1.82 },
-    "CB": { "speed": 1.21, "strength": 0, "agility": 1.12, "awareness": 0, "coverage": 1.31, "ballSkills": 0.97 },
+    "CB": { "speed": 1.06, "strength": 0, "agility": 0.97, "awareness": 0, "coverage": 1.16, "ballSkills": 0.82 },
     "S": { "speed": 1.05, "strength": 0, "agility": 0, "awareness": 1.13, "coverage": 1.25, "ballSkills": 1.01 }
   },
   "rotation": {
