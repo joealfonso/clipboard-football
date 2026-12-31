@@ -412,6 +412,8 @@ export type FranchiseReply =
       readonly endedDrive?: Drive | null;
       /** M5: the injuries and returns of the events this step carries (`play` indexes the whole game's events); a resumed step's are the game's so far. Absent with injuries off. */
       readonly injuries?: readonly InjuryNotice[];
+      /** M3 (FS-Q2): both teams' coordinators, from the franchise's seed, matching quick play's TeamSummary.staff. Absent when advice data didn't load. */
+      readonly staffs?: { readonly home: Staff; readonly away: Staff };
     }
   | { readonly op: "answerError"; readonly code: string; readonly message: string }
   /** After simGame, simWeek or simTo: the games played, and how the run ended. */

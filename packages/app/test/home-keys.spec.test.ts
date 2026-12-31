@@ -683,7 +683,7 @@ describe("FS-15: a resumed game, on either side of the ball", () => {
 });
 
 describe("Home off", () => {
-  it("as the App ships it: every kind of request opens today's first screen, asks nothing, and advice sent anyway changes nothing", async () => {
+  it("when Home is switched off: every kind of request opens today's first screen, asks nothing, and advice sent anyway changes nothing", async () => {
     const kinds = new Set<string>();
     for (const at of steps) {
       const { request } = at;
@@ -691,8 +691,7 @@ describe("Home off", () => {
       kinds.add(request.kind);
       const step = w.send({ t: "resume", save: at.save }).find(isStep) as Step;
       const r = new Rig(step);
-      // The switch the App has when nobody turns it on.
-      Object.assign(r.h.app, { home: new HomeAdvice() });
+      Object.assign(r.h.app, { home: new HomeAdvice(false) });
       await r.take(step);
       await r.continueHalftime();
       const before = [r.screen(), r.shown(), JSON.stringify(r.rows()), r.panel().map((e) => `${e.tagName} ${e.textContent}`).join("|")];

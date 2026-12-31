@@ -12,8 +12,8 @@ import { homeReason, reasonProblem, type ReasonFacts } from "./advice";
 import { pathLegal, pathOf } from "./recent";
 import { whyOf, type Why } from "./why";
 
-/** Off until the whole slice is built (step 7). Nothing asks for advice and no screen changes while it is off. */
-export const HOME_ON: boolean = false;
+/** On (step 7): Home shows the coordinator's picks in front of today's call menus. */
+export const HOME_ON: boolean = true;
 
 /** With no reply for this long, Home says there are no picks. */
 export const REPLY_WAIT_MS = 2000;

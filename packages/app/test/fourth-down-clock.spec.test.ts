@@ -545,7 +545,7 @@ describe("Home off", () => {
     const list = [...scenes.filter(kicks).slice(0, 4), ...tries().slice(0, 2), ...clocked("offenseCall").slice(0, 4), ...clocked("defenseCall").slice(0, 2), ...clocked("continue").slice(0, 1)];
     for (const s of list)
       for (const keys of [[], ["2"], ["3"], ["3", "1"], ["w"], ["ArrowDown"]]) {
-        const off = await open(s, new HomeAdvice());
+        const off = await open(s, new HomeAdvice(false));
         const none = new Rig(s.step, null as never);
         await none.take(s.step);
         await off.advise(s, s.advice);

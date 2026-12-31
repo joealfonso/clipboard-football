@@ -345,6 +345,7 @@ import type { SplashCall } from "./splashSim";
 export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
   ["Pick a row", "Tap it"],
   ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
+  ["Why", "Tap Why on the calling screen for the coordinator's reasons"],
   ["Go back", "Tap Close or Back, or use your phone's back gesture or button"],
   ["Pause", "Tap Menu at the top right"],
   ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
@@ -362,9 +363,10 @@ export const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
  * so a player can find P without the legend.
  */
 export const CONTROL_KEYS: readonly (readonly [string, string])[] = [
-  ["1-7", "Pick the numbered row"],
+  ["1-7", "Pick the numbered row. On Home, 1-3 and 5 preview a call (Enter calls it); 4 and T act at once"],
   ["Esc, Backspace", "Close or go back one screen. On the first call screen and the franchise hub, open the menu"],
   ["T", "Timeout (first screen only)"],
+  ["W", "Why: coordinator's reasons for the picks; W or Esc closes it"],
   ["D", "Last play details"],
   ["Space, Enter", "Continue; during the animation, skip to the end"],
   ["S", "Next animation speed (during the animation)"],
@@ -1206,7 +1208,7 @@ export class App {
   private autoAdvancing = false;
   /** Q1: the next play to animate was auto-advanced (the rail says "This play (auto)"). */
   private autoPlay = false;
-  /** Home, the calling screen's first screen, and the coordinator's advice on it (home.ts); off until the slice is done. Absent on an App made without its constructor. */
+  /** Home, the calling screen's first screen, and the coordinator's advice on it (home.ts). Absent on an App made without its constructor. */
   private readonly home?: HomeAdvice = new HomeAdvice();
   /** U1: the calling screen's field board, kept across renders; its layout when shown, else null. */
   private readonly board: HTMLCanvasElement;
@@ -3915,6 +3917,13 @@ export class App {
     play.starting = false;
     // The game's own seed: a matchup just built has none.
     if (res.seed !== undefined && play.matchup.seed !== res.seed) play.matchup = { ...play.matchup, seed: res.seed };
+    if (res.staffs !== undefined) {
+      play.matchup = {
+        ...play.matchup,
+        home: { ...play.matchup.home, staff: res.staffs.home },
+        away: { ...play.matchup.away, staff: res.staffs.away },
+      };
+    }
     if (res.result !== null) play.result = res.result;
     // Dropped by the load (another build's log) or by the start (a log this build couldn't replay).
     // It stays so until his first answer (onGameReply).
@@ -5532,6 +5541,36 @@ export class App {
     if (this.home?.reply(seq, advice) !== true) return;
     this.advisedAt = performance.now();
     this.adviceChanged();
+    this.announceAdvice();
+  }
+
+  /** FS-21: one polite live announcement when advice arrives on screen, clock line first when present. */
+  private announceAdvice(): void {
+    const g = this.game;
+    const m = g?.menu;
+    if (g === null || m == null || this.top()?.id !== "game" || this.home === undefined) return;
+    const clock = this.home.clock(g, g.request);
+    const parts: string[] = [];
+    if (onHome(m)) {
+      if (clock !== null) parts.push(clock.line);
+      const picks = this.home.picks(g, g.request);
+      if (picks.length > 0) {
+        const heading = this.home.choice(g, g.request) ? choiceTitle(g.state?.down ?? 0) : "Coordinator's picks";
+        const first = picks[0] as HomePick;
+        const head = [first.key, first.title, first.sub, first.confidence].filter((x) => x !== "").join(", ");
+        const prefix = `${first.title}: `;
+        const reason = first.reason.startsWith(prefix) ? first.reason.slice(prefix.length) : first.reason;
+        const close = this.home.close(g, g.request, first.key);
+        parts.push(`${heading}. ${head}. ${close}${reason}`);
+      }
+    } else {
+      const here = this.advisedScreen(m);
+      if (here === "try") {
+        const best = this.home.tries(g, g.request).best;
+        if (best !== null) parts.push(best.reason);
+      } else if (here === "clock" && clock !== null) parts.push(clock.line);
+    }
+    if (parts.length > 0) this.say(parts.join(" "));
   }
 
   /** The try's two rows and Continue : today's screens, where the advice comes while they show (FS3). */
@@ -5642,6 +5681,7 @@ export class App {
     const best = this.home?.tries(g, g.request).best;
     const at = picks.findIndex((p) => p.key === key);
     const el = this.showWhy(g, picks, at >= 0 ? at : Math.max(0, picks.findIndex((p) => p === best)));
+    bumpLog((l) => (l.whyOpens = (l.whyOpens ?? 0) + 1));
     if (!this.reducedMotion()) restartAnimation(el, "sheet-in");
     el.focus({ preventScroll: true });
   }
@@ -7097,7 +7137,10 @@ export class App {
     if (key === "Esc" && !wasFirst) bumpLog((l) => l.escBackOuts++);
     g.menu = menu;
     // Leaving Home, so a late reply finds it as the player left it; and coming to it under a resting pointer.
-    if (menu !== was && onHome(was)) this.home?.leave();
+    if (menu !== was && onHome(was)) {
+      this.home?.leave();
+      if (key === "4") bumpLog((l) => (l.homeAllCalls = (l.homeAllCalls ?? 0) + 1));
+    }
     if (onHome(menu)) this.keyedSinceMove = true;
     // Esc back to a first screen returns to state 1 (calling spec, Pre-snap; U1: the full card again).
     if (key === "Esc" && !wasFirst && isFirstScreen(menu)) this.previewArmed = false;
@@ -7122,6 +7165,12 @@ export class App {
       case "submit": {
         const path = effect.answer.path;
         const row = menuRows(g.menu, this.menuData(), extra).find((r) => r.key === key);
+        if (onHome(was)) {
+          if (row?.option === "pick1") bumpLog((l) => (l.homePick1 = (l.homePick1 ?? 0) + 1));
+          else if (row?.option === "pick2") bumpLog((l) => (l.homePick2 = (l.homePick2 ?? 0) + 1));
+          else if (row?.option === "pick3") bumpLog((l) => (l.homePick3 = (l.homePick3 ?? 0) + 1));
+          else if (row?.option === "sameCall") bumpLog((l) => (l.homeSameCall = (l.homeSameCall ?? 0) + 1));
+        }
         if (row?.option === "sameCall") bumpLog((l) => l.sameCalls++);
         if (row?.option === EARLIER_CALL) bumpLog((l) => (l.earlierCalls = (l.earlierCalls ?? 0) + 1));
         // Earlier call starts both sides in the huddle, like Same call (U5).
@@ -13517,10 +13566,11 @@ export class App {
     // The Why sheet has the keys while it is open. "Up Down" goes when there is nothing to scroll (placeWhy).
     const scrolls = keyHint("Up Down", "Scroll");
     scrolls.classList.add("why-scrolls");
+    const hasWhy = game && this.whyPicks(this.game).length > 0;
     const keys = why !== null
       ? [...(why.picks.length > 1 ? [keyHint(why.picks.map((p) => p.key).join(" "), "Switch pick")] : []), scrolls, chip("Esc", "Close")]
       : game
-      ? [chip("Arrows", "Move"), chip("Enter", "Pick"), chip("D", "Details"), chip("L", "Log"), chip("M", "Player cards"), chip("A", "Defense"), ...this.scrubKeys()]
+      ? [chip("Arrows", "Move"), chip("Enter", "Pick"), ...(hasWhy ? [chip("W", "Why")] : []), chip("D", "Details"), chip("L", "Log"), chip("M", "Player cards"), chip("A", "Defense"), ...this.scrubKeys()]
       : this.top()?.id === "title" || this.top()?.id === "hub" || this.top()?.id === "franchiseMenu" || (this.top()?.id === "end" && this.game?.franchise !== undefined)
         ? // The main menu, the franchise hub (Esc is a row there, not Back; also under its menu), and a franchise's Final, which takes no Esc (F13): key hints only for what works now.
           [chip("Arrows", "Move"), chip("Enter", "Pick")]

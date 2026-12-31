@@ -353,7 +353,7 @@ describe("Home off, and what Home leaves alone", () => {
     let screens = 0;
     for (const step of kinds())
       for (const keys of [[], ["1"], ["2"], ["3"], ["1", "1"], ["ArrowDown", "ArrowDown"]]) {
-        const [off, none] = [await new Rig(step, new HomeAdvice()).take(step), await new Rig(step, undefined).take(step)];
+        const [off, none] = [await new Rig(step, new HomeAdvice(false)).take(step), await new Rig(step, undefined).take(step)];
         for (const r of [off, none]) r.key(...keys);
         if (CALLS.includes(step.request?.kind as "try")) await off.take({ t: "recommendation", seq: step.request?.seq as number, recommendation: scenes.find((s) => s.step === step)?.advice ?? null });
         expect(drawn(off)).toBe(drawn(none));

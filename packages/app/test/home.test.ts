@@ -24,11 +24,12 @@ const find = (ok: (a: Advised & { recommendation: Recommendation }) => boolean):
 };
 const offense = (): ReturnType<typeof find> => find((a) => a.request.kind === "offenseCall" && a.recommendation.decision === null && a.recommendation.plays.length === 3);
 
-describe("Home is off", () => {
-  it("until step 7, and then no menu has it", () => {
-    expect(HOME_ON).toBe(false);
-    expect(new HomeAdvice().on).toBe(false);
-    for (const { request } of seen) expect("home" in openMenu(request)).toBe(false);
+describe("Home switch (step 7)", () => {
+  it("is on by default, and when explicitly off no menu has it", () => {
+    expect(HOME_ON).toBe(true);
+    expect(new HomeAdvice().on).toBe(true);
+    expect(new HomeAdvice(false).on).toBe(false);
+    for (const { request } of seen) expect("home" in openMenu(request, false)).toBe(false);
   });
 });
 
