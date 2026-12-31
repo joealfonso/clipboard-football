@@ -1,7 +1,7 @@
-"""The team display locations (real US cities): one designed location per team in
-data/teams/places.json, keyed by the nickname in data/teams/names.json. Real cities are allowed
-when paired with fictional nicknames; real NFL nicknames are rejected against the local-only
-pipeline/game/real_names.py (`NICKNAMES`, gitignored, never shipped)."""
+"""The team display locations (real US cities and states/regions): one designed location per team in
+data/teams/places.json, keyed by the nickname in data/teams/names.json. Real cities and states are
+allowed when paired with fictional nicknames; real NFL nicknames are rejected against the
+local-only pipeline/game/real_names.py (`NICKNAMES`, gitignored, never shipped)."""
 
 from __future__ import annotations
 

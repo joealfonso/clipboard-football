@@ -1,4 +1,4 @@
-// data/teams/places.json: each team's display location (real US city) by nickname.
+// data/teams/places.json: each team's display location (real US city or state/region) by nickname.
 // Display only: the sim never reads it. Outside packages/shared/src for the reason team-codes.ts
 // gives: a save's code hash covers that folder. Only the worker imports it (it pulls in zod).
 
@@ -11,7 +11,7 @@ export const teamPlacesSchema = z
     schemaVersion: z.literal(1),
     designed: z.literal(true),
     note: z.string().optional(),
-    /** Nickname (data/teams/names.json) -> display location (real US city). */
+    /** Nickname (data/teams/names.json) -> display location (real US city or state/region). */
     places: z.record(z.string().min(1), place),
   })
   .superRefine((t, ctx) => {
