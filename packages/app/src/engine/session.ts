@@ -38,6 +38,7 @@ import {
 } from "@clipboard-football/sim";
 import type { TeamCodes } from "@clipboard-football/shared/team-codes";
 import type { TeamColors } from "@clipboard-football/shared/team-colors";
+import type { TeamPlaces } from "@clipboard-football/shared/team-places";
 import { adviceFor, staffField, type RecommendFiles } from "./advice";
 import { autoOwns } from "./autoOwner";
 import { answerSession, replaySession, startSession, timeoutAsked } from "./deadBall";
@@ -136,6 +137,8 @@ export interface Prepared {
   readonly codeHash: string;
   /** data/teams/codes.json by nickname: display only, in no hash (engine/data.ts). */
   readonly teamCodes: TeamCodes;
+  /** data/teams/places.json by nickname: display only, in no hash (engine/data.ts). */
+  readonly teamPlaces: TeamPlaces;
   /** M3: data/game/wp.json, in no hash (engine/data.ts WP_FILE); null when it did not load. */
   readonly wp: WpModel | null;
   /** M3 recommendations: the coordinators' and the recommender's data, in no hash (engine/data.ts RECOMMEND_FILES); null when it did not load. */
@@ -148,7 +151,7 @@ export interface Prepared {
   ranks(leagueSeed: number): RatingRanks;
 }
 
-export function prepare(data: GameData, clockSense: ClockSense | "off", dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null, recommend: RecommendFiles | null = null, staff: StaffConfig | null = null): Prepared {
+export function prepare(data: GameData, clockSense: ClockSense | "off", dataHash: string, codeHash: string, teamCodes: TeamCodes = {}, wp: WpModel | null = null, recommend: RecommendFiles | null = null, staff: StaffConfig | null = null, teamPlaces: TeamPlaces = {}): Prepared {
   const coordinators = staff === null ? null : withStyles(staff, PLAY_COACH_STYLES);
   const leagues = new Map<number, readonly LeagueTeam[]>();
   const ranks = new Map<number, RatingRanks>();
@@ -167,6 +170,7 @@ export function prepare(data: GameData, clockSense: ClockSense | "off", dataHash
     dataHash,
     codeHash,
     teamCodes,
+    teamPlaces,
     wp,
     recommend,
     coachStyles: coordinators?.enabled === true,
@@ -191,7 +195,7 @@ export function matchupOf(p: Prepared, leagueSeed: number, seed: number, gameTyp
   return setupGame(p.league(leagueSeed), leagueSeed, seed, p.coaches(leagueSeed), gameType);
 }
 
-export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = null, teamColors?: TeamColors): UiData {
+export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = null, teamColors?: TeamColors, teamPlaces?: TeamPlaces): UiData {
   const r = p.data.engine.rules;
   return {
     catalog: p.data.engine.caller.catalog,
@@ -205,6 +209,7 @@ export function uiDataOf(p: Prepared, uiTemplates: unknown, uiMotion: unknown = 
     ...(teamColors === undefined ? {} : { teamColors }),
     teamCodes: p.teamCodes,
     ...(p.recommend === null ? {} : { reasons: p.recommend.reasons }),
+    ...(teamPlaces === undefined ? {} : { teamPlaces }),
   };
 }
 
@@ -212,7 +217,9 @@ function summary(teams: readonly LeagueTeam[], leagueSeed: number, name: string,
   const index = teams.findIndex((t) => t.name === name);
   const t = teams[index] as LeagueTeam;
   const nm = p.data.teamNames.teams.find((n) => `${n.place} ${n.nickname}` === t.name);
-  return { index, name: t.name, place: nm?.place ?? t.name, nickname: nm?.nickname ?? t.name, ...codeOf(nm, p.teamCodes), pool: t.pool, ...staffField(p.recommend, p.data, leagueSeed, t.name) };
+  const place = (nm === undefined ? undefined : p.teamPlaces[nm.nickname]) ?? nm?.place ?? t.name;
+  const nickname = nm?.nickname ?? t.name;
+  return { index, name: nm === undefined ? t.name : `${place} ${nickname}`, place, nickname, ...codeOf(nm, p.teamCodes), pool: t.pool, ...staffField(p.recommend, p.data, leagueSeed, t.name) };
 }
 
 /** What a stored save is: older (another version, data or code), damaged (unreadable), or usable. */

@@ -10,7 +10,7 @@ import { fillOf, teamPlate } from "./draftDom";
 import { nameCode } from "./faceoff";
 import { teamSlot } from "./franchiseMenu";
 import { boxLines, bracketByeId, bracketLinks, pctText, streakText, winnerOf, wlt, type BracketColumn, type BracketGameText, type PicturePart, type ScheduleLine, type StandingGroup, type WeekGame } from "./season";
-import { matchupInk, slotOf } from "./tokens";
+import { matchupInk, placeOf, slotOf } from "./tokens";
 
 const you = (): HTMLElement => h("span", { class: "you" }, "You");
 
@@ -305,5 +305,5 @@ export function boxView(r: SeasonResult, heads: readonly string[], nick: (id: Te
 
 /** F12's champion block: the flat team block full width, the nickname in type.faceoffName, the You tag when it is the user's. */
 export function championBlock(t: FranchiseTeam | undefined, id: TeamId, mine: boolean): HTMLElement {
-  return teamPlate(id, t?.nickname ?? id, "team-block champion-block", h("span", { class: "fo-city" }, t?.place ?? "", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
+  return teamPlate(id, t?.nickname ?? id, "team-block champion-block", h("span", { class: "fo-city" }, t === undefined ? "" : placeOf(t.nickname, t.place), mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
 }
