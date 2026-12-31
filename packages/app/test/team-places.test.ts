@@ -1,4 +1,4 @@
-// Tests for data/teams/places.json (real US cities by nickname, display-only, in no hash).
+// Tests for data/teams/places.json (real US cities and states/regions by nickname, display-only, in no hash).
 
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +48,7 @@ const withPlaces = (edit: (p: Record<string, unknown>) => void): string => {
 describe("data/teams/places.json validation", () => {
   const names = (JSON.parse(readFileSync(join(REPO, "data/teams/names.json"), "utf8")) as { teams: { nickname: string }[] }).teams.map((t) => t.nickname);
 
-  it("maps every nickname in names.json to a unique, non-empty real US city", () => {
+  it("maps every nickname in names.json to a unique, non-empty real US city or state/region", () => {
     const f = rawPlaces();
     expect(names).toHaveLength(36);
     expect(Object.keys(f.places).sort()).toEqual([...names].sort());
@@ -56,15 +56,17 @@ describe("data/teams/places.json validation", () => {
     const parsed = parseTeamPlaces(f, names);
     expect(Object.keys(parsed)).toHaveLength(36);
     expect(new Set(Object.values(parsed).map((p) => p.toLowerCase())).size).toBe(36);
-    expect(parsed["Lanterns"]).toBe("Boston");
+    expect(parsed["Lanterns"]).toBe("New England");
+    expect(parsed["Otters"]).toBe("Minnesota");
     expect(parsed["Gales"]).toBe("Chicago");
+    expect(parsed["Outriders"]).toBe("Arizona");
   });
 
   const BAD: readonly (readonly [string, (p: Record<string, unknown>) => void])[] = [
     ["a missing team", (p) => void delete p["Herons"]],
     ["an unknown team", (p) => void (p["Nobodies"] = "Omaha")],
     ["an empty place", (p) => void (p["Herons"] = "   ")],
-    ["a duplicate place (case-insensitive)", (p) => void (p["Herons"] = "boston")],
+    ["a duplicate place (case-insensitive)", (p) => void (p["Herons"] = "new england")],
   ];
 
   it.each(BAD)("parseTeamPlaces rejects %s", (_, edit) => {
@@ -90,7 +92,7 @@ describe("places.json is display-only and in no hash", () => {
   it("editing places.json changes loaded places without changing dataHash, franchiseDataHash, or breaking saves", async () => {
     const before = await load();
     const after = await load({ [PLACES_FILE]: edited });
-    expect(before.teamPlaces["Lanterns"]).toBe("Boston");
+    expect(before.teamPlaces["Lanterns"]).toBe("New England");
     expect([after.teamPlaces["Lanterns"], after.teamPlaces["Herons"]]).toEqual(["Providence", "Baton Rouge"]);
     expect(after.dataHash).toBe(before.dataHash);
     if (!before.franchise.ok || !after.franchise.ok) throw new Error("franchise data failed to load");
@@ -163,10 +165,10 @@ describe("UI placeOf wiring", () => {
     expect(jumpToLetter(teams, 0, "w")).toBe(1);
 
     setTeamPlaces(loaded.teamPlaces);
-    expect(placeOf("Lanterns", "Harborview")).toBe("Boston");
-    expect(teamLine(teams[0]!, league)).toBe("Boston Lanterns, Founders Conference, North");
+    expect(placeOf("Lanterns", "Harborview")).toBe("New England");
+    expect(teamLine(teams[0]!, league)).toBe("New England Lanterns, Founders Conference, North");
     expect(jumpToLetter(teams, 0, "c")).toBe(1);
-    expect(jumpToLetter(teams, 1, "b")).toBe(0);
+    expect(jumpToLetter(teams, 1, "n")).toBe(0);
 
     const emptyPos = (position: Position): PositionSummary => ({
       position,
@@ -190,11 +192,11 @@ describe("UI placeOf wiring", () => {
       },
     };
     const gameTeam = franchiseGameTeam("T00", teams[0], emptySummary, 0);
-    expect(gameTeam.place).toBe("Boston");
-    expect(gameTeam.name).toBe("Boston Lanterns");
+    expect(gameTeam.place).toBe("New England");
+    expect(gameTeam.name).toBe("New England Lanterns");
 
     const champ = championBlock(teams[0], "T00", true) as unknown as FakeEl;
-    expect(champ.textContent).toContain("Boston");
+    expect(champ.textContent).toContain("New England");
     expect(champ.textContent).not.toContain("Harborview");
     setTeamPlaces(undefined);
   });
