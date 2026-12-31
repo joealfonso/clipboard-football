@@ -4268,7 +4268,29 @@ html:not(.input-touch) .wp-keys-touch {
   overflow: hidden;
 }
 .draft-tracker p {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
+}
+.tracker-progress .phase-active {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.tracker-progress .phase-done {
+  color: var(--chalk-soft);
+}
+.tracker-open {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.tracker-cols-head {
+  display: grid;
+  grid-template-columns: 2.2em 4.8em minmax(0, 1fr) 2.8em;
+  align-items: baseline;
+  column-gap: 4px;
+  padding-bottom: 3px;
+  font-weight: 600;
+}
+.tracker-cols-head .th-ovr {
+  text-align: right;
 }
 .tracker-name {
   font-family: var(--font-display);
@@ -4287,24 +4309,24 @@ html:not(.input-touch) .wp-keys-touch {
 hr.hairline {
   border: 0;
   border-top: 1px solid var(--hairline);
-  margin: 8px 0;
+  margin: 6px 0;
 }
 .tracker-table {
   width: 100%;
   border-collapse: collapse;
 }
 .tracker-table tbody.unit-gap tr:first-child > * {
-  padding-top: 8px;
+  padding-top: 6px;
 }
 .tracker-table {
-  font-size: calc(15px * var(--text-scale));
+  font-size: calc(14px * var(--text-scale));
   font-variant-numeric: tabular-nums;
 }
 .main-menu .tracker-table tr + tr > * {
   border-top: 0;
 }
 .tracker-table tr {
-  height: calc(var(--text-scale) * 28px);
+  height: calc(var(--text-scale) * 26px);
   cursor: pointer;
 }
 .main-menu .tracker-table th,
@@ -4321,6 +4343,26 @@ hr.hairline {
   font-size: calc(13px * var(--text-scale));
   font-weight: 600;
 }
+.tracker-table tr.pos-done th.pos,
+.tracker-table tr.need-backup th.pos {
+  color: var(--chalk-soft);
+}
+.tracker-counts {
+  white-space: nowrap;
+  font-size: calc(12px * var(--text-scale));
+}
+.tracker-counts .st-ct.open {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.tracker-counts .st-ct,
+.tracker-counts .bk-ct {
+  color: var(--chalk-soft);
+}
+.tracker-ovr {
+  text-align: right;
+  font-size: calc(13px * var(--text-scale));
+}
 /* A4 slot strip: 20 px cells; a filled cell is the overall (Inter 600 13 px tabular); an open depth
    slot a hollow 10 px square in a 1 px chalkSoft line; an open starting slot the same in 2 px chalk. */
 .slot-strip {
@@ -4332,13 +4374,21 @@ hr.hairline {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  font-size: calc(13px * var(--text-scale));
+  width: 19px;
+  font-size: calc(12px * var(--text-scale));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.slot.num.start {
+  color: var(--chalk);
+}
+.slot.num.backup {
+  color: var(--chalk-soft);
+  font-weight: 500;
+}
 .slot.extra {
   width: auto;
+  color: var(--chalk-soft);
 }
 .slot.open::before {
   content: "";
@@ -4548,6 +4598,70 @@ hr.hairline {
 }
 .detail-ovr {
   margin: 8px 0;
+}
+.detail-impact {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.board-table td.ovr-elite {
+  font-weight: 700;
+  color: var(--chalk);
+}
+.elite-star {
+  margin-right: 2px;
+  font-size: 0.85em;
+}
+.board-table td.use-starter {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.board-table td.use-depth,
+.board-table td.use-extra {
+  color: var(--chalk-soft);
+}
+.draft-phase-note {
+  margin: 0;
+  color: var(--chalk);
+  font-weight: 600;
+}
+.draft-needs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.needs-bar-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--chalk-soft);
+}
+.needs-ovr {
+  color: var(--chalk);
+  font-weight: 700;
+}
+.needs-counts {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.room-needs-sheet {
+  background: var(--overlay);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  padding: 16px;
+  max-height: calc(var(--layout-h) - 160px);
+  overflow-y: auto;
+}
+.draft-room:not(.phone-room) > .room-needs-sheet {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  width: min(440px, var(--layout-w) - 48px);
 }
 /* hud.legend: each key is also a button, 32 px tall at least. */
 .draft-legend {

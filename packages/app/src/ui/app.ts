@@ -157,6 +157,7 @@ import {
   DRAFT_TABS,
   autoDraftedCount,
   autoPickLine,
+  backupPhaseNote,
   ALL_TAB_NAME,
   ALL_TAB_NOTE,
   boardAnnouncement,
@@ -187,6 +188,7 @@ import {
   BASE,
   recapRows,
   revealStep,
+  rosterProgress,
   shortName,
   skillsText,
   sortKeys,
@@ -195,7 +197,7 @@ import {
   turnAnnouncement,
   type CompareSort,
 } from "./draftRoom";
-import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
+import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, needsSummaryBar, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
 import {
   bracketColumns,
   bracketGames,
@@ -657,6 +659,8 @@ interface DraftRoom {
   phoneBoard?: { readonly key: string; readonly form: number };
   /** On a phone, whether the highlighted player's sheet is up (a tap on his row opens it, another shuts it). */
   detailUp?: boolean;
+  /** On phones or narrow/short desktop frames without the left tracker, whether the full Needs & Roster sheet is open. */
+  needsUp?: boolean;
   /** The board's table as last built, reused while its view, tab, sort and columns hold (only the highlight moves). */
   cache: { readonly key: string; readonly view: DraftView; readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } | null;
   /**
@@ -3042,6 +3046,11 @@ export class App {
       const to = move(room.sel, this.roomBoard().rows.length, 10);
       if (to !== null) {
         this.roomMove(to);
+        return done();
+      }
+      // Needs & Roster sheet (phones or narrow/short desktop frames): Esc closes it before opening the draft menu.
+      if (room.needsUp === true && (k === "Escape" || k === "Backspace")) {
+        this.showNeedsSheet(false);
         return done();
       }
       // On a phone, I opens the highlighted player's sheet and closes it, as a tap on his row does; Esc closes it too.
@@ -6156,9 +6165,9 @@ export class App {
     }
   }
 
-  /** What a press must start and end on to close: the screen, or the player's sheet over a phone's draft board. */
+  /** What a press must start and end on to close: the screen, or a sheet (player or needs) over the draft board. */
   private closeTarget(): unknown {
-    return this.top()?.id === "draft" && this.fr.room?.detailUp === true ? "sheet" : this.top();
+    return this.top()?.id === "draft" && (this.fr.room?.detailUp === true || this.fr.room?.needsUp === true) ? "sheet" : this.top();
   }
 
   /**
@@ -6232,7 +6241,7 @@ export class App {
     const top = this.top();
     if (this.fatal !== null || top === undefined) return { level: 0, spare: false };
     const later = this.stack[0]?.id === "game" ? (this.game?.menu?.screens.length ?? 1) - 1 : 0;
-    const sheet = this.fr.room?.detailUp === true && this.stack.some((o) => o.id === "draft") ? 1 : 0;
+    const sheet = (this.fr.room?.detailUp === true || this.fr.room?.needsUp === true) && this.stack.some((o) => o.id === "draft") ? 1 : 0;
     const over = later + sheet + (this.markCard === null ? 0 : 1) + (this.replay == null ? 0 : 1);
     return { level: this.stack.length - (this.stack[0]?.id === "title" ? 1 : 0) + over, spare: ESC_OPENS.has(top.id) && over === 0 };
   }
@@ -8904,7 +8913,7 @@ export class App {
       case "draftMenu": {
         const v = this.fr.room?.view;
         const left = v === null || v === undefined ? 0 : picksLeft(v);
-        return draftMenuScreen({ picksLeft: left, seed: v?.seed ?? this.fr.stored?.seed ?? 0, canAuto: left > 0 && v?.done === false });
+        return draftMenuScreen({ picksLeft: left, seed: v?.seed ?? this.fr.stored?.seed ?? 0, canAuto: left > 0 && v?.done === false, ...(v === null || v === undefined ? {} : { startersOpen: v.user.requiredLeft }) });
       }
       case "draftAutoConfirm": {
         const v = this.fr.room?.view;
@@ -9963,9 +9972,21 @@ export class App {
     if (shortTracker) frame.classList.add("no-tracker");
     const digest = h("p", { class: "note draft-digest" }, beat === null ? room.digest : `${beat.shown} of ${beat.picks.length} picks revealed.`);
     frame.append(digest);
-    if (lay.columns === 1 && mine !== undefined) frame.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
+    const phaseNote = beat === null && mine !== undefined ? backupPhaseNote(rosterProgress(mine), picksLeft(v)) : null;
+    if (phaseNote !== null) frame.append(h("p", { class: "note draft-phase-note" }, phaseNote));
+    if (lay.columns === 1 && mine !== undefined) {
+      frame.append(
+        h("p", { class: "note draft-needs" }, needsLine(mine, v.user)),
+        needsSummaryBar({ summary: mine, teams, open: room.needsUp === true, onToggle: () => this.showNeedsSheet(room.needsUp !== true) }),
+      );
+    }
     if (lay.columns > 1 && lay.ticker) frame.append(ticker(tickerEntries(beat === null ? v.picks : v.picks.slice(0, v.picks.length - beat.picks.length + beat.shown), 12), v.userTeam, nick));
-    if (shortTracker && mine !== undefined) frame.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
+    if (shortTracker && mine !== undefined) {
+      frame.append(
+        h("p", { class: "note draft-needs" }, needsLine(mine, v.user)),
+        needsSummaryBar({ summary: mine, teams, open: room.needsUp === true, onToggle: () => this.showNeedsSheet(room.needsUp !== true) }),
+      );
+    }
     const cols = h("div", { class: "draft-cols" });
     if (lay.columns > 1 && !shortTracker && mine !== undefined) cols.append(tracker({ summary: mine, view: v, nickname: this.nick(v.userTeam), teams, tab, compact: lay.compactTracker, onPosition: (p) => this.roomSetTab(p) }));
     const sheet = h("section", { class: "sheet draft-board", "aria-label": beat === null ? "Draft board" : "Picks in" });
@@ -10010,7 +10031,8 @@ export class App {
     }
     cols.append(sheet);
     if (lay.columns === 3) cols.append(this.detailElement(v, beat));
-    frame.append(cols, this.roomLegend(model), band);
+    const needsDrawer = (lay.columns === 1 || shortTracker) && room.needsUp === true && mine !== undefined ? this.needsSheet(v, mine, tab, live) : null;
+    frame.append(cols, ...(needsDrawer === null ? [] : [needsDrawer]), this.roomLegend(model), band);
     return frame;
   }
 
@@ -10050,7 +10072,14 @@ export class App {
       // The next pick, when the bug has no room for it.
       h("p", { class: "note draft-next" }, `${words.next.replace(/^NEXT: PICK/, "Next: pick").replace(/, RD /, ", round ").replace(/^YOUR PICK/, "Your pick")}.`),
     );
-    if (mine !== undefined) lines.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
+    if (mine !== undefined) {
+      lines.append(
+        needsSummaryBar({ summary: mine, teams: v.summaries.length, open: room.needsUp === true, onToggle: () => this.showNeedsSheet(room.needsUp !== true) }),
+        h("p", { class: "note draft-needs" }, needsLine(mine, v.user)),
+      );
+      const phaseNote = beat === null ? backupPhaseNote(rosterProgress(mine), picksLeft(v)) : null;
+      if (phaseNote !== null) lines.append(h("p", { class: "note draft-phase-note" }, phaseNote));
+    }
     const sheet = h("section", { class: "sheet draft-board", "aria-label": beat === null ? "Draft board" : "Picks in" });
     let detail: HTMLElement | null = null;
     if (running) sheet.append(h("p", { class: "note draft-auto-running" }, autoDraftingLine(room.autoPicks ?? 0)));
@@ -10073,7 +10102,9 @@ export class App {
         const sel = board.rows[room.sel];
         if (sel !== undefined) table.setAttribute("aria-activedescendant", `board-${sel.id}`);
         sheet.append(h("div", { class: "board-scroll", tabindex: live ? "0" : "-1", role: "presentation" }, table));
-        if (room.detailUp === true) {
+        if (room.needsUp === true && mine !== undefined) {
+          detail = this.needsSheet(v, mine, board.tab, live);
+        } else if (room.detailUp === true) {
           detail = this.playerSheet(v, live);
         }
       }
@@ -10228,7 +10259,8 @@ export class App {
     }
     const p = this.roomBoard().rows[room.sel];
     if (p === undefined) return h("section", { class: "draft-detail" });
-    return detailPane({ p, view: v, target: v.user.targets.includes(p.id), skills: positionSkills(p.position, this.templates?.overallWeights ?? {}), personnel: this.ui?.personnel ?? null });
+    const posSummary = v.summaries.find((s) => s.teamId === v.userTeam)?.positions[p.position];
+    return detailPane({ p, view: v, target: v.user.targets.includes(p.id), skills: positionSkills(p.position, this.templates?.overallWeights ?? {}), personnel: this.ui?.personnel ?? null, posSummary });
   }
 
   /** The board's table, rebuilt only when its view, tab, sort or columns change; a move only moves the highlight. */
@@ -10295,7 +10327,36 @@ export class App {
     const p = this.roomBoard().rows[room?.sel ?? 0];
     if (room === null || (open && p === undefined)) return;
     room.detailUp = open;
+    if (open) room.needsUp = false;
     this.detailFor = p?.id ?? null;
+    this.revealPending = true;
+    this.render();
+  }
+
+  /** Full Needs & Roster Tracker sheet for phones and narrow/short desktop frames. */
+  private needsSheet(v: DraftView, mine: FranchiseTeamSummary, tab: string, live = true): HTMLElement {
+    const title = h("h2", { class: "detail-name" }, `${this.nick(v.userTeam)} Needs`);
+    const body = tracker({
+      summary: mine,
+      view: v,
+      nickname: this.nick(v.userTeam),
+      teams: v.summaries.length,
+      tab,
+      compact: true,
+      onPosition: (p) => {
+        if (this.fr.room !== null) this.fr.room.needsUp = false;
+        this.roomSetTab(p);
+      },
+    });
+    return h("div", { class: "room-detail room-needs-sheet" }, headLine(title, live ? this.closeFor("team needs") : null), body);
+  }
+
+  /** Opens or closes the Team Needs & Roster sheet over narrow/short/phone draft boards. */
+  private showNeedsSheet(open: boolean): void {
+    const room = this.fr.room;
+    if (room === null) return;
+    room.needsUp = open;
+    if (open) room.detailUp = false;
     this.revealPending = true;
     this.render();
   }

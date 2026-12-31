@@ -69,6 +69,29 @@ export const rosterSchema = z
 
 const STANDOUT_KINDS: Readonly<Record<StandoutKindId, true>> = { breakawayRun: true, bigCatch: true, deepBall: true, sack: true, pick: true, longKick: true };
 
+const curvePointSchema = z.strictObject({ p: z.number().min(0).max(1), rating: z.number().min(0).max(99) });
+const poolCurveSchema = z
+  .array(curvePointSchema)
+  .min(2)
+  .superRefine((pts, ctx) => {
+    if (pts[0]?.p !== 0 || pts[pts.length - 1]?.p !== 1) ctx.addIssue({ code: "custom", message: "curve must run from p 0 to p 1" });
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1] as { p: number; rating: number };
+      const b = pts[i] as { p: number; rating: number };
+      if (b.p <= a.p) ctx.addIssue({ code: "custom", message: `curve p must rise at point ${i + 1}` });
+      if (b.rating < a.rating) ctx.addIssue({ code: "custom", message: `curve rating must not fall at point ${i + 1}` });
+    }
+  });
+
+const proLeagueSchema = z.strictObject({
+  leagueCenter: z.number().min(30).max(95),
+  curve: poolCurveSchema,
+  secondaryCurve: poolCurveSchema,
+  talentCorrelation: z.number().min(0).max(0.99),
+  secondaryCorrelation: z.number().min(0).max(0.99),
+  targetRatingSd: z.number().positive().max(30).optional(),
+});
+
 export const poolSchema = z.strictObject({
   schemaVersion: z.literal(1),
   designed: z.literal(true),
@@ -77,6 +100,7 @@ export const poolSchema = z.strictObject({
   // parseFranchiseData holds the rating names to the position's overall weights.
   adjust: byPosition(z.record(z.string(), z.strictObject({ scale: z.number().positive(), offset: z.number().min(-99).max(99) }))),
   floor: z.number().int().min(0).max(99),
+  proLeague: proLeagueSchema.optional(),
   standoutCentering: z.strictObject(Object.fromEntries(Object.keys(STANDOUT_KINDS).map((k) => [k, z.number().positive()])) as Record<StandoutKindId, z.ZodNumber>),
   names: z.strictObject({ unique: z.literal(true), maxRedraws: z.number().int().nonnegative() }),
   tuning: z.strictObject({
