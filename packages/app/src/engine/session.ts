@@ -219,7 +219,8 @@ function summary(teams: readonly LeagueTeam[], leagueSeed: number, name: string,
   const nm = p.data.teamNames.teams.find((n) => `${n.place} ${n.nickname}` === t.name);
   const place = (nm === undefined ? undefined : p.teamPlaces[nm.nickname]) ?? nm?.place ?? t.name;
   const nickname = nm?.nickname ?? t.name;
-  return { index, name: nm === undefined ? t.name : `${place} ${nickname}`, place, nickname, ...codeOf(nm, p.teamCodes), pool: t.pool, ...staffField(p.recommend, p.data, leagueSeed, t.name) };
+  // Keep `name` as the canonical sim team name (used by staffFor and pool identity); UI displays `placeOf(nickname, place) + nickname`.
+  return { index, name: t.name, place, nickname, ...codeOf(nm, p.teamCodes), pool: t.pool, ...staffField(p.recommend, p.data, leagueSeed, t.name) };
 }
 
 /** What a stored save is: older (another version, data or code), damaged (unreadable), or usable. */
