@@ -107,9 +107,9 @@ describe("places.json is display-only and in no hash", () => {
     const first = sent[0] as StepMsg;
     expect(first.matchup.home.place).toBe(before.teamPlaces[first.matchup.home.nickname]);
     expect(first.matchup.away.place).toBe(before.teamPlaces[first.matchup.away.nickname]);
-    expect(first.matchup.home.name).toBe(`${first.matchup.home.place} ${first.matchup.home.nickname}`);
-    // Player pool keeps the sim's canonical names.json identifiers so animation hashes never shift.
+    // Canonical sim team name and player pool keep names.json identifiers so staffFor and animation hashes never shift.
     const rawHome = before.data.teamNames.teams.find((t) => t.nickname === first.matchup.home.nickname);
+    expect(first.matchup.home.name).toBe(`${rawHome?.place} ${rawHome?.nickname}`);
     expect(first.matchup.home.pool.name).toBe(`${rawHome?.place} ${rawHome?.nickname}`);
 
     for (let i = 0; i < 6; i++) s.handle({ t: "answer", answer: scriptedAnswer((sent.at(-1) as StepMsg).request as never) });

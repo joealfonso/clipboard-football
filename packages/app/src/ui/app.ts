@@ -9654,8 +9654,10 @@ export class App {
         const note = play.resume ? this.resumeNote() : undefined;
         return pregameScreen({ resume: play.resume, ready: play.matchup !== null, starting: play.starting, finishing: play.finishing === true, restarted: this.gameRestarts(), ...(note === undefined ? {} : { resumeNote: note }) });
       }
-      case "roster":
-        return rosterScreen({ team: this.teamOf(top.team)?.name ?? "", unit: top.unit, empty: this.rosterIds(top.team, top.unit).length === 0 });
+      case "roster": {
+        const tm = this.teamOf(top.team);
+        return rosterScreen({ team: tm === undefined ? "" : `${placeOf(tm.nickname, tm.place)} ${tm.nickname}`, unit: top.unit, empty: this.rosterIds(top.team, top.unit).length === 0 });
+      }
       case "card":
         return cardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.ids.length - 1 });
       case "ratingDetail":
@@ -13762,7 +13764,7 @@ export class App {
     const t = this.teamOf(top.team);
     if (t === undefined) return [];
     const players = t.pool.players.filter((p) => POSITION_UNIT[p.position] === top.unit);
-    const table = h("table", { class: "roster", "aria-label": `${t.name} ${top.unit}` }, h("tr", {}, ...["#", "Name", "Pos", "Spd", "Str", "Agi", "Awr"].map((c) => h("th", {}, c))));
+    const table = h("table", { class: "roster", "aria-label": `${placeOf(t.nickname, t.place)} ${t.nickname} ${top.unit}` }, h("tr", {}, ...["#", "Name", "Pos", "Spd", "Str", "Agi", "Awr"].map((c) => h("th", {}, c))));
     players.forEach((p, i) => {
       const tr = h("tr", { class: i === top.sel ? "sel" : "", "aria-selected": i === top.sel ? "true" : "false" }, h("td", { class: "mono" }, String(p.number)), h("td", {}, p.name), h("td", {}, p.position), ...["speed", "strength", "agility", "awareness"].map((r) => h("td", { class: "mono" }, String((p.ratings as Record<string, number>)[r]))));
       tr.addEventListener("click", () => {
@@ -13955,7 +13957,7 @@ export class App {
     if (g === null) return [h("p", { class: "soft" }, "No game.")];
     const t = g.matchup;
     const sw = this.swatches(t);
-    const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
+    const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${placeOf(t.away.nickname, t.away.place)} ${t.away.nickname} at `, swatch(sw.home), ` ${placeOf(t.home.nickname, t.home.place)} ${t.home.nickname}`);
     const shown = this.boxNow();
     if (shown === null) return [teams, h("p", { class: "soft" }, this.statsWait())];
     const { box, players } = shown;
