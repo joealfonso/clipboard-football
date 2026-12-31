@@ -21,7 +21,7 @@ import type { Tally } from "../../scripts/franchise/measure";
 
 const data = loadFranchiseData();
 const limits = rosterLimits(data);
-const means = leagueMeans(data.game.engine.distributions);
+const means = leagueMeans(franchiseKit(data).data.engine.distributions);
 const teamOf = (seed: number): string => `T${String(seed % 32).padStart(2, "0")}`;
 const LONG = 3_600_000;
 const avg = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -73,12 +73,13 @@ describe("A5, A10, A11, B13, B14, B16, B18: drafted leagues beside quick-play le
     expect(off).toEqual([]);
   });
 
-  it(`A10: the deployed SD of each rating is within ${100 * tol.A10_SD_TOLERANCE}% of quick play's`, () => {
+  it(`A10: the deployed SD of each rating is within ${100 * tol.A10_SD_TOLERANCE}% of target`, () => {
     const off: string[] = [];
     let worst = 0;
     let at = "";
     each((p, r) => {
-      const ratio = moments(drafted, p, r).sd / moments(quick, p, r).sd;
+      const target = data.pool.proLeague?.targetRatingSd ?? moments(quick, p, r).sd;
+      const ratio = moments(drafted, p, r).sd / target;
       if (Math.abs(ratio - 1) > worst) {
         worst = Math.abs(ratio - 1);
         at = `${p}.${r}`;

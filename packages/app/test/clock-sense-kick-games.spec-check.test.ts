@@ -104,7 +104,7 @@ describe("E6: through the worker's Session", () => {
 
 describe("E6: a franchise's games", () => {
   const data = loadFranchise();
-  const drafted = draftFranchise(data, 2);
+  const drafted = draftFranchise(data, 1);
   const run = (id: string, clockSense: ClockSense) => {
     const d = { ...data, clockSense };
     const game = drafted.season.schedule.find((g) => g.id === id);
@@ -112,27 +112,27 @@ describe("E6: a franchise's games", () => {
     return playFranchiseGame(drafted, d, gameSetup(drafted, d, game), stateKit(drafted, d));
   };
 
-  // Found by scanning franchise 2's schedule: a tied home team at range 29, and a tied away team at
-  // range 3, the nearest the rule reaches, with 0 s left.
+  // Found by scanning franchise 1's schedule: a home team at range 21 with 2 s left, and an away
+  // team at range 35 with 1 s left.
   it.each([
-    ["T23@T05", "home", 29, 3],
-    ["T19@T18", "away", 3, 0],
+    ["T06@T10", "home", 21, 2],
+    ["T16@T02", "away", 35, 1],
   ] as const)("%s: the %s team kicks from range %i with %i s left", (match, offense, range, clock) => {
     const id = drafted.season.schedule.find((g) => `${g.away}@${g.home}` === match)?.id as string;
     expect(isKick(run(id, noKick).events, run(id, data.clockSense as ClockSense).events)).toEqual({ offense, range, clock });
   });
 
   it("simming week 1 hands in the game with the kick, and it matches the game without the kick up to that snap", () => {
-    // Found by scanning week 1 of franchises 1 up: franchise 14, the away team from range 35 with 0 s left.
-    const state = draftFranchise(data, 14);
-    const game = state.season.schedule.find((g) => g.week === 1 && `${g.away}@${g.home}` === "T23@T13");
+    // Found by scanning week 1 of franchises 1 up: franchise 8, the home team from range 9 with 0 s left.
+    const state = draftFranchise(data, 8);
+    const game = state.season.schedule.find((g) => g.week === 1 && `${g.away}@${g.home}` === "T01@T00");
     if (game === undefined) throw new Error("no game");
     const play = (clockSense: ClockSense) => {
       const d = { ...data, clockSense };
       return playFranchiseGame(state, d, gameSetup(state, d, game), stateKit(state, d));
     };
     const on = play(data.clockSense as ClockSense);
-    expect(isKick(play(noKick).events, on.events)).toEqual({ offense: "away", range: 35, clock: 0 });
+    expect(isKick(play(noKick).events, on.events)).toEqual({ offense: "home", range: 9, clock: 0 });
     const week = must(simFranchiseWeek(state, data, { includeUser: true }), "week");
     expect(week.played.find((r) => r.gameId === game.id)?.digest).toBe(recordDigest(on));
   });
