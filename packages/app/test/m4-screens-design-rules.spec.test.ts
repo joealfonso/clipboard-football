@@ -94,14 +94,21 @@ function oneCursor(a: A, where: string): FakeEl[] {
   const selected = f.querySelectorAll("tr").filter((tr) => tr.classes.includes("sel"));
   expect(selected, `${where}: selected lines`).toHaveLength(1);
   const legend = f.querySelectorAll(".key-legend .legend-key");
-  expect(legend.map((b) => b.getAttribute("data-key")), `${where}: legend`).toEqual(a.model().rows.map((r) => r.key));
+  expect(legend.map((b) => b.getAttribute("data-key")), `${where}: legend`).toEqual(a.model().rows.map((r) => r.key).filter((k) => k !== "Esc"));
+  // docs/specs/m2-close-and-back.md: Close is the way out, not an Esc key in the legend.
+  expect(f.querySelectorAll(".close-btn"), `${where}: Close`).toHaveLength(1);
   return legend;
 }
+/** Presses the screen's Close. */
+const shut = (a: A): void => {
+  const f = a.frame();
+  (f.querySelector(".draft-overlay") ?? f).querySelector(".close-btn")?.fire("click", { detail: 0 });
+};
 
 const byKey = (legend: FakeEl[], k: string): FakeEl | undefined => legend.find((b) => b.getAttribute("data-key") === k);
 
 describe("A1: one cursor; the screen's other choices are legend key hints that act by key and by click", () => {
-  it("F4 Pick your team: Enter by key and by click picks the highlighted team; Esc goes back", () => {
+  it("F4 Pick your team: Enter by key and by click picks the highlighted team; Close goes back", () => {
     for (const how of ["key", "click"] as const) {
       const a = roomApp();
       (a.app as unknown as { fr: Record<string, unknown> }).fr["record"] = null;
@@ -120,13 +127,13 @@ describe("A1: one cursor; the screen's other choices are legend key hints that a
       expect(a.top().id).toBe("franchiseNew");
       expect(f.team.id).toBe(f.teams[sel]?.id);
       a.key("1");
-      const esc = byKey(oneCursor(a, "F4 again"), "Esc");
-      a.click(esc);
+      oneCursor(a, "F4 again");
+      shut(a);
       expect(a.top().id).toBe("franchiseNew");
     }
   });
 
-  it("F5d Compare and F9 Roster: S sorts, Enter opens the roster, 1 changes the unit, Esc closes, by key and by click", () => {
+  it("F5d Compare and F9 Roster: S sorts, Enter opens the roster, 1 changes the unit, Esc and Close close, by key and by click", () => {
     for (const how of ["key", "click"] as const) {
       const a = roomApp();
       startDraft(a);
@@ -150,13 +157,11 @@ describe("A1: one cursor; the screen's other choices are legend key hints that a
       if (how === "key") a.key("1");
       else a.click(byKey(legend, "1"));
       expect(a.top()["unit"], `F9 unit ${how}`).not.toBe(unit);
-      legend = a.frame().querySelectorAll(".key-legend .legend-key");
       if (how === "key") a.key("Escape");
-      else a.click(byKey(legend, "Esc"));
+      else shut(a);
       expect(a.top().id).toBe("compare");
-      legend = a.frame().querySelectorAll(".key-legend .legend-key");
       if (how === "key") a.key("Escape");
-      else a.click(byKey(legend, "Esc"));
+      else shut(a);
       expect(a.top().id).toBe("draft");
     }
   });

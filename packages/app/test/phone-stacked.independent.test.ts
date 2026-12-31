@@ -1298,13 +1298,13 @@ describe("PH24: a tap on a mark opens the player card, pauses, and never covers 
     expect(t.paused()).toBe(1);
   });
 
-  it("the card's footer has Previous, Next and Back, each a 48 px button; Next and Previous page through the marks on the field, wrapping", () => {
+  it("the card's footer has Previous, Next and Close (docs/specs/m2-close-and-back.md), each a 48 px button; Next and Previous page through the marks on the field, wrapping", () => {
     const t = tapping(390, 660);
     t.markY(300);
     t.tap(100, 300);
     const foot = t.r.hh.call<FakeEl>("cardFooter");
     const [prev, next, back] = foot.querySelectorAll("button");
-    expect(foot.querySelectorAll("button").map((b) => b.textContent)).toEqual(["Previous", "Next", "Back"]);
+    expect(foot.querySelectorAll("button").map((b) => b.textContent)).toEqual(["Previous", "Next", "Close"]);
     next?.fire("click", { detail: 1 });
     expect(t.r.app["markCard"]).toBe("m2");
     next?.fire("click", { detail: 1 });

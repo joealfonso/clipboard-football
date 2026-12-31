@@ -78,7 +78,8 @@ describe("the phone draft room by keyboard", () => {
     expect(a.room()["sort"]).not.toBe("overall");
     a.key("i");
     expect(a.room().detailUp).toBe(true);
-    press(".detail-shut", "Enter");
+    // docs/specs/m2-close-and-back.md: the sheet's own Close is the one Close button.
+    press(".close-btn", "Enter");
     expect(a.room().detailUp).toBe(false);
   });
 

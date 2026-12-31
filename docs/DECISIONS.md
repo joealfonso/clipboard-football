@@ -3527,3 +3527,10 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Credit: the first listed kind whose player is credited has the play when the kinds together raised the class. Found in review: a star back's own factor is under 1 on a deep pass, and he lost his catch to the quarterback.
 - RD4's test (packages/app/test/m5-roster-rd3.spec.test.ts) now also covers a man who plays hurt with a share that rounds to 0%: his card says "Plays hurt" and no share. That is a test of what the app already did, from docs/specs/m5-rosters-design.md ("If he has to play hurt, both say 'Plays hurt' instead"); this branch changed no screen, and Joseph was not asked about it.
 - Tests pinned to games recorded before the deep ball play them without the kind (playRecordedGame in packages/app/test/support.ts, strip-sack-yards, the old-save digest). With the kind left out they match their old digests byte for byte.
+
+## Close button, and Back goes up one screen (2026-12-28)
+
+- Request (Joseph, 2026-12-28): "When I go into a menu there's no way to get back. If I press back it goes to the last webpage. I need a close button."
+- Decision (designer; docs/specs/m2-close-and-back.md): a "Close" button at the top right of every screen that Esc closes, in place of the Esc rows there. The browser's and phone's Back goes up one screen anywhere past the main menu.
+- Replaces: the menu half of m2-phone-layout.md's Decision 11 and PH17.
+- What would change it: Back leaving the site early on Joseph's phone (CB19).

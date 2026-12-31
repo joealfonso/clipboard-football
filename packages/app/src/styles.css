@@ -788,6 +788,7 @@ kbd,
   /* The sticky legend's height (app.ts revealHighlight sets --legend-clear): a row the browser
      scrolls to for focus stops clear of the legend. */
   scroll-padding-bottom: var(--legend-clear, 0px);
+  scroll-padding-top: var(--head-clear, 0px);
 }
 .panel {
   padding: 16px 24px 0;
@@ -4120,6 +4121,7 @@ html:not(.input-touch) .wp-keys-touch {
 .draft-overlay {
   position: fixed;
   inset: 0;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5533,6 +5535,138 @@ hr.hairline {
   padding-left: 14px;
 }
 
+/* ================================================================ Close (hud.close)
+   docs/specs/m2-close-and-back.md; DESIGN.md hud.close. The button, then the header line it shares with
+   the title on phones and dashboard frames; the desktop frames' band is in game-day.css. */
+.close-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  /* The see-through fill over the opaque one (no gradient: DESIGN.md). */
+  box-shadow: inset 0 0 0 50px var(--surface-raised);
+  color: var(--chalk);
+  font: inherit;
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.close-btn:active {
+  box-shadow: inset 0 0 0 50px var(--select);
+}
+@media (hover: hover) {
+  .close-btn:hover {
+    box-shadow: inset 0 0 0 50px var(--select);
+  }
+  .close-btn:hover > kbd {
+    color: var(--chalk);
+  }
+}
+/* The hint never makes the button taller than its 44 px. */
+.close-btn > kbd {
+  max-height: 32px;
+}
+html.input-touch .close-btn > kbd {
+  display: none;
+}
+/* The header line stays at the top while the content scrolls under it, on its screen's own color. It
+   reaches out over the padding of what it is in (--head-*), so nothing shows above or beside it. */
+.head-line {
+  --head-top: 16px;
+  --head-side: 0px;
+  --head-end: var(--head-side);
+  --head-pull: var(--head-top);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  column-gap: 12px;
+  margin: calc(-1 * var(--head-pull)) calc(-1 * var(--head-side)) 0;
+  padding: var(--head-top) var(--head-end) 12px var(--head-side);
+  background: var(--bg);
+}
+.head-line > :first-child:not(.close-btn) {
+  flex: 1 1 0;
+  align-self: center;
+  min-width: 0;
+  margin: 0;
+}
+.menu-frame > .head-line {
+  --head-top: var(--menu-frame-padding);
+}
+/* As tall as its content, or the line would leave with the frame's end. */
+.menu-frame:has(> .head-line) {
+  align-self: flex-start;
+}
+.menu-frame.league-frame,
+.menu-frame.box-frame {
+  min-height: 100%;
+}
+.menu-frame.dashboard > .head-line {
+  --head-top: 16px;
+}
+/* A small title takes no more height than it did. */
+.menu-frame.franchise-roster-frame > .head-line {
+  --head-top: 4px;
+  margin-top: -16px;
+  padding-bottom: 4px;
+}
+/* A scroller with padding of its own holds a sticky line inside the padding: the line is let back out. */
+.panel > .head-line,
+.draft-overlay-panel > .head-line,
+.room-detail > .head-line {
+  top: calc(-1 * var(--head-pull));
+}
+.panel > .head-line {
+  --head-side: 24px;
+  background: var(--overlay);
+}
+.panel.screen > .head-line {
+  --head-top: 24px;
+  --head-side: 0px;
+  background: var(--bg);
+}
+.draft-overlay-panel > .head-line {
+  --head-top: 20px;
+  --head-side: 24px;
+  background: var(--overlay);
+}
+.main-menu {
+  scroll-padding-top: var(--head-clear, 0px);
+}
+/* A table whose heading is pinned to the page, not to a list of its own, pins it under the header line. */
+.main-menu .league-sheet table.dense thead th,
+.main-menu .franchise-roster-frame:not(.lineups) table.dense thead th {
+  top: var(--head-clear, 0px);
+}
+.menu-frame:not(.stage-frame) .team-side {
+  top: var(--head-clear, 0px);
+}
+/* No keys to pin: the box keeps its own room at the bottom. */
+.draft-overlay-panel.wide:not(:has(> .key-legend)) {
+  padding-bottom: 20px;
+}
+.room-detail > .head-line {
+  --head-top: 8px;
+  --head-side: 12px;
+  padding-bottom: 8px;
+  background: var(--overlay);
+}
+.detail-title > p {
+  margin: 0;
+}
+
 /* ================================================================ stacked: the upright phone
    Phone layout spec (docs/specs/m2-phone-layout.md), Layout (Stacked), chunk 2. html.layout-stacked is
    set by app.ts onResize in stacked mode only; desktop windows never get any of these rules. */
@@ -6428,7 +6562,7 @@ html.layout-stacked .panel.phone-sheet > section > .rows {
 }
 
 /* The player card on a phone: full width, never over its mark (app.ts placeOverlays); Previous, Next
-   and Back in its footer; a sideways swipe pages it. */
+   and Close in its footer; a sideways swipe pages it. */
 html.layout-stacked .mark-card-overlay.phone-card {
   touch-action: pan-y pinch-zoom;
 }
@@ -7366,9 +7500,6 @@ html.layout-stacked .rows.tab-strip > .row {
   min-height: 44px;
   padding: 8px 12px;
 }
-html.layout-stacked .rows.tab-strip > .row.back-row {
-  flex-basis: 100%;
-}
 /* In touch mode a tab gives up the hidden key hint's space, as a tile does, so the strip takes fewer lines. */
 html.layout-stacked.input-touch .rows.tab-strip > .row > .key {
   display: none;
@@ -7673,7 +7804,6 @@ html.layout-stacked[style*="--text-scale: 2"] .main-menu table.week-table.lines.
 /* Overlays (the draft and Franchise menus, the log, Compare teams, Trade with): sheets from the bottom,
    as over a game (Decision 10). One scroller, the sheet; its rows or bar pinned at its bottom. */
 html.layout-stacked .draft-overlay {
-  z-index: 2;
   align-items: flex-end;
   padding: 0;
 }
@@ -7725,7 +7855,7 @@ html.layout-short .compare-grid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-/* F3 and F4 sideways (screen table, "Rows right"): the title at the left, the sheet of rows at the right. */
+/* F3 and F4 sideways (screen table, "Rows right"): the header line across, the sheet of rows at the right. */
 html.layout-short .menu-frame.rows-split,
 html.layout-short .menu-frame.card-split {
   max-width: none;
@@ -7739,7 +7869,6 @@ html.layout-short .menu-frame.rows-split {
 }
 html.layout-short .menu-frame.rows-split > .sheet {
   grid-column: 2;
-  grid-row: 1 / span 2;
   padding: 8px 16px;
 }
 html.layout-stacked .rows-split .team-pick {
@@ -7927,6 +8056,7 @@ html.layout-stacked .phone-room > .draft-status {
 }
 html.layout-stacked .room-detail {
   position: sticky;
+  top: var(--safe-top);
   bottom: var(--legend-clear, 0px);
   z-index: 1;
   max-height: calc(0.42 * var(--layout-h));
@@ -7939,13 +8069,6 @@ html.layout-stacked .room-detail {
 html.layout-stacked .room-detail > .draft-detail {
   overflow: visible;
   max-height: none;
-}
-html.layout-stacked .main-menu .detail-shut {
-  float: right;
-  position: sticky;
-  top: 0;
-  background: var(--overlay);
-  border: 1px solid var(--hairline-strong);
 }
 /* The draft bar never changes shape (M4): Target holds its diamond's room, and Draft is as wide as the
    longest surname and two lines tall, whoever is highlighted. */
@@ -8034,31 +8157,10 @@ html.layout-stacked .main-menu table.lines.game.codes .nick {
   clip-path: inset(50%);
 }
 
-/* The league: its view line close to its table; sideways the title and the tabs share a line, so the
-   table starts in the window. */
+/* The league: its view line close to its table. */
 html.layout-stacked .league-frame > .tabs,
 html.layout-stacked .league-frame > .board-head {
   margin-bottom: 8px;
-}
-html.layout-short .menu-frame.league-frame {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-auto-rows: max-content;
-  column-gap: 16px;
-  align-items: center;
-  padding-top: calc(var(--safe-top) + 8px);
-}
-html.layout-short .menu-frame.league-frame > * {
-  grid-column: 1 / -1;
-}
-html.layout-short .menu-frame.league-frame > .menu-title {
-  grid-column: 1;
-  margin: 0;
-}
-html.layout-short .menu-frame.league-frame > .tabs {
-  grid-column: 2;
-  grid-row: 1;
-  margin: 0;
 }
 
 /* The hub: the header, the band at 140 px, the table above the rows at the bottom; sideways the table
@@ -8330,4 +8432,72 @@ html.layout-stacked .trade-hurt {
   font-size: calc(13px * var(--text-scale));
   font-weight: 400;
   color: var(--chalk-soft);
+}
+
+/* ================================================================ Close on a phone (docs/specs/m2-close-and-back.md) */
+/* Phones. In menu mode the line is the window's top, inside the insets, 16 px from the sides. */
+html.layout-stacked .menu-frame > .head-line {
+  --head-top: calc(var(--safe-top) + 8px);
+  --head-side: calc(var(--safe-left) + 16px);
+  --head-end: calc(var(--safe-right) + 16px);
+  margin: calc(-1 * (var(--safe-top) + 24px)) calc(-1 * var(--head-end)) 0 calc(-1 * var(--head-side));
+  padding-bottom: 8px;
+}
+html.layout-stacked .menu-frame.dashboard > .head-line,
+html.layout-stacked .menu-frame.rows-split > .head-line {
+  margin-top: calc(-1 * (var(--safe-top) + 16px));
+}
+/* Sideways the sheets are centered, but the line is the window's. */
+html.layout-short .menu-frame:not(.splash):not(.dashboard):has(> .head-line) {
+  max-width: none;
+}
+html.layout-short .menu-frame:not(.splash):not(.dashboard):not(.rows-split):not(.card-split) > .head-line ~ * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--menu-narrow-max) - 32px);
+  margin-inline: auto;
+}
+html.layout-short .menu-frame.rows-split > .head-line {
+  grid-column: 1 / -1;
+}
+html.layout-short .menu-frame.rows-split {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+/* Over a game or the draft room: the sheet's top line, Close 12 px from its right edge. */
+html.layout-stacked .panel.phone-sheet > .head-line,
+html.layout-stacked .draft-overlay-panel > .head-line {
+  --head-top: 12px;
+  --head-side: calc(var(--safe-left) + 16px);
+  --head-end: calc(var(--safe-right) + 12px);
+  --head-pull: 16px;
+  margin: calc(-1 * var(--head-pull)) calc(-1 * (var(--safe-right) + 16px)) 0 calc(-1 * var(--head-side));
+  padding-bottom: 8px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+/* The split is centered in the window; the line reaches the sheet's own right edge. */
+html.layout-short .panel.phone-sheet.short-split > .head-line {
+  grid-column: 1 / -1;
+  margin: 0 calc(-1 * var(--split-left, 0px)) 0 0;
+}
+html.layout-short .panel.phone-sheet.short-split:has(> .head-line) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+html.layout-short .short-split > .head-line ~ .split-content {
+  padding-top: 8px;
+}
+html.layout-short .short-split > .head-line ~ .split-rows {
+  padding-top: 0;
+}
+html.layout-short .short-split > .split-content.whole {
+  grid-column: 1 / -1;
+  padding-right: 16px;
+}
+/* Sideways at the largest text (the line has Close alone) the room scrolls as a page: the sheet stays in the window. */
+html.layout-short .menu-frame.phone-room > .room-detail:has(> .head-line.alone) {
+  position: sticky;
+  grid-row: 2 / 4;
+  align-self: start;
+  height: auto;
+  min-height: 0;
+  max-height: calc(var(--layout-h) - var(--safe-top) - 80px);
 }
