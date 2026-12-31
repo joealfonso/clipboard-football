@@ -37,7 +37,7 @@ import { model } from "./wp-support";
 
 vi.setConfig({ testTimeout: 300_000 });
 
-const SEED = 7301;
+const SEED = 7305;
 /** Clock sense off: the season SEED was picked for, in which the user reaches the playoffs. */
 const base: FranchiseData = withoutClockSense(shippedData());
 const withKit: FranchiseData = { ...base, winProbability: wpKit(gameData(), model) } as FranchiseData;

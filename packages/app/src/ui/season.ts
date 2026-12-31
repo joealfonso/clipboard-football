@@ -8,6 +8,7 @@ import type { Bracket, BracketGame, BracketRound, FranchiseTeam, Position, Seaso
 import type { FranchiseGamePeek, LeagueFacts, Matchup, SeasonView, TeamSummary as GameTeam } from "../engine/protocol";
 import { conferenceName, ordinal, recordText } from "./franchiseMenu";
 import { clockText, periodText } from "./text";
+import { placeOf } from "./tokens";
 
 /** One game of the open week or round, as F11 lists it. */
 export interface WeekGame {
@@ -530,8 +531,8 @@ const POSITION_ORDER: readonly Position[] = ["QB", "RB", "WR", "TE", "OL", "DL",
  * worker plays the game from its own copy of the rosters.
  */
 export function franchiseGameTeam(id: TeamId, team: Pick<FranchiseTeam, "place" | "nickname"> | undefined, summary: TeamSummary, slot: number): GameTeam {
-  const place = team?.place ?? id;
   const nickname = team?.nickname ?? id;
+  const place = team === undefined ? id : placeOf(team.nickname, team.place);
   const name = `${place} ${nickname}`;
   // Player schema version 2 (shared PLAYER_SCHEMA_VERSION): every rostered player has his number once the draft ends.
   const players = POSITION_ORDER.flatMap((pos) => summary.positions[pos]?.players ?? []).map((p) => ({ schemaVersion: 2, id: p.id, name: p.name, position: p.position, number: p.number ?? 0, ratings: p.ratings, skills: p.skills }));

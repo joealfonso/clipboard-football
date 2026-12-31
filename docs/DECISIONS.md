@@ -3548,3 +3548,11 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Decision (designer; docs/specs/m2-close-and-back.md): a "Close" button at the top right of every screen that Esc closes, in place of the Esc rows there. The browser's and phone's Back goes up one screen anywhere past the main menu.
 - Replaces: the menu half of m2-phone-layout.md's Decision 11 and PH17.
 - What would change it: Back leaving the site early on Joseph's phone (CB19).
+
+## Real US cities and states for team locations (2026-12-31)
+
+- Request (Joseph, 2026-12-31): "teams should be based off real locations so they're easier to relate to and recognize" and "the locations needs to be real cities and states".
+- Decision (Joseph, 2026-12-31): 36 real US cities and states/regions (a pro-football mix — e.g., `New England`, `Minnesota`, `Colorado`, `Carolina`, `Indiana`, `Oregon`, `Tampa Bay`, `Tennessee`, `Utah`, `Arizona` alongside 26 major US cities) paired with the existing 36 fictional nicknames (`Lanterns`, `Comets`, `Herons`, etc.), avoiding collisions with real sports teams across major leagues. `data/teams/codes.json` and `data/teams/colors.json` (both keyed by nickname) stay unchanged, and `data/franchise/league.json` keeps its seeded shuffle placement into divisions.
+- Built in its own display-only file, `data/teams/places.json` (schema in `packages/shared/display/team-places.ts`, pipeline check in `pipeline/game/team_places.py`), following the precedent of `data/teams/codes.json` and `data/teams/colors.json`. Keeping `data/teams/names.json` unchanged preserves `dataHashes`, `simCodeHash`, the calibration summaries, the M2 outcome digests, the animation timeline id hashes, and existing user saves (which automatically show the real US locations).
+- Name check: `pipeline/game/team_places.py` allows real cities and states/regions as display locations while rejecting real NFL nicknames (current and historical, singular or plural) against `pipeline/game/real_names.py`. `data/teams/names.json`, `data/teams/codes.json`, and `data/franchise` keep their existing checks untouched.
+- What would change it: wanting geographic division alignment in franchise mode or location-specific nicknames and codes.

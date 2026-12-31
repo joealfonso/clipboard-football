@@ -161,6 +161,7 @@ import {
   DRAFT_TABS,
   autoDraftedCount,
   autoPickLine,
+  backupPhaseNote,
   ALL_TAB_NAME,
   ALL_TAB_NOTE,
   boardAnnouncement,
@@ -191,6 +192,7 @@ import {
   BASE,
   recapRows,
   revealStep,
+  rosterProgress,
   shortName,
   skillsText,
   sortKeys,
@@ -199,7 +201,7 @@ import {
   turnAnnouncement,
   type CompareSort,
 } from "./draftRoom";
-import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
+import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, needsSummaryBar, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
 import {
   bracketColumns,
   bracketGames,
@@ -326,7 +328,7 @@ import { fitDenseTable, fitFranchiseTable, franchiseRule, tableOver } from "./de
 import { fitPhoneTitles, fitTabs } from "./phoneFit";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, fieldInk, isRoad, matchupInk, matchupSwatches, setTeamColors, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, fieldInk, isRoad, matchupInk, matchupSwatches, placeOf, setTeamColors, setTeamPlaces, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { fitWpChart, newWpHold, wpKeyTarget, wpSectionFor, type WpGame, type WpHold } from "./wpchart";
 import { asWpQuickPush, wpFranchiseAnswer, wpReadRequest } from "./wpWire";
@@ -668,6 +670,8 @@ interface DraftRoom {
   phoneBoard?: { readonly key: string; readonly form: number };
   /** On a phone, whether the highlighted player's sheet is up (a tap on his row opens it, another shuts it). */
   detailUp?: boolean;
+  /** On phones or narrow/short desktop frames without the left tracker, whether the full Needs & Roster sheet is open. */
+  needsUp?: boolean;
   /** The board's table as last built, reused while its view, tab, sort and columns hold (only the highlight moves). */
   cache: { readonly key: string; readonly view: DraftView; readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } | null;
   /**
@@ -1670,6 +1674,7 @@ export class App {
         }
         this.ui = m.ui;
         setTeamColors(m.ui.teamColors);
+        setTeamPlaces(m.ui.teamPlaces);
         this.leagueSeed = m.leagueSeed;
         this.labels = { ...m.ui.labels, ...catalogLabels(m.ui.catalog) };
         // The calls line and Same call read "Short pass", not "Short".
@@ -3109,6 +3114,11 @@ export class App {
       const to = move(room.sel, this.roomBoard().rows.length, 10);
       if (to !== null) {
         this.roomMove(to);
+        return done();
+      }
+      // Needs & Roster sheet (phones or narrow/short desktop frames): Esc closes it before opening the draft menu.
+      if (room.needsUp === true && (k === "Escape" || k === "Backspace")) {
+        this.showNeedsSheet(false);
         return done();
       }
       // On a phone, I opens the highlighted player's sheet and closes it, as a tap on his row does; Esc closes it too.
@@ -4907,7 +4917,7 @@ export class App {
     const st = partnerId === null ? undefined : standingOf(s?.standings ?? null, partnerId);
     frame.append(
       headLine(h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, "Trade"), v === null ? null : h("span", { class: "note trade-deadline" }, tradeHeaderLine(v))), live ? this.closeFor(model.title) : null),
-      partnerLine({ id: partnerId, nickname: pnick, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
+      partnerLine({ id: partnerId, nickname: pnick, name: team === undefined ? pnick : `${placeOf(team.nickname, team.place)} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
     );
     const users = playersById(t.user);
     const theirs = playersById(t.partner);
@@ -5501,6 +5511,7 @@ export class App {
     if (pending !== null && g.shownPending !== pendingKey(pending.play)) {
       this.queue = this.queue
         .then(async () => {
+          if (this.gameLeft(g)) return;
           await this.showPending(g, pending);
           if (this.gameLeft(g)) return;
           g.requestAt = performance.now();
@@ -6204,7 +6215,7 @@ export class App {
       const c = this.phone() ? m[side].code : undefined;
       return c === undefined ? {} : { code: c };
     };
-    const t = (side: Side): FaceoffTeam => ({ fill: inks[side].fill, ring: inks[side].ring, place: m[side].place, nickname: m[side].nickname, ...code(side) });
+    const t = (side: Side): FaceoffTeam => ({ fill: inks[side].fill, ring: inks[side].ring, place: placeOf(m[side].nickname, m[side].place), nickname: m[side].nickname, ...code(side) });
     return { away: t("away"), home: t("home") };
   }
 
@@ -6487,6 +6498,7 @@ export class App {
    * ruled play first, then ask.
    */
   private async showPending(g: GameView, req: PendingPlay): Promise<void> {
+    if (this.gameLeft(g)) return;
     const key = pendingKey(req.play);
     if (g.shownPending === key || g.state === null) return;
     const ev = pendingEvent(g.state, req);
@@ -6773,9 +6785,9 @@ export class App {
     }
   }
 
-  /** What a press must start and end on to close: the screen, or the player's sheet over a phone's draft board. */
+  /** What a press must start and end on to close: the screen, or a sheet (player or needs) over the draft board. */
   private closeTarget(): unknown {
-    return this.top()?.id === "draft" && this.fr.room?.detailUp === true ? "sheet" : this.top();
+    return this.top()?.id === "draft" && (this.fr.room?.detailUp === true || this.fr.room?.needsUp === true) ? "sheet" : this.top();
   }
 
   /**
@@ -6849,7 +6861,7 @@ export class App {
     const top = this.top();
     if (this.fatal !== null || top === undefined) return { level: 0, spare: false };
     const later = this.stack[0]?.id === "game" ? (this.game?.menu?.screens.length ?? 1) - 1 + (this.game?.menu?.home === false ? 1 : 0) : 0;
-    const sheet = this.fr.room?.detailUp === true && this.stack.some((o) => o.id === "draft") ? 1 : 0;
+    const sheet = (this.fr.room?.detailUp === true || this.fr.room?.needsUp === true) && this.stack.some((o) => o.id === "draft") ? 1 : 0;
     const over = later + sheet + (this.markCard === null ? 0 : 1) + (this.replay == null ? 0 : 1) + (this.whyOpen() === null ? 0 : 1);
     return { level: this.stack.length - (this.stack[0]?.id === "title" ? 1 : 0) + over, spare: ESC_OPENS.has(top.id) && over === 0 };
   }
@@ -9644,8 +9656,10 @@ export class App {
         const note = play.resume ? this.resumeNote() : undefined;
         return pregameScreen({ resume: play.resume, ready: play.matchup !== null, starting: play.starting, finishing: play.finishing === true, restarted: this.gameRestarts(), ...(note === undefined ? {} : { resumeNote: note }) });
       }
-      case "roster":
-        return rosterScreen({ team: this.teamOf(top.team)?.name ?? "", unit: top.unit, empty: this.rosterIds(top.team, top.unit).length === 0 });
+      case "roster": {
+        const tm = this.teamOf(top.team);
+        return rosterScreen({ team: tm === undefined ? "" : `${placeOf(tm.nickname, tm.place)} ${tm.nickname}`, unit: top.unit, empty: this.rosterIds(top.team, top.unit).length === 0 });
+      }
       case "card":
         return cardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.ids.length - 1 });
       case "ratingDetail":
@@ -9717,7 +9731,7 @@ export class App {
       case "draftMenu": {
         const v = this.fr.room?.view;
         const left = v === null || v === undefined ? 0 : picksLeft(v);
-        return draftMenuScreen({ picksLeft: left, seed: v?.seed ?? this.fr.stored?.seed ?? 0, canAuto: left > 0 && v?.done === false });
+        return draftMenuScreen({ picksLeft: left, seed: v?.seed ?? this.fr.stored?.seed ?? 0, canAuto: left > 0 && v?.done === false, ...(v === null || v === undefined ? {} : { startersOpen: v.user.requiredLeft }) });
       }
       case "draftAutoConfirm": {
         const v = this.fr.room?.view;
@@ -10432,7 +10446,7 @@ export class App {
       const st = standingOf(s?.standings ?? null, id);
       const seed = playoffs ? seedOf(s?.standings ?? null, id) : null;
       const record = st === undefined ? "" : wlt(st);
-      const place = [seed === null ? "" : `Seed ${seed},`, team?.place ?? "", record].filter((x) => x !== "").join(" ");
+      const place = [seed === null ? "" : `Seed ${seed},`, team === undefined ? "" : placeOf(team.nickname, team.place), record].filter((x) => x !== "").join(" ");
       const nickname = team?.nickname ?? id;
       // On a phone the record never breaks at its hyphens, and the code stands in for a nickname that doesn't fit (R18).
       const code = this.ui?.teamCodes?.[nickname];
@@ -10497,7 +10511,8 @@ export class App {
    */
   private hubStage(o: { readonly me: TeamId | null; readonly title: HTMLElement; readonly week: string | null; readonly place: string; readonly state: readonly HTMLElement[]; readonly side: HTMLElement; readonly rows: HTMLElement; readonly status: HTMLElement }): HTMLElement {
     const matchup = o.state.map((el) => el.querySelector<HTMLElement>(".faceoff")).find((el) => el != null) ?? null;
-    const slab = matchup === null ? h("div", { class: "hub-slab" }, h("p", { class: "fo-city" }, (o.me === null ? undefined : this.seasonTeam(o.me))?.place ?? ""), o.title) : null;
+    const meTeam = o.me === null ? undefined : this.seasonTeam(o.me);
+    const slab = matchup === null ? h("div", { class: "hub-slab" }, h("p", { class: "fo-city" }, meTeam === undefined ? "" : placeOf(meTeam.nickname, meTeam.place)), o.title) : null;
     if (slab !== null && o.me !== null) this.slabInk(slab, ownInk(o.me, this.seasonNick(o.me)));
     const band = matchup ?? slab;
     const hero = h("div", { class: "sf-hero" }, o.week === null || o.week === "" ? null : h("p", { class: "sf-title" }, o.week), band);
@@ -10705,7 +10720,8 @@ export class App {
     const title = titleGameName(b) ?? "";
     const block = championBlock(this.seasonTeam(champ), champ, champ === this.userTeamId());
     block.setAttribute("role", "img");
-    block.setAttribute("aria-label", `${this.seasonTeam(champ)?.place ?? ""} ${this.seasonNick(champ)}, ${title} champions`);
+    const champTeam = this.seasonTeam(champ);
+    block.setAttribute("aria-label", `${champTeam === undefined ? "" : placeOf(champTeam.nickname, champTeam.place)} ${this.seasonNick(champ)}, ${title} champions`);
     // The block wipes in once (dur.wipe, ease.out), as a moment banner does; static with reduced motion.
     const now = performance.now();
     this.champAt ??= now;
@@ -10783,9 +10799,21 @@ export class App {
     if (shortTracker) frame.classList.add("no-tracker");
     const digest = h("p", { class: "note draft-digest" }, beat === null ? room.digest : `${beat.shown} of ${beat.picks.length} picks revealed.`);
     frame.append(digest);
-    if (lay.columns === 1 && mine !== undefined) frame.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
+    const phaseNote = beat === null && mine !== undefined ? backupPhaseNote(rosterProgress(mine), picksLeft(v)) : null;
+    if (phaseNote !== null) frame.append(h("p", { class: "note draft-phase-note" }, phaseNote));
+    if (lay.columns === 1 && mine !== undefined) {
+      frame.append(
+        h("p", { class: "note draft-needs" }, needsLine(mine, v.user)),
+        needsSummaryBar({ summary: mine, teams, open: room.needsUp === true, onToggle: () => this.showNeedsSheet(room.needsUp !== true) }),
+      );
+    }
     if (lay.columns > 1 && lay.ticker) frame.append(ticker(tickerEntries(beat === null ? v.picks : v.picks.slice(0, v.picks.length - beat.picks.length + beat.shown), 12), v.userTeam, nick));
-    if (shortTracker && mine !== undefined) frame.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
+    if (shortTracker && mine !== undefined) {
+      frame.append(
+        h("p", { class: "note draft-needs" }, needsLine(mine, v.user)),
+        needsSummaryBar({ summary: mine, teams, open: room.needsUp === true, onToggle: () => this.showNeedsSheet(room.needsUp !== true) }),
+      );
+    }
     const cols = h("div", { class: "draft-cols" });
     if (lay.columns > 1 && !shortTracker && mine !== undefined) cols.append(tracker({ summary: mine, view: v, nickname: this.nick(v.userTeam), teams, tab, compact: lay.compactTracker, onPosition: (p) => this.roomSetTab(p) }));
     const sheet = h("section", { class: "sheet draft-board", "aria-label": beat === null ? "Draft board" : "Picks in" });
@@ -10830,7 +10858,8 @@ export class App {
     }
     cols.append(sheet);
     if (lay.columns === 3) cols.append(this.detailElement(v, beat));
-    frame.append(cols, this.roomLegend(model), band);
+    const needsDrawer = (lay.columns === 1 || shortTracker) && room.needsUp === true && mine !== undefined ? this.needsSheet(v, mine, tab, live) : null;
+    frame.append(cols, ...(needsDrawer === null ? [] : [needsDrawer]), this.roomLegend(model), band);
     return frame;
   }
 
@@ -10870,7 +10899,14 @@ export class App {
       // The next pick, when the bug has no room for it.
       h("p", { class: "note draft-next" }, `${words.next.replace(/^NEXT: PICK/, "Next: pick").replace(/, RD /, ", round ").replace(/^YOUR PICK/, "Your pick")}.`),
     );
-    if (mine !== undefined) lines.append(h("p", { class: "note draft-needs" }, needsLine(mine, v.user)));
+    if (mine !== undefined) {
+      lines.append(
+        needsSummaryBar({ summary: mine, teams: v.summaries.length, open: room.needsUp === true, onToggle: () => this.showNeedsSheet(room.needsUp !== true) }),
+        h("p", { class: "note draft-needs" }, needsLine(mine, v.user)),
+      );
+      const phaseNote = beat === null ? backupPhaseNote(rosterProgress(mine), picksLeft(v)) : null;
+      if (phaseNote !== null) lines.append(h("p", { class: "note draft-phase-note" }, phaseNote));
+    }
     const sheet = h("section", { class: "sheet draft-board", "aria-label": beat === null ? "Draft board" : "Picks in" });
     let detail: HTMLElement | null = null;
     if (running) sheet.append(h("p", { class: "note draft-auto-running" }, autoDraftingLine(room.autoPicks ?? 0)));
@@ -10893,7 +10929,9 @@ export class App {
         const sel = board.rows[room.sel];
         if (sel !== undefined) table.setAttribute("aria-activedescendant", `board-${sel.id}`);
         sheet.append(h("div", { class: "board-scroll", tabindex: live ? "0" : "-1", role: "presentation" }, table));
-        if (room.detailUp === true) {
+        if (room.needsUp === true && mine !== undefined) {
+          detail = this.needsSheet(v, mine, board.tab, live);
+        } else if (room.detailUp === true) {
           detail = this.playerSheet(v, live);
         }
       }
@@ -11048,7 +11086,8 @@ export class App {
     }
     const p = this.roomBoard().rows[room.sel];
     if (p === undefined) return h("section", { class: "draft-detail" });
-    return detailPane({ p, view: v, target: v.user.targets.includes(p.id), skills: positionSkills(p.position, this.templates?.overallWeights ?? {}), personnel: this.ui?.personnel ?? null });
+    const posSummary = v.summaries.find((s) => s.teamId === v.userTeam)?.positions[p.position];
+    return detailPane({ p, view: v, target: v.user.targets.includes(p.id), skills: positionSkills(p.position, this.templates?.overallWeights ?? {}), personnel: this.ui?.personnel ?? null, posSummary });
   }
 
   /** The board's table, rebuilt only when its view, tab, sort or columns change; a move only moves the highlight. */
@@ -11115,7 +11154,36 @@ export class App {
     const p = this.roomBoard().rows[room?.sel ?? 0];
     if (room === null || (open && p === undefined)) return;
     room.detailUp = open;
+    if (open) room.needsUp = false;
     this.detailFor = p?.id ?? null;
+    this.revealPending = true;
+    this.render();
+  }
+
+  /** Full Needs & Roster Tracker sheet for phones and narrow/short desktop frames. */
+  private needsSheet(v: DraftView, mine: FranchiseTeamSummary, tab: string, live = true): HTMLElement {
+    const title = h("h2", { class: "detail-name" }, `${this.nick(v.userTeam)} Needs`);
+    const body = tracker({
+      summary: mine,
+      view: v,
+      nickname: this.nick(v.userTeam),
+      teams: v.summaries.length,
+      tab,
+      compact: true,
+      onPosition: (p) => {
+        if (this.fr.room !== null) this.fr.room.needsUp = false;
+        this.roomSetTab(p);
+      },
+    });
+    return h("div", { class: "room-detail room-needs-sheet" }, headLine(title, live ? this.closeFor("team needs") : null), body);
+  }
+
+  /** Opens or closes the Team Needs & Roster sheet over narrow/short/phone draft boards. */
+  private showNeedsSheet(open: boolean): void {
+    const room = this.fr.room;
+    if (room === null) return;
+    room.needsUp = open;
+    if (open) room.detailUp = false;
     this.revealPending = true;
     this.render();
   }
@@ -11283,7 +11351,7 @@ export class App {
     const t = room.teams.find((x) => x.id === v.userTeam);
     const rows = recapRows(v.userTeam, summaries);
     const autos = autoDraftedCount(v);
-    const block = teamPlate(v.userTeam, t?.nickname ?? this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
+    const block = teamPlate(v.userTeam, t?.nickname ?? this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t === undefined ? "" : placeOf(t.nickname, t.place)), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
     block.setAttribute("aria-hidden", "true");
     frame.append(
       h("div", { class: "recap-head" }, block, h("p", { class: "recap-avg" }, h("span", { class: "big-num" }, mine.averages.team === null ? "none" : mine.averages.team.toFixed(1)), " ", h("span", { class: "note" }, `Team average${mine.ranks.team === null ? "" : `, ${rankOf(mine.ranks.team, teams)}`}`))),
@@ -11309,7 +11377,7 @@ export class App {
     }
     const teams = this.fr.room?.view?.summaries.length ?? this.fr.teamCount ?? 0;
     const rounds = this.fr.league?.rounds ?? this.fr.room?.view?.rounds ?? 0;
-    const block = teamPlate(top.teamId, team?.nickname ?? this.nick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
+    const block = teamPlate(top.teamId, team?.nickname ?? this.nick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team === undefined ? "" : placeOf(team.nickname, team.place)), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
     block.setAttribute("aria-hidden", "true");
     const unitTabs = (["offense", "defense", "specialTeams"] as const).map((u, i) => ({ label: `${UNITS[i]} ${s.averages[u] === null ? "none" : (s.averages[u] as number).toFixed(1)}${s.ranks[u] === null ? "" : `, ${ordinal(s.ranks[u] as number)}`}`, name: `${UNITS[i]}${s.averages[u] === null ? ", none yet" : `, ${(s.averages[u] as number).toFixed(1)}, ${rankOf(s.ranks[u], teams)}`}` }));
     const lines = this.rosterLines(top);
@@ -13678,7 +13746,7 @@ export class App {
       for (const t of g.teams) {
         const idx = i++;
         const fill = fillOf(t.id, t.nickname);
-        const tr = h("tr", { class: idx === top.sel ? "sel" : "", "aria-selected": idx === top.sel ? "true" : "false" }, h("td", {}, swatch(fill)), h("td", { class: "team-name" }, `${t.place} ${t.nickname}`));
+        const tr = h("tr", { class: idx === top.sel ? "sel" : "", "aria-selected": idx === top.sel ? "true" : "false" }, h("td", {}, swatch(fill)), h("td", { class: "team-name" }, `${placeOf(t.nickname, t.place)} ${t.nickname}`));
         tr.addEventListener("click", () => {
           top.sel = idx;
           this.pick("Enter");
@@ -13689,11 +13757,11 @@ export class App {
     const t = teams[top.sel];
     if (t === undefined || this.settings.textSize >= 150 || this.phone()) return [h("div", { class: "team-pick" }, table)];
     const ink = ownInk(t.id, t.nickname);
-    const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname));
+    const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, placeOf(t.nickname, t.place)), h("span", { class: "fo-name" }, t.nickname));
     block.style.setProperty("--team-fill", ink.fill);
     block.style.color = ink.ring;
     const rivals = teams.filter((x) => x.id !== t.id && x.conference === t.conference && x.division === t.division);
-    const aside = h("div", { class: "team-side" }, block, h("p", { class: "section-label" }, "Division rivals"), ...rivals.map((r) => h("p", {}, `${r.place} ${r.nickname}`)));
+    const aside = h("div", { class: "team-side" }, block, h("p", { class: "section-label" }, "Division rivals"), ...rivals.map((r) => h("p", {}, `${placeOf(r.nickname, r.place)} ${r.nickname}`)));
     return [h("div", { class: "team-pick" }, table, aside)];
   }
 
@@ -13701,7 +13769,7 @@ export class App {
     const t = this.teamOf(top.team);
     if (t === undefined) return [];
     const players = t.pool.players.filter((p) => POSITION_UNIT[p.position] === top.unit);
-    const table = h("table", { class: "roster", "aria-label": `${t.name} ${top.unit}` }, h("tr", {}, ...["#", "Name", "Pos", "Spd", "Str", "Agi", "Awr"].map((c) => h("th", {}, c))));
+    const table = h("table", { class: "roster", "aria-label": `${placeOf(t.nickname, t.place)} ${t.nickname} ${top.unit}` }, h("tr", {}, ...["#", "Name", "Pos", "Spd", "Str", "Agi", "Awr"].map((c) => h("th", {}, c))));
     players.forEach((p, i) => {
       const tr = h("tr", { class: i === top.sel ? "sel" : "", "aria-selected": i === top.sel ? "true" : "false" }, h("td", { class: "mono" }, String(p.number)), h("td", {}, p.name), h("td", {}, p.position), ...["speed", "strength", "agility", "awareness"].map((r) => h("td", { class: "mono" }, String((p.ratings as Record<string, number>)[r]))));
       tr.addEventListener("click", () => {
@@ -13894,7 +13962,7 @@ export class App {
     if (g === null) return [h("p", { class: "soft" }, "No game.")];
     const t = g.matchup;
     const sw = this.swatches(t);
-    const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${t.away.name} at `, swatch(sw.home), ` ${t.home.name}`);
+    const teams = h("p", {}, swatch(sw.away, sw.roadInk), ` ${placeOf(t.away.nickname, t.away.place)} ${t.away.nickname} at `, swatch(sw.home), ` ${placeOf(t.home.nickname, t.home.place)} ${t.home.nickname}`);
     const shown = this.boxNow();
     if (shown === null) return [teams, h("p", { class: "soft" }, this.statsWait())];
     const { box, players } = shown;

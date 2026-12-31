@@ -143,7 +143,7 @@ describe("RD3: the games field the order shown, minus the men who are out", () =
 
   it("rotation on, nobody hurt: over fourteen games simmed for him each man takes about the Snaps the Roster showed, and the man moved up takes more than the man he passed", async () => {
     const prep = prepare(withInjuryRate(0));
-    const save = drafted(prep, 42);
+    const save = drafted(prep, 45);
     const before = summary(prep, save);
     const r = await new Rig(prep).load(save);
     await reorder(r);

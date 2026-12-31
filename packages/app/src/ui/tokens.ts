@@ -249,6 +249,19 @@ export function slotOf(nickname: string, index: number): number {
   return Object.hasOwn(teamColors, nickname) ? (teamColors[nickname] as number) : slot(index);
 }
 
+/** data/teams/places.json as the worker sent it (UiData.teamPlaces): nickname to display location (real US city). */
+let teamPlaces: Readonly<Record<string, string>> = {};
+
+/** Sets the places placeOf reads, once per `ready`; none given: every team keeps its names.json place. */
+export function setTeamPlaces(places: Readonly<Record<string, string>> | undefined): void {
+  teamPlaces = places ?? {};
+}
+
+/** A team's display location: its real US city from data/teams/places.json, or `fallback` when absent. */
+export function placeOf(nickname: string, fallback: string): string {
+  return Object.hasOwn(teamPlaces, nickname) ? (teamPlaces[nickname] as string) : fallback;
+}
+
 /** Whether the road team wears white at this home team: one slot, one hue (neutral is not a hue), or too close in luminance. */
 export function clashes(awaySlot: number, homeSlot: number): boolean {
   const { away: a, home: b } = matchupSlots(awaySlot, homeSlot);

@@ -13,10 +13,12 @@ import type { Position, RawFiles } from "./spec-support";
 
 type Adjust = Partial<Record<Position, Record<string, { scale: number; offset: number }>>>;
 
-/** smallData with this adjust and nothing else adjusted. */
+/** smallData with this adjust and nothing else adjusted (legacy mode: no proLeague). */
 function adjusted(adjust: Adjust, pool: Partial<PoolConfig> = {}, base = smallData()): FranchiseData {
   const all = Object.fromEntries(POSITIONS.map((p) => [p, adjust[p] ?? {}])) as PoolConfig["adjust"];
-  return { ...base, pool: { ...base.pool, ...pool, adjust: all } };
+  const nextPool = { ...base.pool, ...pool, adjust: all };
+  if (!Object.hasOwn(pool, "proLeague")) Reflect.deleteProperty(nextPool, "proLeague");
+  return { ...base, pool: nextPool };
 }
 
 /** The same data with every curve draw equal to `x`, and the league means given. */
@@ -92,14 +94,23 @@ describe("A4 the adjust transform, on real draws", () => {
   });
 });
 
-describe("franchiseKit: the same data with the franchise's own standout centering", () => {
+describe("franchiseKit: the same data with the franchise's own standout centering (and pro-league center when present)", () => {
   const base = smallData();
   const centering = { breakawayRun: 0.91, bigCatch: 0.92, deepBall: 0.96, sack: 0.93, pick: 0.94, longKick: 0.95 };
-  const data: FranchiseData = { ...base, pool: { ...base.pool, standoutCentering: centering } };
-  it("replaces the centering and nothing else", () => {
+  const legacyPool = { ...base.pool, standoutCentering: centering };
+  Reflect.deleteProperty(legacyPool, "proLeague");
+  const data: FranchiseData = { ...base, pool: legacyPool };
+  it("replaces the centering and nothing else when proLeague is absent", () => {
     const { data: got } = franchiseKit(data);
     expect(got.engine.standouts.centering).toEqual(centering);
     expect({ ...got, engine: { ...got.engine, standouts: { ...got.engine.standouts, centering: null } } }).toEqual({ ...data.game, engine: { ...data.game.engine, standouts: { ...data.game.engine.standouts, centering: null } } });
+  });
+  it("also centers distributions and participant tilts on proLeague.leagueCenter when proLeague is set", () => {
+    const { data: got } = franchiseKit(shippedData());
+    const center = shippedData().pool.proLeague?.leagueCenter as number;
+    expect(center).toBeGreaterThanOrEqual(75);
+    expect(got.engine.participants.center).toBe(center);
+    expect((got.engine.distributions.ratings["QB"]?.["accuracy"] as { mean: number }).mean).toBe(center);
   });
   it("leaves quick play alone", () => {
     const before = structuredClone(data.game.engine.standouts);

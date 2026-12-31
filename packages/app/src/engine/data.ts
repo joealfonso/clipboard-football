@@ -7,6 +7,7 @@ import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, 
 import type { CallerData, ClockSense, FranchiseData, GameData, StaffConfig, WpModel } from "@clipboard-football/shared";
 import { parseTeamCodes, type TeamCodes } from "@clipboard-football/shared/team-codes";
 import { parseTeamColors, type TeamColors } from "@clipboard-football/shared/team-colors";
+import { parseTeamPlaces, type TeamPlaces } from "@clipboard-football/shared/team-places";
 import type { RecommendFiles } from "./advice";
 import { sha256 } from "./sha256";
 import catalogUrl from "../../../../data/calls/catalog.json?url";
@@ -40,6 +41,7 @@ import clockSenseUrl from "../../../../data/game/clock-sense.json?url";
 import teamNamesUrl from "../../../../data/teams/names.json?url";
 import teamCodesUrl from "../../../../data/teams/codes.json?url";
 import teamColorsUrl from "../../../../data/teams/colors.json?url";
+import teamPlacesUrl from "../../../../data/teams/places.json?url";
 import wpUrl from "../../../../data/game/wp.json?url";
 import staffUrl from "../../../../data/coach/staff.json?url";
 import centeringUrl from "../../../../data/coach/centering.json?url";
@@ -120,6 +122,8 @@ export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" |
 export const TEAM_CODES_FILE: readonly [string, string] = ["data/teams/codes.json", teamCodesUrl];
 /** The team colors (docs/specs/m2-team-colors.md): display only and in no hash, as the codes are. */
 export const TEAM_COLORS_FILE: readonly [string, string] = ["data/teams/colors.json", teamColorsUrl];
+/** The team display locations (real US cities): display only and in no hash, as the codes and colors are. */
+export const TEAM_PLACES_FILE: readonly [string, string] = ["data/teams/places.json", teamPlacesUrl];
 
 /**
  * M3 post-game win probability (docs/specs/m3-win-probability.md): the fitted model. Like the team
@@ -216,6 +220,8 @@ export interface Loaded {
   readonly teamCodes: TeamCodes;
   /** data/teams/colors.json, checked against the same teams. */
   readonly teamColors: TeamColors;
+  /** data/teams/places.json, checked against the same teams. */
+  readonly teamPlaces: TeamPlaces;
   /** data/game/wp.json (M3), or null when it is missing or invalid: no win probability, nothing else changes. */
   readonly wp: WpModel | null;
   /** data/coach, with its centering (M3): the coordinators, whose styles AI teams call through. */
@@ -270,7 +276,7 @@ export async function loadData(progress: (file: string, done: number, total: num
   const bytes: Record<string, Uint8Array> = {};
   const hashes: Record<string, string> = {};
   let done = 0;
-  const total = FILES.length + Object.keys(STAFF_FILES).length + 2 + FRANCHISE_FILES.length;
+  const total = FILES.length + Object.keys(STAFF_FILES).length + 3 + FRANCHISE_FILES.length;
   for (const [file, url] of FILES) {
     progress(file, done, total);
     const b = await fetchBytes(file, url);
@@ -372,8 +378,9 @@ export async function loadData(progress: (file: string, done: number, total: num
   };
   const teamCodes = await byNickname(TEAM_CODES_FILE, parseTeamCodes);
   const teamColors = await byNickname(TEAM_COLORS_FILE, parseTeamColors);
+  const teamPlaces = await byNickname(TEAM_PLACES_FILE, parseTeamPlaces);
   const franchise = await loadFranchise(data, clockSense, staff, { bytes: bytes[OVERALL_WEIGHTS_FILE] as Uint8Array, hash: hashes[OVERALL_WEIGHTS_FILE] as string }, (file) => progress(file, done++, total));
   const [wp, recommend] = await Promise.all([loadWpModel(), loadRecommendFiles(data, staff)]);
   progress("", done, total);
-  return { data, clockSense, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes, teamColors, wp, staff, recommend };
+  return { data, clockSense, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes, teamColors, teamPlaces, wp, staff, recommend };
 }

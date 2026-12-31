@@ -78,6 +78,8 @@ export interface UiData {
   readonly teamCodes?: Readonly<Record<string, string>>;
   /** data/recommend/reasons.json: the words the app writes the coordinators' reasons with (ui/advice.ts). Absent when the advice files did not load; then there are no picks. */
   readonly reasons?: ReasonsConfig;
+  /** data/teams/places.json by nickname: each team's display location (real US city; tokens.ts placeOf). Absent: every team keeps its names.json place. */
+  readonly teamPlaces?: Readonly<Record<string, string>>;
 }
 
 export interface Matchup {

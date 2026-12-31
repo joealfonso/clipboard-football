@@ -577,7 +577,7 @@ describe("the view", () => {
     expect(t.project?.choices[0]).toMatchObject({ from: 80, to: 81, chosen: false });
     expect(t.project?.choices[1]).toMatchObject({ from: 60, to: 61, chosen: true });
     expect(t.sessions).toEqual([{ week: 1, playerId: wr, name: player(on, wr).name, rating: "hands", from: 60, to: 61 }]);
-    const star = trainingView(must(setProject(drafted(on, wr, { speed: 91 }), data, wr)), data).project?.star;
+    const star = trainingView(must(setProject(drafted(on, wr, { speed: 91, hands: 60 }), data, wr)), data).project?.star;
     expect(star).toEqual({ rating: "speed", value: 91, trainingsToGo: 0, reachable: true });
     expect(v.candidates.filter((c) => c.star === null).every((c) => ["OL", "LB", "P"].includes(c.position))).toBe(true);
     expect(v.candidates.filter((c) => c.position === "QB").every((c) => c.star !== null)).toBe(true);

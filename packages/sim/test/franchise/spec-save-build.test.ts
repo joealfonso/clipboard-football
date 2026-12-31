@@ -141,9 +141,9 @@ describe("positionLimits: held back through saves, cleared when the rosters are 
     const start = ref[BETWEEN_WEEKS] as FranchiseState;
     const user = start.settings.userTeam;
     const pos = new Map(start.players.map((x) => [x.id, x.position]));
-    const make = (partner: string): { over: FranchiseState; k: string; p: string } => {
-      const k = (start.rosters[user] as readonly string[]).find((id) => pos.get(id) === "K") as string;
-      const p = (start.rosters[partner] as readonly string[]).find((id) => pos.get(id) === "P") as string;
+    const make = (partner: string, userPos: "K" | "P" = "K", partnerPos: "K" | "P" = "P"): { over: FranchiseState; k: string; p: string } => {
+      const k = (start.rosters[user] as readonly string[]).find((id) => pos.get(id) === userPos) as string;
+      const p = (start.rosters[partner] as readonly string[]).find((id) => pos.get(id) === partnerPos) as string;
       const swap = (t: string, out: string, inn: string): string[] => (start.rosters[t] as readonly string[]).map((id) => (id === out ? inn : id));
       const rosters = { ...start.rosters, [user]: swap(user, k, p), [partner]: swap(partner, p, k) };
       const numbers = { ...start.numbers };
@@ -154,9 +154,21 @@ describe("positionLimits: held back through saves, cleared when the rosters are 
       return { over: { ...start, rosters, numbers }, k, p };
     };
     // A partner that takes the swap back (the AI's answer is its own; the fixture only needs one that says yes).
-    const partner = start.teams.map((t) => t.id).find((t) => t !== user && evaluateTrade(make(t).over, data, { partner: t, give: [make(t).p], get: [make(t).k] }).answer.code === "accepted");
-    expect(partner, "no partner accepts the swap back").toBeDefined();
-    const { over, k, p } = make(partner as string);
+    const dirs: readonly ["K" | "P", "K" | "P"][] = [["K", "P"], ["P", "K"]];
+    let picked: { partner: string; over: FranchiseState; k: string; p: string } | undefined;
+    for (const [uPos, pPos] of dirs) {
+      const found = start.teams.map((t) => t.id).find((t) => {
+        if (t === user) return false;
+        const m = make(t, uPos, pPos);
+        return evaluateTrade(m.over, data, { partner: t, give: [m.p], get: [m.k] }).answer.code === "accepted";
+      });
+      if (found !== undefined) {
+        picked = { partner: found, ...make(found, uPos, pPos) };
+        break;
+      }
+    }
+    expect(picked, "no partner accepts the swap back").toBeDefined();
+    const { partner, over, k, p } = picked as NonNullable<typeof picked>;
     expect(reload(over, data, BUILD_A)).toBe("badSave");
     const { first, last } = saveLoop(over, data, B, 3);
     expect(checks(first)).toEqual(["positionLimits"]);
