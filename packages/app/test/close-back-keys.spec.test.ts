@@ -76,7 +76,7 @@ describe("CB18: Controls says what is so", () => {
     await b.tap(b.button("Menu"));
     expect(b.ids).toBe("game > pause");
     await b.esc();
-    await b.key("1");
+    await b.key("4");
     expect(b.call).toBe(2);
     await b.tap(b.button("Back"));
     expect([b.ids, b.call]).toEqual(["game", 1]);

@@ -11,6 +11,7 @@ import { readStoredFranchise } from "./franchiseMenu";
 import { noteSaveStored } from "./keepStorage";
 import type { ScreenModel } from "./screens";
 import { readFranchiseSave, swapFranchiseSave, type FranchiseRecord } from "./storage";
+import { placeOf } from "./tokens";
 
 /** Back up: `file` is undefined while it is being made, `facts` until the worker answers; `facts` null when the save won't open here. `unsaved`: the confirm it was opened from said so. */
 export interface BackupScreen {
@@ -455,7 +456,7 @@ export class BackupFlow {
     const rest = `${unsaved ? T.NOT_SAVED : time === null ? "Saved time unknown." : `Last saved ${time}.`}${seed === undefined ? "" : ` Seed ${seed}.`}`;
     const game = facts === null || facts === undefined ? null : T.ownGameText(facts);
     return [
-      h("p", {}, team === undefined ? null : h("span", { class: "strong" }, `${team.place} ${team.nickname}`), team === undefined ? rest : `${where}. ${rest}`),
+      h("p", {}, team === undefined ? null : h("span", { class: "strong" }, `${placeOf(team.nickname, team.place)} ${team.nickname}`), team === undefined ? rest : `${where}. ${rest}`),
       h("p", {}, T.COPY_AS_OF_NOW),
       ...(game === null ? [] : [h("p", {}, game)]),
       ...(file?.ok === true ? [h("p", { class: "file-name" }, ...breakable(file.name), ", ", h("span", { "aria-hidden": "true" }, `${T.megabytes(file.bytes)} MB`), h("span", { class: "visually-hidden" }, `${T.megabytes(file.bytes)} megabytes`))] : []),
@@ -495,9 +496,9 @@ export class BackupFlow {
 function copyLine(savedAt: string, save: unknown, facts: SaveFacts | null): string {
   const time = T.savedTime(savedAt);
   const saved = time === null ? "Saved time unknown." : `Saved ${time}.`;
-  if (facts !== null) return `${facts.team.place} ${facts.team.nickname}, ${T.standing(facts, teamsIn(save))}. ${saved} Seed ${facts.seed}.`;
+  if (facts !== null) return `${placeOf(facts.team.nickname, facts.team.place)} ${facts.team.nickname}, ${T.standing(facts, teamsIn(save))}. ${saved} Seed ${facts.seed}.`;
   const known = readStoredFranchise(save);
-  return `${T.WONT_OPEN} ${known === null ? "" : `${known.team.place} ${known.team.nickname}. `}${saved}${known === null ? "" : ` Seed ${known.seed}.`}`;
+  return `${T.WONT_OPEN} ${known === null ? "" : `${placeOf(known.team.nickname, known.team.place)} ${known.team.nickname}. `}${saved}${known === null ? "" : ` Seed ${known.seed}.`}`;
 }
 
 /**

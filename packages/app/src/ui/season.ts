@@ -4,10 +4,11 @@
 // standings table: the core sends those (SeasonView, Standings, Bracket); this file only picks and
 // words them.
 
-import type { Bracket, BracketGame, BracketRound, FranchiseTeam, Position, SeasonResult, StoredTeamBox, Standings, TeamId, TeamStanding, TeamSummary, WinLossTie } from "@clipboard-football/shared";
+import type { Bracket, BracketGame, BracketRound, FranchiseTeam, Position, SeasonResult, Staff, StoredTeamBox, Standings, TeamId, TeamStanding, TeamSummary, WinLossTie } from "@clipboard-football/shared";
 import type { FranchiseGamePeek, LeagueFacts, Matchup, SeasonView, TeamSummary as GameTeam } from "../engine/protocol";
 import { conferenceName, ordinal, recordText } from "./franchiseMenu";
 import { clockText, periodText } from "./text";
+import { placeOf } from "./tokens";
 
 /** One game of the open week or round, as F11 lists it. */
 export interface WeekGame {
@@ -530,8 +531,8 @@ const POSITION_ORDER: readonly Position[] = ["QB", "RB", "WR", "TE", "OL", "DL",
  * worker plays the game from its own copy of the rosters.
  */
 export function franchiseGameTeam(id: TeamId, team: Pick<FranchiseTeam, "place" | "nickname"> | undefined, summary: TeamSummary, slot: number): GameTeam {
-  const place = team?.place ?? id;
   const nickname = team?.nickname ?? id;
+  const place = team === undefined ? id : placeOf(team.nickname, team.place);
   const name = `${place} ${nickname}`;
   // Player schema version 2 (shared PLAYER_SCHEMA_VERSION): every rostered player has his number once the draft ends.
   const players = POSITION_ORDER.flatMap((pos) => summary.positions[pos]?.players ?? []).map((p) => ({ schemaVersion: 2, id: p.id, name: p.name, position: p.position, number: p.number ?? 0, ratings: p.ratings, skills: p.skills }));
@@ -540,8 +541,11 @@ export function franchiseGameTeam(id: TeamId, team: Pick<FranchiseTeam, "place" 
 
 /**
  * F13: the matchup the game screens show for a franchise game. `seed` is the game's seed once the
- * worker has sent it (0 before Start); `leagueSeed` is the franchise's seed.
+ * worker has sent it (0 before Start); `leagueSeed` is the franchise's seed. `staffs` (M3 FS-Q2)
+ * puts both teams' coordinators into `TeamSummary.staff`, where quick play has them.
  */
-export function franchiseMatchup(o: { readonly seed: number; readonly franchiseSeed: number; readonly playoffs: boolean; readonly home: GameTeam; readonly away: GameTeam }): Matchup {
-  return { leagueSeed: o.franchiseSeed, seed: o.seed, gameType: o.playoffs ? "postseason" : "regularSeason", home: o.home, away: o.away };
+export function franchiseMatchup(o: { readonly seed: number; readonly franchiseSeed: number; readonly playoffs: boolean; readonly home: GameTeam; readonly away: GameTeam; readonly staffs?: { readonly home: Staff; readonly away: Staff } }): Matchup {
+  const home = o.staffs === undefined ? o.home : { ...o.home, staff: o.staffs.home };
+  const away = o.staffs === undefined ? o.away : { ...o.away, staff: o.staffs.away };
+  return { leagueSeed: o.franchiseSeed, seed: o.seed, gameType: o.playoffs ? "postseason" : "regularSeason", home, away };
 }

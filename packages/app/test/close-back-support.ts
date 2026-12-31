@@ -43,8 +43,8 @@ interface Listener {
 const real = performance.now.bind(performance);
 const clock = { ahead: 0, stopped: null as number | null };
 performance.now = () => clock.stopped ?? real() + clock.ahead;
-/** What a person leaves between two separate actions: more than touch.rowGuardMs in data/ui/motion.json. */
-const PAUSE_MS = 400;
+/** What a person leaves between two separate actions: more than touch.rowGuardMs in data/ui/motion.json and Home's 500 ms double-tap window. */
+const PAUSE_MS = 600;
 type Point = { readonly clientX: number; readonly clientY: number };
 /** The top right of a phone's window, where Close and the call screen's Menu are. */
 const CORNER = { left: 300, top: 8, right: 376, bottom: 52, width: 76, height: 44, x: 300, y: 8 };
@@ -1098,7 +1098,8 @@ export class Browser {
     return this.app["status"] as string;
   }
   get call(): number {
-    return (this.app["game"] as { menu: { screens: unknown[] } | null } | null)?.menu?.screens.length ?? 0;
+    const menu = (this.app["game"] as { menu: { screens: unknown[]; home?: boolean } | null } | null)?.menu;
+    return menu == null ? 0 : menu.screens.length + (menu.home === false ? 1 : 0);
   }
   /** The player sheet over a phone's draft room. */
   get sheet(): boolean {

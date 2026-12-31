@@ -84,7 +84,7 @@ describe.each(BROWSERS)("CB11, CB12: %s, several times with no touch between", (
 
   it("the third call screen: one screen a Back, then Pause", async () => {
     const b = await at(GAME, { size: PHONE, skips });
-    await b.key("1");
+    await b.key("4");
     await b.key("1");
     const deep = b.call;
     expect(deep).toBeGreaterThanOrEqual(2);

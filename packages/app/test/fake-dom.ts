@@ -8,6 +8,7 @@ import { uiDataOf } from "../src/engine/session";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { DEFAULT_SETTINGS, type Settings } from "../src/ui/storage";
 import { layoutFor } from "../src/ui/layout";
+import { FocusTrail } from "../src/ui/overlay";
 import type { Matchup } from "../src/engine/protocol";
 import type { GameEvent, Team } from "../src/engine/types";
 import { readFileSync } from "node:fs";
@@ -244,6 +245,7 @@ export function appHarness(o: { matchup: Matchup; human: Team; events?: GameEven
     autoAdvancing: false,
     autoPlay: false,
     markCard: null,
+    cardTrail: new FocusTrail(),
     previewArmed: false,
     highlight: 0,
     warned: new Set<string>(),

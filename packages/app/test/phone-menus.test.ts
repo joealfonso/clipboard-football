@@ -305,6 +305,8 @@ describe("Controls' touch table", () => {
     expect(TOUCH_CONTROLS).toEqual([
       ["Pick a row", "Tap it"],
       ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
+      // Added by docs/specs/m3-calling-screen-playbook-and-routes.md, step 7.
+      ["Why", "Tap Why on the calling screen for the coordinator's reasons"],
       // Worded by docs/specs/m2-close-and-back.md.
       ["Go back", "Tap Close or Back, or use your phone's back gesture or button"],
       ["Pause", "Tap Menu at the top right"],
