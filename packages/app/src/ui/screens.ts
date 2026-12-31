@@ -259,14 +259,19 @@ export function autoDraftingLine(picks: number): string {
 }
 
 /** F5c. The draft menu (Esc): Resume, Auto-draft the rest, Draft log, Settings, Save and exit. Esc is Resume. */
-export function draftMenuScreen(o: { readonly picksLeft: number; readonly seed: number; readonly canAuto: boolean }): ScreenModel {
+export function draftMenuScreen(o: { readonly picksLeft: number; readonly seed: number; readonly canAuto: boolean; readonly startersOpen?: number }): ScreenModel {
+  const backupsOnly = o.startersOpen === 0 && o.canAuto;
+  const autoLabel = backupsOnly ? "Auto-draft remaining backups" : "Auto-draft the rest";
+  const autoNote = backupsOnly
+    ? `all starters filled — your ${o.picksLeft} backup ${o.picksLeft === 1 ? "pick is" : "picks are"} made for you`
+    : `your ${o.picksLeft} ${o.picksLeft === 1 ? "pick" : "picks"} left are made for you`;
   return {
     id: "draftMenu",
     title: "Draft menu",
     lines: [franchiseSeedLine(o.seed)],
     rows: [
       row("1", "Resume", "resume"),
-      o.canAuto ? row("2", "Auto-draft the rest", "draftAutoAsk", { note: `your ${o.picksLeft} ${o.picksLeft === 1 ? "pick" : "picks"} left are made for you` }) : row("2", "Auto-draft the rest", "draftAutoAsk", { on: false, reason: "you have no picks left" }),
+      o.canAuto ? row("2", autoLabel, "draftAutoAsk", { note: autoNote }) : row("2", "Auto-draft the rest", "draftAutoAsk", { on: false, reason: "you have no picks left" }),
       row("3", "Draft log", "draftLog"),
       row("4", "Settings", "settings"),
       row("5", "Save and exit to main menu", "draftExit", { note: "saved after every pick" }),

@@ -73,7 +73,7 @@ Credit: "Combine data courtesy of PFR via nflverse".
 
 ### Designed, no nflverse data: MIT, with the code
 
-Hand-written settings, menus and rules. `data/players/names.json` and `data/teams/names.json` are fictional; the pipeline checks them against real names locally but holds none.
+Hand-written settings, menus and rules. `data/players/names.json` and `data/teams/names.json` are fictional; `data/teams/places.json` maps each nickname to a real US city or state/region for display. The pipeline checks them against real names locally but holds none.
 
 `data/calls/catalog.json`, `data/caller/config.json`, `data/caller/latechecks.json`, `data/engine/config.json`, `data/engine/matchup.json`, `data/engine/personnel.json`, `data/engine/why.json`, `data/game/config.json`, `data/game/league.json`, `data/game/clock-sense.json` (clock rules written by hand; docs/MODEL.md gives the real counts behind them), `data/game/step5c-checks.json` (pre-registered thresholds only), `data/game/step5c-accepted.json` (Joseph's accepted check misses), `data/game/step5d-checks.json` (pre-registered thresholds only), `data/game/step5d-accepted.json` (Joseph's accepted step 5d check misses; quotes sim and real figures from the 5d check files), `data/players/ratings.json`, `data/players/names.json`, `data/teams/names.json`, `data/rules/nfl-2026.json`.
 

@@ -105,14 +105,17 @@ describe("A4: the pool", () => {
     expect(generatePool(data, 3)).not.toEqual(generatePool(data, 4));
   });
 
-  it("one distribution per position: an adjusted rating is the plain curve draw scaled and moved about the league mean, any other is the draw itself", () => {
-    const plain = generatePool({ ...data, pool: { ...data.pool, adjust: Object.fromEntries(POSITIONS.map((p) => [p, {}])) as typeof data.pool.adjust } }, 2026);
+  it("one distribution per position: an adjusted rating is the plain curve draw scaled and moved about the center, any other is the draw itself", () => {
+    const legacyPool = { ...data.pool };
+    Reflect.deleteProperty(legacyPool, "proLeague");
+    const baseData = { ...data, pool: legacyPool };
+    const plain = generatePool({ ...baseData, pool: { ...legacyPool, adjust: Object.fromEntries(POSITIONS.map((p) => [p, {}])) as typeof data.pool.adjust } }, 2026);
     const means = leagueMeans(data.game.engine.distributions);
     const curve = data.game.engine.ratings.curve;
     // A spread of scales and offsets, so the clamps are reached, whatever the shipped file holds.
     const wide = Object.fromEntries(POSITIONS.map((p) => [p, Object.fromEntries(Object.keys(data.overallWeights[p] ?? {}).map((r, i) => [r, { scale: 0.8 + 0.3 * i, offset: 9 - 12 * i }]))])) as typeof data.pool.adjust;
     for (const adjust of [data.pool.adjust, wide]) {
-      const pool = generatePool({ ...data, pool: { ...data.pool, adjust } }, 2026);
+      const pool = generatePool({ ...baseData, pool: { ...legacyPool, adjust } }, 2026);
       let moved = 0;
       pool.forEach((p, i) => {
         const was = plain[i] as (typeof plain)[number];
@@ -129,6 +132,17 @@ describe("A4: the pool", () => {
       });
       expect(moved).toBeGreaterThan(1000);
     }
+  });
+
+  it("shipped pro-league pool represents an established pro league: 92+ superstars, pro floor, and realistic starter/backup spread", () => {
+    const pool = generatePool(data, 1);
+    const ovr = overalls(pool, data.overallWeights);
+    const all = pool.map((p) => ovr.get(p.id) as number);
+    expect(Math.max(...all)).toBeGreaterThanOrEqual(94);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(data.pool.floor);
+    expect(all.filter((v) => v >= 92).length).toBeGreaterThanOrEqual(15);
+    const qbMax = Math.max(...pool.filter((p) => p.position === "QB").map((p) => ovr.get(p.id) as number));
+    expect(qbMax).toBeGreaterThanOrEqual(90);
   });
 
   it("no player is in a tier: at each position the first and the last by id draw from the same distribution", () => {
@@ -159,14 +173,22 @@ describe("A4: the pool", () => {
 });
 
 describe("franchiseKit", () => {
-  it("carries the franchise's own standout centering in a copy of the data, and nothing else differs", () => {
-    const before = JSON.stringify(data.game.engine.standouts);
+  it("carries the franchise's standout centering and pro-league engine center in a copy of the data, leaving quick play untouched", () => {
+    const before = JSON.stringify(data.game.engine);
     const kit = franchiseKit(data, { standouts: true });
+    const proCenter = data.pool.proLeague?.leagueCenter;
     expect(kit.data.engine.standouts.centering).toEqual(data.pool.standoutCentering);
     expect({ ...kit.data.engine.standouts, centering: null }).toEqual({ ...data.game.engine.standouts, centering: null });
     for (const k of Object.keys(data.game) as (keyof typeof data.game)[]) if (k !== "engine") expect(kit.data[k], k).toBe(data.game[k]);
-    for (const k of Object.keys(data.game.engine) as (keyof typeof data.game.engine)[]) if (k !== "standouts") expect(kit.data.engine[k], k).toBe(data.game.engine[k]);
-    expect(JSON.stringify(data.game.engine.standouts)).toBe(before);
+    for (const k of Object.keys(data.game.engine) as (keyof typeof data.game.engine)[]) {
+      if (k !== "standouts" && k !== "distributions" && k !== "participants") expect(kit.data.engine[k], k).toBe(data.game.engine[k]);
+    }
+    if (proCenter !== undefined) {
+      expect(kit.data.engine.participants.center).toBe(proCenter);
+      const km = leagueMeans(kit.data.engine.distributions);
+      for (const p of POSITIONS) for (const v of Object.values(km[p] ?? {})) expect(v).toBe(proCenter);
+    }
+    expect(JSON.stringify(data.game.engine)).toBe(before);
     expect(franchiseKit(data, { closeCalls: true }).closeCalls).toBe(true);
     expect(franchiseKit(data, { closeCalls: false }).closeCalls).toBeUndefined();
   });
@@ -175,15 +197,26 @@ describe("franchiseKit", () => {
     const { teams } = leagueFromSeed(data.game, 2026);
     const coach = averageCoachFor(data.game);
     const engine = data.game.engine;
+    const proCenter = data.pool.proLeague?.leagueCenter;
+    const recenteredEngine = (centering: typeof engine.standouts.centering) => {
+      if (proCenter === undefined) return { ...engine, standouts: { ...engine.standouts, centering } };
+      const ratings = Object.fromEntries(Object.entries(engine.distributions.ratings).map(([p, rs]) => [p, Object.fromEntries(Object.entries(rs).map(([r, v]) => [r, { ...v, mean: proCenter }]))]));
+      return {
+        ...engine,
+        distributions: { ...engine.distributions, ratings },
+        participants: { ...engine.participants, center: proCenter },
+        standouts: { ...engine.standouts, centering },
+      };
+    };
     /** Games 1 to 12 of league 2026 as the kit's own resolve decides them. */
     const games = (kit: GameKit): string => JSON.stringify(Array.from({ length: 12 }, (_, i) => playGame(setupGame(teams, 2026, i + 1, () => coach), kit, Rng.fromSeed(i + 1)).events));
-    const reference = (centering: typeof engine.standouts.centering, standouts = true): GameKit => ({ ...prepareGame(data.game, { standouts, closeCalls: false }), resolve: createEngine({ ...engine, standouts: { ...engine.standouts, centering } }, { standouts, closeCalls: false }) });
+    const reference = (centering: typeof engine.standouts.centering, standouts = true): GameKit => ({ ...prepareGame(data.game, { standouts, closeCalls: false }), resolve: createEngine(recenteredEngine(centering), { standouts, closeCalls: false }) });
     const kitOf = (d: FranchiseData, standouts = true): GameKit => franchiseKit(d, { standouts, closeCalls: false });
 
     it("the shipped centering, not quick play's", () => {
       const played = games(kitOf(data));
       expect(played).toBe(games(reference(data.pool.standoutCentering)));
-      expect(played).not.toBe(games(reference(engine.standouts.centering)));
+      expect(played).not.toBe(games({ ...prepareGame(data.game, { standouts: true, closeCalls: false }), resolve: createEngine(engine, { standouts: true, closeCalls: false }) }));
     }, 60_000);
 
     it("whatever the pool's centering is", () => {

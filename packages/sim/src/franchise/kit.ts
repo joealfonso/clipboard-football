@@ -17,6 +17,7 @@
 // The coach styles switch is no part of the kit: it decides the coaches, which games.ts gameSetup reads.
 // The playbook switch is stored but not read: play designs are not built.
 
+import type { Distributions } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseSettings } from "../../../shared/src/franchise";
 import { prepareGame } from "../loop/play";
 import type { GameKit } from "../loop/play";
@@ -29,6 +30,15 @@ function centeringSet(settings: KitSettings, data: FranchiseData): "pool" | "tra
   if (settings.training !== true) return "pool";
   const { roster } = settings;
   return roster?.depth === true && roster.rotation && roster.injuries && data.rosterPlay !== undefined ? "rosterPlay" : "training";
+}
+
+/** Shifts every position/rating league mean to `center` in a fresh copy of `distributions`. */
+function centeredDistributions(distributions: Distributions, center: number): Distributions {
+  const ratings: Record<string, Record<string, { readonly source: "measured" | "designed"; readonly mean: number; readonly p10: number; readonly p50: number; readonly p90: number }>> = {};
+  for (const [pos, rs] of Object.entries(distributions.ratings)) {
+    ratings[pos] = Object.fromEntries(Object.entries(rs).map(([r, v]) => [r, { ...v, mean: center }]));
+  }
+  return { ...distributions, ratings };
 }
 
 const kits = new WeakMap<FranchiseData, Map<string, GameKit>>();
@@ -48,8 +58,14 @@ export function franchiseKit(data: FranchiseData, settings: KitSettings = {}): G
   if (kit === undefined) {
     const credit = set === "rosterPlay" ? data.rosterPlay?.credit : undefined;
     const coefs: Readonly<Record<string, number>> = credit === undefined ? {} : { sacker: credit.sackerTilt, interceptor: credit.interceptorTilt };
-    const participants = credit === undefined ? engine.participants : { ...engine.participants, tilts: engine.participants.tilts.map((t) => ({ ...t, coef: coefs[t.role] ?? t.coef })) };
-    kit = prepareGame({ ...data.game, engine: { ...engine, participants, standouts: { ...engine.standouts, centering: (data[set] ?? data.pool).standoutCentering } } }, { standouts, closeCalls });
+    const proCenter = data.pool.proLeague?.leagueCenter;
+    const participants = {
+      ...engine.participants,
+      ...(proCenter === undefined ? {} : { center: proCenter }),
+      ...(credit === undefined ? {} : { tilts: engine.participants.tilts.map((t) => ({ ...t, coef: coefs[t.role] ?? t.coef })) }),
+    };
+    const distributions = proCenter === undefined ? engine.distributions : centeredDistributions(engine.distributions, proCenter);
+    kit = prepareGame({ ...data.game, engine: { ...engine, distributions, participants, standouts: { ...engine.standouts, centering: (data[set] ?? data.pool).standoutCentering } } }, { standouts, closeCalls });
     byKey.set(key, kit);
   }
   return kit;

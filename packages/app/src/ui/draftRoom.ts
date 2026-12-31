@@ -362,6 +362,101 @@ export function slotStrip(s: Pick<PositionSummary, "players" | "min" | "target">
   return { cells, extra: s.players.slice(s.target).map((p) => p.overall) };
 }
 
+/** The tracker's starter/backup progress across the whole roster. */
+export interface RosterProgress {
+  readonly startersFilled: number;
+  readonly startersTotal: number;
+  readonly startersOpen: number;
+  readonly backupsFilled: number;
+  readonly backupsTotal: number;
+  readonly backupsOpen: number;
+  readonly extraCount: number;
+  readonly phase: "starters" | "backups" | "complete";
+}
+
+/** Per-position starter vs backup counts and backup average. */
+export interface PositionNeeds {
+  readonly startersFilled: number;
+  readonly startersTotal: number;
+  readonly startersOpen: number;
+  readonly backupsFilled: number;
+  readonly backupsTotal: number;
+  readonly backupsOpen: number;
+  readonly backupAverage: number | null;
+}
+
+export type PlayerTier = "Superstar" | "Pro Bowler" | "Starter" | "Backup" | "Depth";
+
+/** Pro-league player caliber tier derived from overall rating (display only). */
+export function playerTier(overall: number): PlayerTier {
+  if (overall >= 92) return "Superstar";
+  if (overall >= 85) return "Pro Bowler";
+  if (overall >= 76) return "Starter";
+  if (overall >= 67) return "Backup";
+  return "Depth";
+}
+
+/** Starter vs backup breakdown for one position. */
+export function positionNeeds(s: Pick<PositionSummary, "players" | "count" | "min" | "target" | "neededToStart">): PositionNeeds {
+  const startersTotal = s.min;
+  const startersFilled = Math.min(s.count, s.min);
+  const startersOpen = Math.max(0, s.neededToStart);
+  const backupsTotal = Math.max(0, s.target - s.min);
+  const backupsFilled = Math.max(0, Math.min(s.count - s.min, backupsTotal));
+  const backupsOpen = Math.max(0, backupsTotal - backupsFilled);
+  const bks = s.players.slice(s.min);
+  const backupAverage = bks.length === 0 ? null : Math.round((bks.reduce((acc, p) => acc + p.overall, 0) / bks.length) * 10) / 10;
+  return { startersFilled, startersTotal, startersOpen, backupsFilled, backupsTotal, backupsOpen, backupAverage };
+}
+
+/** Starter vs backup progress across all 11 positions on a team summary. */
+export function rosterProgress(summary: TeamSummary): RosterProgress {
+  let startersFilled = 0;
+  let startersTotal = 0;
+  let backupsFilled = 0;
+  let backupsTotal = 0;
+  let extraCount = 0;
+  for (const p of DRAFT_POSITIONS) {
+    const s = summary.positions[p];
+    const n = positionNeeds(s);
+    startersFilled += n.startersFilled;
+    startersTotal += n.startersTotal;
+    backupsFilled += n.backupsFilled;
+    backupsTotal += n.backupsTotal;
+    extraCount += Math.max(0, s.count - s.target);
+  }
+  const startersOpen = Math.max(0, startersTotal - startersFilled);
+  const backupsOpen = Math.max(0, backupsTotal - backupsFilled);
+  const phase: RosterProgress["phase"] = startersOpen > 0 ? "starters" : backupsOpen > 0 ? "backups" : "complete";
+  return { startersFilled, startersTotal, startersOpen, backupsFilled, backupsTotal, backupsOpen, extraCount, phase };
+}
+
+/** How drafting this player affects your current roster at his position. */
+export function rosterImpactLine(
+  p: Pick<AvailablePlayer, "position" | "overall" | "depthRank">,
+  pos: Pick<PositionSummary, "players" | "count" | "min" | "target" | "neededToStart" | "neededToTarget">,
+): string {
+  if (pos.neededToStart > 0) {
+    if (pos.count === 0) return `Fills your #1 starting ${p.position} spot.`;
+    return `Fills open starting ${p.position} spot (${ordinal(p.depthRank)} on depth chart).`;
+  }
+  if (p.depthRank <= pos.min) {
+    const displaced = pos.players[pos.min - 1];
+    if (displaced !== undefined && p.overall > displaced.overall) {
+      return `Upgrades starter ${shortName(displaced.name)} (${displaced.overall} -> ${p.overall}, +${p.overall - displaced.overall} OVR).`;
+    }
+    return `Starts at ${p.position} (${ordinal(p.depthRank)} on depth chart).`;
+  }
+  if (pos.neededToTarget > 0) return `Fills backup ${p.position} spot (${ordinal(p.depthRank)} of ${pos.target}).`;
+  return `Extra depth at ${p.position} (${ordinal(p.depthRank)}; target ${pos.target} met).`;
+}
+
+/** Banner note when all starting spots are filled and the team is drafting backups. */
+export function backupPhaseNote(progress: Pick<RosterProgress, "startersTotal" | "startersOpen">, left: number): string | null {
+  if (progress.startersOpen > 0 || left <= 0) return null;
+  return `All ${progress.startersTotal} starters filled — drafting backups (${left} ${left === 1 ? "pick" : "picks"} left; Esc to auto-draft backups).`;
+}
+
 /** "Starters open: 22", or in words once five or fewer positions are short: "Starters open: OL 2, CB, K". */
 export function startersOpenText(user: Pick<DraftView["user"], "requiredLeft" | "mustFill">): string {
   return user.mustFill.length > 0 && user.mustFill.length <= 5 ? `Starters open: ${mustFillText(user.mustFill)}` : `Starters open: ${user.requiredLeft}`;

@@ -3,7 +3,7 @@
 // schemas that produce the data types live in franchise-schema.ts. Everything here is designed
 // unless a data file cites a source (docs/specs/m4-franchise-core.md).
 
-import type { BaseRating, Position, StandoutKindId } from "./engine";
+import type { BaseRating, CurvePoint, Position, StandoutKindId } from "./engine";
 import type { DecisionAnswer, DefenseLine, GameData, KickingLine, PassingLine, PlayerLine, PuntingLine, ReceivingLine, RushingLine } from "./game";
 import type { StaffConfig } from "./recommend";
 
@@ -56,6 +56,26 @@ export interface PoolAdjust {
   readonly offset: number;
 }
 
+/**
+ * Optional pro-league pool model (data/franchise/pool.json): generates an established pro league
+ * where player ratings share correlated talent (Gaussian copula mapped through `curve`), and
+ * franchiseKit re-centers engine rating effects and participant tilts on `leagueCenter`.
+ */
+export interface ProLeagueConfig {
+  /** Target deployed starter mean rating (e.g. 80); franchiseKit centers distributions and participant tilts here. */
+  readonly leagueCenter: number;
+  /** Piecewise-linear percentile curve [0..1] -> rating for overall-weighted ratings before adjust. */
+  readonly curve: readonly CurvePoint[];
+  /** Piecewise-linear percentile curve [0..1] -> rating for secondary ratings not weighed by overall. */
+  readonly secondaryCurve: readonly CurvePoint[];
+  /** Latent talent weight for weighted ratings (0..1; pairwise skill correlation is talentCorrelation^2). */
+  readonly talentCorrelation: number;
+  /** Latent talent weight for secondary ratings (0..1). */
+  readonly secondaryCorrelation: number;
+  /** Optional target deployed SD of weighted ratings during pool tuning (defaults to quick play's SD). */
+  readonly targetRatingSd?: number | undefined;
+}
+
 /** data/franchise/pool.json (designed, tuned on simulated leagues). */
 export interface PoolConfig {
   readonly schemaVersion: number;
@@ -66,6 +86,8 @@ export interface PoolConfig {
   readonly adjust: Readonly<Record<Position, Readonly<Record<string, PoolAdjust>>>>;
   /** The lowest adjusted rating. */
   readonly floor: number;
+  /** Optional established pro-league distribution; absent keeps the M1 curve centered on 65. */
+  readonly proLeague?: ProLeagueConfig | undefined;
   /** The franchise's own standout centering, used by franchiseKit in place of data/engine/standouts.json's. */
   readonly standoutCentering: Readonly<Record<StandoutKindId, number>>;
   /** Full names are unique within a pool: a repeat is redrawn up to `maxRedraws` times, then the next free pair is taken. */

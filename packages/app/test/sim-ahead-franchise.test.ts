@@ -183,9 +183,9 @@ describe("the App", () => {
     said.length = 0;
     await simAhead("quarter");
     expect(now().menu).not.toBeNull();
-    const hurt = h.call<string[]>("hurtLines", now(), (now() as unknown as { hurt?: unknown[] }).hurt ?? [], true);
+    const hurt = h.call<string>("saidHurt", now(), (now() as unknown as { hurt?: unknown[] }).hurt ?? []);
     const { label, text } = (now() as unknown as { simmed: { label: string; text: string } }).simmed;
-    expect(said).toEqual([[`${label}: ${text}`, ...hurt].join(" ")]);
+    expect(said).toEqual([[`${label}: ${text}`, hurt].filter((t) => t !== "").join(" ")]);
     await simAhead("game");
     await reply();
     expect(top()).toBe("end");

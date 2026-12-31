@@ -205,7 +205,7 @@ function alone(prep: Prep, seed: number): Step[] {
 }
 /** The first seed from `from` whose game the worker says holds the case. */
 function seedWhere(prep: Prep, from: number, has: (steps: readonly Step[]) => boolean): { seed: number; steps: Step[] } {
-  for (let seed = from; seed < from + 20; seed++) {
+  for (let seed = from; seed < from + 60; seed++) {
     const steps = alone(prep, seed);
     if (has(steps)) return { seed, steps };
   }
