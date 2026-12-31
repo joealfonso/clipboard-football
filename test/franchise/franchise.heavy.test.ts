@@ -21,7 +21,7 @@ import type { Tally } from "../../scripts/franchise/measure";
 
 const data = loadFranchiseData();
 const limits = rosterLimits(data);
-const means = leagueMeans(data.game.engine.distributions);
+const means = leagueMeans(franchiseKit(data).data.engine.distributions);
 const teamOf = (seed: number): string => `T${String(seed % 32).padStart(2, "0")}`;
 const LONG = 3_600_000;
 const avg = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -36,7 +36,7 @@ describe("A5, A10, A11, B13, B14, B16, B18: drafted leagues beside quick-play le
   const get = (t: Tally, key: string): number => t.sums[key] ?? 0;
 
   beforeAll(() => {
-    const weights = deploymentWeights(data.game);
+    const weights = deploymentWeights(data);
     for (let seed = tol.A5_REPORT_FIRST_SEED; seed < tol.A5_REPORT_FIRST_SEED + tol.A5_LEAGUES; seed++) {
       const early = seed >= tol.B13_REPORT_FIRST_SEED && seed < tol.B13_REPORT_FIRST_SEED + tol.B13_LEAGUES;
       addDrafted(early ? drafted200 : drafted, data, draftedLeague(data, seed), weights);
@@ -73,12 +73,13 @@ describe("A5, A10, A11, B13, B14, B16, B18: drafted leagues beside quick-play le
     expect(off).toEqual([]);
   });
 
-  it(`A10: the deployed SD of each rating is within ${100 * tol.A10_SD_TOLERANCE}% of quick play's`, () => {
+  it(`A10: the deployed SD of each rating is within ${100 * tol.A10_SD_TOLERANCE}% of target`, () => {
     const off: string[] = [];
     let worst = 0;
     let at = "";
     each((p, r) => {
-      const ratio = moments(drafted, p, r).sd / moments(quick, p, r).sd;
+      const target = data.pool.proLeague?.targetRatingSd ?? moments(quick, p, r).sd;
+      const ratio = moments(drafted, p, r).sd / target;
       if (Math.abs(ratio - 1) > worst) {
         worst = Math.abs(ratio - 1);
         at = `${p}.${r}`;
@@ -175,7 +176,7 @@ describe("B17: kickers and punters", () => {
   it(`over ${tol.B17_LEAGUES} leagues: none in rounds 1 to ${tol.B17_NONE_THROUGH_ROUND}; none under ${tol.B17_STANDOUT_OVERALL} before round ${tol.B17_FIRST_ROUND_MIN} in ${100 * tol.B17_LEAGUE_SHARE_MIN}%, for the AI teams and the auto-pick alike; a second is rare; the best kicker at ${tol.B17_STANDOUT_OVERALL} or more goes by round ${tol.B17_BEST_KICKER_ROUND_MAX} in ${100 * tol.B17_BEST_KICKER_SHARE_MIN}%`, () => {
     const t = newTally();
     // The rounds read no rating, so deployment weights from a few games are enough.
-    const weights = deploymentWeights(data.game, 5);
+    const weights = deploymentWeights(data, 5);
     for (let seed = tol.B17_FIRST_SEED; seed < tol.B17_FIRST_SEED + tol.B17_LEAGUES; seed++) addDrafted(t, data, draftedLeague(data, seed), weights);
     for (const line of draftReadings(t, null, 32, data.roster.rosterSize)) console.log(line);
     const b = b17(t.rows, 32);
@@ -197,8 +198,8 @@ describe("A6a, A10: games", () => {
     const kit = franchiseKit(data, { standouts });
     const quickKit = prepareGame(data.game, { standouts });
     for (let seed = tol.A6A_REPORT_FIRST_SEED; seed < tol.A6A_REPORT_FIRST_SEED + tol.A6A_LEAGUES; seed++) {
-      playLeague(franchise, kit, draftedTeams(draftedLeague(data, seed), data), seed, tol.A6A_GAMES_PER_LEAGUE, standouts);
-      playLeague(quick, quickKit, leagueFromSeed(data.game, seed).teams, seed, tol.A6A_GAMES_PER_LEAGUE, standouts);
+      playLeague(franchise, kit, data.clockSense, draftedTeams(draftedLeague(data, seed), data), seed, tol.A6A_GAMES_PER_LEAGUE, standouts);
+      playLeague(quick, quickKit, data.clockSense, leagueFromSeed(data.game, seed).teams, seed, tol.A6A_GAMES_PER_LEAGUE, standouts);
     }
     const a = gameMeans(franchise);
     const b = gameMeans(quick);

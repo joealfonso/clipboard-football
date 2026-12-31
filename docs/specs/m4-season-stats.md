@@ -89,8 +89,8 @@ The two fields are set when the first game becomes final under the new build, no
 
 ## Definitions
 
-- **What counts:** exactly what `playerBoxScore` gives. Its rules are in docs/MODEL.md, "Per-player box score", and stay designed. One tackler a play, so no assists. A sack isn't also a tackle.
-- **Start:** he was among the first men at his position in the pool handed to the engine at kickoff, as many as `rosterLimits` says the engine needs. That's 33 a team. It counts even if he never gets a stat. With M5's rosters on: a man out injured is passed over, the next healthy man in the depth order starts, rotation's turns don't matter, and a man who comes in during the game gets no start.
+- **What counts:** exactly what `playerBoxScore` gives. Its rules are in docs/MODEL.md, "Per-player box score", and stay designed. One tackler a play, so no assists. A sack is also a tackle, so a strip-sack that is run back and stopped gives two men one each (changed 2026-12-27; docs/DECISIONS.md, "A sack is a tackle too").
+- **Start:** he was one of the 11 men on the field for his team's first offensive or first defensive run or pass snap. That's 22 a team, with no kicker or punter. It counts even if he never gets a stat. Changed 2026-12-27: it was the first men at each position, as many as the engine ever needs, 33 a team (docs/DECISIONS.md, "Starts are 11 a side").
 - **Regular season only.** Playoff games never change `lines`.
 - **Traded players** keep one total across teams. Lists show the team they are on now. A trade can move a player past his bye, so 18 starts in an 18-week season is legal.
 - **When totals change:** in the same step that makes a game final, for games you played, Auto and simmed games. A game in progress, quit or failed adds nothing.
@@ -195,7 +195,7 @@ Reading each player's line took 0.8 to 1.1 ms a game, beside 30 to 49 ms to sim 
 ## Locked and likely to change
 
 - **Locked:** the shape and column order of `lines`, regular season only, one total per player, no re-sim, digests unchanged.
-- **Likely to change:** which lists, five rows, tab copy, and how the leaders look once M5's rotation lands. If rotation changes who plays, starts still means the first men up at kickoff.
+- **Likely to change:** which lists, five rows, tab copy, and how the leaders look once M5's rotation lands. Starts means the men on the first snap, rotation included (changed 2026-12-27).
 
 ## Questions settled (Joseph, 2026-12-25: both recommendations approved)
 

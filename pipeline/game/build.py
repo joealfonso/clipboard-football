@@ -9,8 +9,9 @@ wp.validation.json and docs/WP_REPORT.md. `--in-sample-only` reads 2016-2023 onl
 2024-2025 row is loaded), for the in-sample run that comes before the holdout. Exits 1 when a
 gated component metric (C7) or a win probability gate (WP7) fails on 2024-2025, after writing everything; 2 when the cache is
 not usable; 4 when a team name matches a real NFL nickname or city, or a team code in
-data/teams/codes.json is missing, malformed, shared or a real NFL abbreviation, or a team color in
-data/teams/colors.json is missing, not a slot or for no team; 5 when a designed
+data/teams/codes.json is missing, malformed, shared or a real NFL abbreviation, a team color in
+data/teams/colors.json is missing, not a slot or for no team, or a team place in
+data/teams/places.json is missing, empty, shared or a real NFL nickname; 5 when a designed
 late-kneel mask state has a real kneel in 2016-2023 (the counts are rewritten into
 data/game/config.json first).
 """
@@ -32,6 +33,7 @@ from pipeline.game import actuals as actuals_mod
 from pipeline.game import decisions as dec
 from pipeline.game import team_codes
 from pipeline.game import team_colors
+from pipeline.game import team_places
 from pipeline.game import wp as wp_mod
 from pipeline.game import wp_report
 from pipeline.game.ep import fit_ep
@@ -191,7 +193,9 @@ def build(source: Source, root: Path = REPO, *, in_sample_only: bool = False, lo
     # layout spec, Decision 14).
     names_path = root / "data/teams/names.json"
     codes_path = root / "data/teams/codes.json"
+    places_path = root / "data/teams/places.json"
     abbreviations = None
+    real_nicknames = None
     try:
         from pipeline.game import real_names
     except ImportError:
@@ -201,6 +205,7 @@ def build(source: Source, root: Path = REPO, *, in_sample_only: bool = False, lo
         abbreviations = getattr(real_names, "ABBREVIATIONS", None)
         if abbreviations is None:
             log("team-code check against real abbreviations skipped: pipeline/game/real_names.py has no ABBREVIATIONS")
+        real_nicknames = getattr(real_names, "NICKNAMES", None)
         clash = real_names.check_file(names_path)
     if clash:
         print("data/teams/names.json matches real NFL names: " + ", ".join(clash), file=sys.stderr)
@@ -212,6 +217,10 @@ def build(source: Source, root: Path = REPO, *, in_sample_only: bool = False, lo
     color_problems = team_colors.check_file(root / "data/teams/colors.json", names_path)
     if color_problems:
         print("data/teams/colors.json fails its check: " + ", ".join(color_problems), file=sys.stderr)
+        return 4
+    place_problems = team_places.check_file(places_path, names_path, real_nicknames)
+    if place_problems:
+        print("data/teams/places.json fails its check: " + ", ".join(place_problems), file=sys.stderr)
         return 4
     cfg = read_json(root, GAME_DIR / "config.json")
     engine_cfg = read_json(root, "data/engine/config.json")

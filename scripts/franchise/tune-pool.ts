@@ -41,7 +41,7 @@ function runJob(job: Job): Tally | GameSums {
   if (job.kind === "games") {
     const sums = newGameSums();
     const kit = franchiseKit(data, { standouts: true });
-    for (let seed = job.first; seed < job.first + job.count; seed++) playLeague(sums, kit, draftedTeams(draftedLeague(data, seed), data), seed, A6A_GAMES_PER_LEAGUE, true);
+    for (let seed = job.first; seed < job.first + job.count; seed++) playLeague(sums, kit, data.clockSense, draftedTeams(draftedLeague(data, seed), data), seed, A6A_GAMES_PER_LEAGUE, true);
     return sums;
   }
   const t = newTally();
@@ -72,6 +72,14 @@ async function tally(kind: "drafted" | "quickPlay", pool: unknown, weights: Depl
   return t;
 }
 
+function targetCenter(data: FranchiseData, centers: ReturnType<typeof leagueMeans>, p: Position, r: string): number {
+  return data.pool.proLeague?.leagueCenter ?? (centers[p]?.[r] as number);
+}
+
+function targetSd(data: FranchiseData, quick: Tally, p: Position, r: string): number {
+  return data.pool.proLeague?.targetRatingSd ?? moments(quick, p, r).sd;
+}
+
 function gaps(data: FranchiseData, t: Tally, quick: Tally, over: (p: Position, r: string) => boolean): { mean: number; sd: number; meanAt: string; sdAt: string } {
   const centers = leagueMeans(data.game.engine.distributions);
   const out = { mean: 0, sd: 0, meanAt: "", sdAt: "" };
@@ -79,8 +87,8 @@ function gaps(data: FranchiseData, t: Tally, quick: Tally, over: (p: Position, r
     for (const r of Object.keys(centers[p] ?? {})) {
       if (!over(p, r)) continue;
       const m = moments(t, p, r);
-      const mean = Math.abs(m.mean - (centers[p]?.[r] as number));
-      const sd = Math.abs(m.sd / moments(quick, p, r).sd - 1);
+      const mean = Math.abs(m.mean - targetCenter(data, centers, p, r));
+      const sd = Math.abs(m.sd / targetSd(data, quick, p, r) - 1);
       if (mean > out.mean) Object.assign(out, { mean, meanAt: `${p}.${r}` });
       if (sd > out.sd) Object.assign(out, { sd, sdAt: `${p}.${r}` });
     }
@@ -105,7 +113,7 @@ async function main(): Promise<void> {
   const jobs = args.includes("--jobs") ? Number(args[args.indexOf("--jobs") + 1]) : 4;
   const file = readJson(FRANCHISE_FILES.pool) as PoolConfig;
   const base = loadFranchise();
-  const weights = deploymentWeights(base.game);
+  const weights = deploymentWeights(base);
   const weighs = (p: Position, r: string): boolean => Object.hasOwn(base.overallWeights[p] ?? {}, r);
   const centers = leagueMeans(base.game.engine.distributions);
   const adjust = Object.fromEntries(POSITIONS.map((p) => [p, Object.fromEntries(Object.keys(base.overallWeights[p] ?? {}).map((r) => [r, { scale: 1, offset: 0 }]))])) as Adjust;
@@ -119,14 +127,15 @@ async function main(): Promise<void> {
     console.error(`[tune-pool] pass ${passes}: weighted mean ${gap.mean.toFixed(3)} (${gap.meanAt}), SD ${gap.sd.toFixed(3)} (${gap.sdAt}); not weighted mean ${plain.mean.toFixed(3)} (${plain.meanAt}), SD ${plain.sd.toFixed(3)} (${plain.sdAt})`);
     if (gap.mean <= A5_TOLERANCE / 2 && gap.sd <= A10_SD_TOLERANCE / 2) break;
     const settling = passes >= FULL_PASSES;
+    const step = passes === 0 ? 1 : settling ? 0.5 : 0.7;
     for (const p of POSITIONS) {
       for (const [r, a] of Object.entries(adjust[p])) {
         const m = moments(t, p, r);
-        const off = (centers[p]?.[r] as number) - m.mean;
-        const ratio = moments(quick, p, r).sd / m.sd;
+        const off = targetCenter(base, centers, p, r) - m.mean;
+        const ratio = targetSd(base, quick, p, r) / m.sd;
         adjust[p][r] = {
-          scale: settling && Math.abs(1 / ratio - 1) <= A10_SD_TOLERANCE / 2 ? a.scale : round(a.scale * ratio, 4),
-          offset: settling && Math.abs(off) <= A5_TOLERANCE / 2 ? a.offset : round(a.offset + (settling ? 0.5 : 1) * off, 3),
+          scale: settling && Math.abs(1 / ratio - 1) <= A10_SD_TOLERANCE / 2 ? a.scale : round(a.scale * (1 + step * (ratio - 1)), 4),
+          offset: settling && Math.abs(off) <= A5_TOLERANCE / 2 ? a.offset : round(a.offset + step * off, 3),
         };
       }
     }
@@ -152,7 +161,7 @@ async function main(): Promise<void> {
       worstSd: round(gap.sd, 3),
       draftAiSha256: sha256(JSON.stringify(readJson(FRANCHISE_FILES.draftAi))),
       rosterSha256: sha256(JSON.stringify(readJson(FRANCHISE_FILES.roster))),
-      note: `Over the ratings the overall weights name. Standout centering over the first ${CENTERING_LEAGUES} tuning leagues, ${A6A_GAMES_PER_LEAGUE} games each.`,
+      note: `Over the ratings the overall weights name. Standout centering over the first ${CENTERING_LEAGUES} tuning leagues, ${A6A_GAMES_PER_LEAGUE} games each, clock sense on.`,
     },
   };
   const text = `${pretty(out)}\n`;

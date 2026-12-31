@@ -28,6 +28,7 @@ import { teamName } from "../../src/franchise/games";
 import { playGame, type GameRecord, type GameSetup } from "../../src/loop/play";
 import { Rng } from "../../src/rng";
 import { winProbabilitySeries } from "../../src/wp/series";
+import { withoutClockSense } from "../../../../scripts/franchise/data";
 import { BUILD_A, load } from "../franchise/spec-save-support";
 import { gameData, shippedData, value } from "../franchise/spec-support";
 import { seasonStart } from "../franchise/spec-weeks-support";
@@ -36,8 +37,9 @@ import { model } from "./wp-support";
 
 vi.setConfig({ testTimeout: 300_000 });
 
-const SEED = 7301;
-const base: FranchiseData = shippedData();
+const SEED = 7305;
+/** Clock sense off: the season SEED was picked for, in which the user reaches the playoffs. */
+const base: FranchiseData = withoutClockSense(shippedData());
 const withKit: FranchiseData = { ...base, winProbability: wpKit(gameData(), model) } as FranchiseData;
 const describer = describerFor(gameData());
 

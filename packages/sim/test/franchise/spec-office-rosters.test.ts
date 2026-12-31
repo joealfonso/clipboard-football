@@ -588,43 +588,44 @@ describe("ruling 7: a week closes with injuries before the fill", () => {
     // Everyone on the field on every snap is hurt for three games.
     const all = withRates(data, () => missing(1000, 0, 3));
     const week1 = start.season.schedule.filter((g) => g.week === 1);
-    // A comes before B in league order and plays the last game; B's made-up game is a win, so A fills first.
-    const last = week1.find((g) => g.home !== USER && g.away !== USER) as (typeof week1)[number];
-    const A = [last.home, last.away].sort((a, b) => teamNo(start, a) - teamNo(start, b))[0] as TeamId;
-    const others = week1.filter((g) => g.id !== last.id);
-    const B = others.flatMap((g) => [g.home, g.away]).find((t) => t !== USER && teamNo(start, t) > teamNo(start, A)) as TeamId;
-    const results = others.map((g) => fabricated(g, g.home === B || g.away === B ? B : g.home));
-    const base: FranchiseState = { ...start, settings: { ...start.settings, office: { moves: true, opinions: false, money: false } }, season: { ...start.season, results } };
-
     const tried: Position[] = ["WR", "DL", "OL", "CB", "LB"];
     let proved = 0;
-    for (const p of tried) {
-      const free = freeAgents(base, data).filter((f) => f.position === p).map((f) => f.id);
-      const x = free[0] as string;
-      // A takes the best free man, one over its size; B is one short of the position's minimum.
-      let s: FranchiseState = { ...base, rosters: { ...base.rosters, [A]: [...(base.rosters[A] as readonly string[]), x] }, numbers: { ...base.numbers, [x]: 0 }, moves: [{ season: 0, week: 1, teamId: A, playerId: x, kind: "sign" }] };
-      const used = new Set((s.rosters[A] as readonly string[]).filter((id) => id !== x).map((id) => s.numbers[id]));
-      s = { ...s, numbers: { ...s.numbers, [x]: Array.from({ length: 100 }, (_, n) => n).find((n) => n >= (p === "OL" ? 60 : p === "DL" ? 90 : p === "LB" ? 40 : p === "CB" ? 20 : 10) && !used.has(n)) as number } };
-      for (const id of at(s, B, p).slice(limits[p].min - 1)) s = dropped(s, B, id, 1);
-      const after = must(simFranchiseGame(s, all, last.id)).state;
-      expect(after.season.results).toHaveLength(week1.length);
-      const moves = (after.moves ?? []).slice((s.moves ?? []).length);
-      const cutX = moves.findIndex((m) => m.teamId === A && m.kind === "cut" && m.playerId === x);
-      const hurtX = (after.injuries ?? []).some((i) => i.playerId === x);
-      if (cutX === -1 || !hurtX) continue;
-      // Filled without this week's injuries, B takes x, the best free man: only there does the order matter.
-      const early = fillLeague({ ...after, rosters: s.rosters, numbers: s.numbers, moves: s.moves as readonly MoveRecord[], injuries: [] }, all, 2);
-      if ((early.moves ?? []).slice((s.moves ?? []).length).find((m) => m.teamId === B && m.kind === "sign" && position(m.playerId) === p)?.playerId !== x) continue;
-      const signs = moves.filter((m) => m.teamId === B && m.kind === "sign" && position(m.playerId) === p).map((m) => m.playerId);
-      expect(signs.length).toBeGreaterThan(0);
-      expect(signs).not.toContain(x);
-      // Everyone on the field is hurt, so teams that fill before B sign replacements too: B gets the best man they left.
-      const taken = new Set(moves.slice(0, moves.findIndex((m) => m.teamId === B && m.playerId === signs[0])).filter((m) => m.kind === "sign").map((m) => m.playerId));
-      expect(signs[0]).toBe(free.find((id) => id !== x && !taken.has(id)));
-      // Logged with the week open once week 1 has closed.
-      expect(moves.every((m) => m.week === 2)).toBe(true);
-      proved++;
-      break;
+    outer: for (const last of week1.filter((g) => g.home !== USER && g.away !== USER)) {
+      // A comes before B in league order and plays the last game; B's made-up game is a win, so A fills first.
+      const A = [last.home, last.away].sort((a, b) => teamNo(start, a) - teamNo(start, b))[0] as TeamId;
+      const others = week1.filter((g) => g.id !== last.id);
+      const B = others.flatMap((g) => [g.home, g.away]).find((t) => t !== USER && teamNo(start, t) > teamNo(start, A));
+      if (B === undefined) continue;
+      const results = others.map((g) => fabricated(g, g.home === B || g.away === B ? B : g.home));
+      const base: FranchiseState = { ...start, settings: { ...start.settings, office: { moves: true, opinions: false, money: false } }, season: { ...start.season, results } };
+      for (const p of tried) {
+        const free = freeAgents(base, data).filter((f) => f.position === p).map((f) => f.id);
+        const x = free[0] as string;
+        // A takes the best free man, one over its size; B is one short of the position's minimum.
+        let s: FranchiseState = { ...base, rosters: { ...base.rosters, [A]: [...(base.rosters[A] as readonly string[]), x] }, numbers: { ...base.numbers, [x]: 0 }, moves: [{ season: 0, week: 1, teamId: A, playerId: x, kind: "sign" }] };
+        const used = new Set((s.rosters[A] as readonly string[]).filter((id) => id !== x).map((id) => s.numbers[id]));
+        s = { ...s, numbers: { ...s.numbers, [x]: Array.from({ length: 100 }, (_, n) => n).find((n) => n >= (p === "OL" ? 60 : p === "DL" ? 90 : p === "LB" ? 40 : p === "CB" ? 20 : 10) && !used.has(n)) as number } };
+        for (const id of at(s, B, p).slice(limits[p].min - 1)) s = dropped(s, B, id, 1);
+        const after = must(simFranchiseGame(s, all, last.id)).state;
+        expect(after.season.results).toHaveLength(week1.length);
+        const moves = (after.moves ?? []).slice((s.moves ?? []).length);
+        const cutX = moves.findIndex((m) => m.teamId === A && m.kind === "cut" && m.playerId === x);
+        const hurtX = (after.injuries ?? []).some((i) => i.playerId === x);
+        if (cutX === -1 || !hurtX) continue;
+        // Filled without this week's injuries, B takes x, the best free man: only there does the order matter.
+        const early = fillLeague({ ...after, rosters: s.rosters, numbers: s.numbers, moves: s.moves as readonly MoveRecord[], injuries: [] }, all, 2);
+        if ((early.moves ?? []).slice((s.moves ?? []).length).find((m) => m.teamId === B && m.kind === "sign" && position(m.playerId) === p)?.playerId !== x) continue;
+        const signs = moves.filter((m) => m.teamId === B && m.kind === "sign" && position(m.playerId) === p).map((m) => m.playerId);
+        expect(signs.length).toBeGreaterThan(0);
+        expect(signs).not.toContain(x);
+        // Everyone on the field is hurt, so teams that fill before B sign replacements too: B gets the best man they left.
+        const taken = new Set(moves.slice(0, moves.findIndex((m) => m.teamId === B && m.playerId === signs[0])).filter((m) => m.kind === "sign").map((m) => m.playerId));
+        expect(signs[0]).toBe(free.find((id) => id !== x && !taken.has(id)));
+        // Logged with the week open once week 1 has closed.
+        expect(moves.every((m) => m.week === 2)).toBe(true);
+        proved++;
+        break outer;
+      }
     }
     expect(proved).toBe(1);
   });

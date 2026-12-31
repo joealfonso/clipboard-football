@@ -3,7 +3,9 @@
 // the change, copy this file to office-off.capture.test.ts, set BASE_OUT to the output path and run it.
 // Written 2026-12-26 from commit 775cb21, before any roster move screen. Recaptured 2026-12-27 from
 // 31a556a (the engine branch, no roster move screens) after the desktop stage and season stats changed
-// the hub; the merge fe6c4ee gave the same recording, step for step.
+// the hub; the merge fe6c4ee gave the same recording, step for step. Recaptured 2026-12-31 from
+// 5d00fd7f (the engine branch merged with m2/playable at 9b054fac, no roster move screens) after
+// player cards, Close & Back, pro-league draft, and team places changed the switched-off screens.
 import { writeFileSync } from "node:fs";
 import { beforeAll, it } from "vitest";
 import { installFakeDom } from "./fake-dom";

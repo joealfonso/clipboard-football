@@ -117,8 +117,10 @@ describe("A4 the pool", () => {
   // The distribution itself is in spec-pool-adjust.test.ts.
   it("no player is in a tier: where the curve is flat, every player at a position has the same ratings", () => {
     const base = pinnedData();
-    const flatCurve = { ...base.game.engine, ratings: { ...base.game.engine.ratings, curve: [{ p: 0, rating: 70 }, { p: 1, rating: 70 }] } };
-    const { players } = create({ ...base, game: { ...base.game, engine: flatCurve } }, 3);
+    const flat = [{ p: 0, rating: 70 }, { p: 1, rating: 70 }] as const;
+    const flatCurve = { ...base.game.engine, ratings: { ...base.game.engine.ratings, curve: flat } };
+    const flatPool = base.pool.proLeague === undefined ? base.pool : { ...base.pool, proLeague: { ...base.pool.proLeague, curve: flat, secondaryCurve: flat } };
+    const { players } = create({ ...base, pool: flatPool, game: { ...base.game, engine: flatCurve } }, 3);
     for (const p of POSITIONS) expect(new Set(players.filter((x) => x.position === p).map((x) => JSON.stringify([x.ratings, x.skills]))).size, p).toBe(1);
   });
 });

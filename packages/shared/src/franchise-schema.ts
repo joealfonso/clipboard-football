@@ -3,6 +3,7 @@
 // already-validated data and never imports this file.
 
 import { z } from "zod";
+import { parseClockSense } from "./clock-sense-schema";
 import { BASE_RATINGS, jerseyNumberAllowed, POSITION_SKILLS, POSITIONS } from "./engine";
 import type { ParticipantsConfig, Personnel, Position, Slots, StandoutKindId } from "./engine";
 import { FRANCHISE_PHASES, FRANCHISE_SCHEMA_VERSION, INJURY_POSITIONS, poolCount, ROSTER_UNITS, ROTATING_POSITIONS, SEASON_LINE_COLUMNS, SEASON_LINE_GROUPS } from "./franchise";
@@ -66,7 +67,30 @@ export const rosterSchema = z
     }
   });
 
-const STANDOUT_KINDS: Readonly<Record<StandoutKindId, true>> = { breakawayRun: true, bigCatch: true, sack: true, pick: true, longKick: true };
+const STANDOUT_KINDS: Readonly<Record<StandoutKindId, true>> = { breakawayRun: true, bigCatch: true, deepBall: true, sack: true, pick: true, longKick: true };
+
+const curvePointSchema = z.strictObject({ p: z.number().min(0).max(1), rating: z.number().min(0).max(99) });
+const poolCurveSchema = z
+  .array(curvePointSchema)
+  .min(2)
+  .superRefine((pts, ctx) => {
+    if (pts[0]?.p !== 0 || pts[pts.length - 1]?.p !== 1) ctx.addIssue({ code: "custom", message: "curve must run from p 0 to p 1" });
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1] as { p: number; rating: number };
+      const b = pts[i] as { p: number; rating: number };
+      if (b.p <= a.p) ctx.addIssue({ code: "custom", message: `curve p must rise at point ${i + 1}` });
+      if (b.rating < a.rating) ctx.addIssue({ code: "custom", message: `curve rating must not fall at point ${i + 1}` });
+    }
+  });
+
+const proLeagueSchema = z.strictObject({
+  leagueCenter: z.number().min(30).max(95),
+  curve: poolCurveSchema,
+  secondaryCurve: poolCurveSchema,
+  talentCorrelation: z.number().min(0).max(0.99),
+  secondaryCorrelation: z.number().min(0).max(0.99),
+  targetRatingSd: z.number().positive().max(30).optional(),
+});
 
 export const poolSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -76,6 +100,7 @@ export const poolSchema = z.strictObject({
   // parseFranchiseData holds the rating names to the position's overall weights.
   adjust: byPosition(z.record(z.string(), z.strictObject({ scale: z.number().positive(), offset: z.number().min(-99).max(99) }))),
   floor: z.number().int().min(0).max(99),
+  proLeague: proLeagueSchema.optional(),
   standoutCentering: z.strictObject(Object.fromEntries(Object.keys(STANDOUT_KINDS).map((k) => [k, z.number().positive()])) as Record<StandoutKindId, z.ZodNumber>),
   names: z.strictObject({ unique: z.literal(true), maxRedraws: z.number().int().nonnegative() }),
   tuning: z.strictObject({
@@ -319,7 +344,7 @@ export const injuryRatesSchema = z.object({
   positions: z.object(Object.fromEntries(INJURY_POSITIONS.map((p) => [p, injuryRates])) as Record<InjuryPosition, typeof injuryRates>),
 });
 
-const standoutKinds = z.strictObject({ breakawayRun: z.number().positive(), bigCatch: z.number().positive(), sack: z.number().positive(), pick: z.number().positive(), longKick: z.number().positive() } satisfies Record<StandoutKindId, z.ZodNumber>);
+const standoutKinds = z.strictObject({ breakawayRun: z.number().positive(), bigCatch: z.number().positive(), deepBall: z.number().positive(), sack: z.number().positive(), pick: z.number().positive(), longKick: z.number().positive() } satisfies Record<StandoutKindId, z.ZodNumber>);
 
 /** Points for every rating the position has, no more and no fewer. */
 const levelOf = (p: RotatingPosition) => {
@@ -347,7 +372,7 @@ export const rosterPlaySchema = z.strictObject({
     onField: byRotating(z.array(share01).min(2).refine((xs) => Math.abs(xs.reduce((a, b) => a + b, 0) - 1) < 1e-6, { message: "the shares of snaps must sum to 1" })).strict(),
   }),
   injuries: z.strictObject({ returnDeadBalls: z.number().int().nonnegative(), hurtPoints: z.number().nonnegative().max(99), staminaEffect: share01, projectProtected: z.boolean() }),
-  credit: z.strictObject({ sackerTilt: z.number().min(0).max(0.1) }),
+  credit: z.strictObject({ sackerTilt: z.number().min(0).max(0.1), interceptorTilt: z.number().min(0).max(0.1) }),
   standoutCentering: standoutKinds,
   tuning: z.strictObject({ date: z.string().min(1), command: z.string().min(1), seeds: z.string().min(1) }),
 });
@@ -396,6 +421,8 @@ export function positionMinimums(personnel: Pick<Personnel, "offense" | "kick" |
 }
 
 export interface FranchiseFiles {
+  /** data/game/clock-sense.json: a game file, needed by every franchise game's coaches. */
+  readonly clockSense: unknown;
   readonly league: unknown;
   readonly roster: unknown;
   readonly pool: unknown;
@@ -458,6 +485,7 @@ function checkTraining(training: TrainingConfig, game: GameData): void {
  * to rosterSize, sit inside min and max, and the pool holds at least teams x target per position.
  */
 export function parseFranchiseData(files: FranchiseFiles, game: GameData): FranchiseData {
+  const clockSense = parseClockSense(files.clockSense);
   const league: FranchiseLeagueConfig = franchiseLeagueSchema.parse(files.league);
   const roster: RosterConfig = rosterSchema.parse(files.roster);
   const pool: PoolConfig = poolSchema.parse(files.pool);
@@ -509,7 +537,7 @@ export function parseFranchiseData(files: FranchiseFiles, game: GameData): Franc
     const most = (rosterPlay?.rotation.onField[p].length ?? 1) - 1;
     if (most > min[p]) throw new FranchiseDataError(`roster-play onField.${p} counts ${most} players on the field, the engine puts out at most ${min[p]}`);
   }
-  return { game, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, office, training, ...(snapShares === undefined ? {} : { snapShares }), ...(injuryRates === undefined ? {} : { injuryRates }), ...(rosterPlay === undefined ? {} : { rosterPlay }) };
+  return { game, clockSense, league, roster, pool, draftAi, schedule, overallWeights, playoffs, tradeAi, office, training, ...(snapShares === undefined ? {} : { snapShares }), ...(injuryRates === undefined ? {} : { injuryRates }), ...(rosterPlay === undefined ? {} : { rosterPlay }) };
 }
 
 // ---------------------------------------------------------------- the franchise save (milestone H)

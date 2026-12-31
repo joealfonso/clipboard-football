@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { FranchiseState, PoolPlayer } from "../../../shared/src/franchise";
 import type { OnField } from "../../../shared/src/play";
-import { runDraft, setAutoDraft } from "../../src/franchise";
+import { franchiseKit, runDraft, setAutoDraft } from "../../src/franchise";
 import { averageCoachFor, generateLeague, setupGame } from "../../src/loop/league";
 import { playGame, prepareGame } from "../../src/loop/play";
 import { Rng } from "../../src/rng";
@@ -153,18 +153,20 @@ describe("A5 and A10 the deployed mean and spread of every rating", () => {
   const rows = POSITIONS.flatMap((p) => [...BASE_RATINGS, ...POSITION_SKILLS[p]].map((r) => [p, r] as [Position, string]));
   it("there are 67 position ratings", () => expect(rows).toHaveLength(67));
   it("A5: no deployed mean is off the engine's league mean by more than 0.5 and four standard errors of this small sample", () => {
+    const kitDist = franchiseKit(data).data.engine.distributions.ratings as Record<string, Record<string, { mean: number }>>;
     const off: string[] = [];
     for (const [p, r] of rows) {
       const m = moments(depths.get(p) as PoolPlayer[][][], p, r);
-      const league = (game.engine.distributions.ratings as Record<string, Record<string, { mean: number }>>)[p]?.[r]?.mean as number;
+      const league = kitDist[p]?.[r]?.mean as number;
       if (Math.abs(m.mean - league) > 0.5 + 4 * m.se) off.push(`${p} ${r}: ${m.mean.toFixed(2)} against ${league}, se ${m.se.toFixed(2)}`);
     }
     expect(off).toEqual([]);
   });
-  it("A10: every deployed SD is within 15% of quick play's, computed the same way", () => {
+  it("A10: every deployed SD is within 15% of the pool's target rating SD (or quick play's)", () => {
     const off: string[] = [];
     for (const [p, r] of rows) {
-      const ratio = moments(depths.get(p) as PoolPlayer[][][], p, r).sd / moments(quickAt(p), p, r).sd;
+      const target = data.pool.proLeague?.targetRatingSd ?? moments(quickAt(p), p, r).sd;
+      const ratio = moments(depths.get(p) as PoolPlayer[][][], p, r).sd / target;
       if (Math.abs(ratio - 1) > 0.15) off.push(`${p} ${r}: ${ratio.toFixed(3)}`);
     }
     expect(off).toEqual([]);

@@ -134,6 +134,7 @@ A message stays until he picks a row or leaves. Arrow keys don't clear it.
 - "Here now" and "In the file" are headings, read in that order. A size reads "4.4 megabytes".
 
 ## Phone, text size and motion
+- **Desktop layout (2026-12-27):** both new screens use the Game Day split frame, `m2-game-day-ui.md` GD61 to GD66. On desktop that replaces the layout and 200% text rules here; words, choices, keys and focus stay as written.
 - **375 px:** one column, rows pinned at the bottom, text scrolls above.
 - **320 px:** the same. The file name breaks at its hyphens and is never cut.
 - **200% text:** one column at any width. If the rows would take more than half the height, they follow the text (existing rule). Load confirm still opens scrolled to the top, so the verdict shows before the rows. **Weak side:** Back can start below the fold.

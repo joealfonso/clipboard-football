@@ -38,7 +38,8 @@ export function loadSettings(): Settings {
       textSize: [100, 125, 150, 200].includes(v.textSize as number) ? (v.textSize as TextSize) : DEFAULT_SETTINGS.textSize,
       reducedMotion: v.reducedMotion === "on" || v.reducedMotion === "off" ? v.reducedMotion : "system",
       markLabels: v.markLabels === "all" || v.markLabels === "none" ? v.markLabels : "involved",
-      speed: v.speed === "2x" || v.speed === "skip" ? v.speed : "1x",
+      // Its shape only: the steps load with the game data, and the app drops a speed that isn't one then (knownSpeed).
+      speed: v.speed === "skip" || (typeof v.speed === "string" && /^\d+(\.\d+)?x$/.test(v.speed)) ? v.speed : "1x",
       labelContent:
         v.labelContent === "number" || v.labelContent === "rating"
           ? v.labelContent
@@ -284,6 +285,13 @@ export interface PlayLog {
   earlierCalls?: number;
   /** Dead balls the app continued itself (Q1); absent in an older log. */
   autoAdvanced?: number;
+  /** M3 Home counters (assumption A1): calls from picks 1-3, Same call, All calls, and Why opens; absent in older logs. */
+  homePick1?: number;
+  homePick2?: number;
+  homePick3?: number;
+  homeSameCall?: number;
+  homeAllCalls?: number;
+  whyOpens?: number;
   escBackOuts: number;
   /** Seconds from a request appearing to the answer, last 500. */
   deadBallSeconds: number[];
@@ -354,7 +362,17 @@ export function readLog(): PlayLog | null {
     const raw = localStorage.getItem(LOG_KEY);
     if (raw === null) return null;
     const l = JSON.parse(raw) as PlayLog;
-    return { ...l, earlierCalls: l.earlierCalls ?? 0, autoAdvanced: l.autoAdvanced ?? 0 };
+    return {
+      ...l,
+      earlierCalls: l.earlierCalls ?? 0,
+      autoAdvanced: l.autoAdvanced ?? 0,
+      homePick1: l.homePick1 ?? 0,
+      homePick2: l.homePick2 ?? 0,
+      homePick3: l.homePick3 ?? 0,
+      homeSameCall: l.homeSameCall ?? 0,
+      homeAllCalls: l.homeAllCalls ?? 0,
+      whyOpens: l.whyOpens ?? 0,
+    };
   } catch {
     return null;
   }
@@ -362,7 +380,7 @@ export function readLog(): PlayLog | null {
 
 export function bumpLog(f: (l: PlayLog) => void): void {
   try {
-    const l: PlayLog = readLog() ?? { gamesStarted: 0, gamesFinished: 0, detailsOpens: 0, challenges: 0, sameCalls: 0, earlierCalls: 0, autoAdvanced: 0, escBackOuts: 0, deadBallSeconds: [] };
+    const l: PlayLog = readLog() ?? { gamesStarted: 0, gamesFinished: 0, detailsOpens: 0, challenges: 0, sameCalls: 0, earlierCalls: 0, autoAdvanced: 0, homePick1: 0, homePick2: 0, homePick3: 0, homeSameCall: 0, homeAllCalls: 0, whyOpens: 0, escBackOuts: 0, deadBallSeconds: [] };
     f(l);
     if (l.deadBallSeconds.length > 500) l.deadBallSeconds = l.deadBallSeconds.slice(-500);
     if (l.games !== undefined && l.games.length > 200) l.games = l.games.slice(-200);

@@ -11,6 +11,7 @@ import type { FranchiseReply, FranchiseRequest, FromWorker, ToWorker } from "../
 import { Session, type SaveData } from "../src/engine/session";
 import type { DecisionAnswer, DecisionRequest, GameEvent, PlayerLine } from "../src/engine/types";
 import { drawingStubs, flush, installBrowser, isStep, type GameNow } from "./auto-defense-support";
+import { cardRow, cardText, wantRow } from "./card-reader";
 import { appHarness, type AppHarness, type FakeEl } from "./fake-dom";
 import { prepared, scriptedAnswer } from "./support";
 import { statLine } from "../src/ui/app";
@@ -223,6 +224,27 @@ describe.each(modes as unknown as { name: string; salt: number; open(s: unknown)
     expect((r.h.app["game"] as unknown as GameNow).menu).not.toBeNull();
   });
 
+  it("simming to the half opens it with the first half's numbers, not those from before the stretch", async () => {
+    vi.useFakeTimers();
+    try {
+      const r = await m.open(saves.early);
+      openBox(r);
+      r.boxes();
+      r.h.call("simAhead", "half");
+      for (let i = 0; i < 300 && r.top() === "game"; i++) {
+        vi.advanceTimersByTime(50);
+        await r.deliver();
+        await flush();
+      }
+      expect(r.top()).toBe("halftime");
+      expect(r.text("halftimeBody")).toContain("Loading the box score...");
+      expect(r.boxes()).toBe(1);
+      expect(r.text("halftimeBody")).toContain(wantYards(r));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a reload anywhere else goes to his call", async () => {
     for (const s of [saves.early, saves.before]) expect((await m.open(s)).top()).toBe("game");
   });
@@ -232,12 +254,14 @@ describe.each(modes as unknown as { name: string; salt: number; open(s: unknown)
     const app = r.h.app as unknown as { animating: boolean };
     Object.assign(r.h.app, { cardTrail: new FocusTrail<"markCard", unknown>(), ranks: new Map() });
     const wants = (): PlayerLine[] => Object.values(playerBoxScore({ events: r.events(), final: { period: HALF, score: { home: 0, away: 0 } } } as unknown as Parameters<typeof playerBoxScore>[0], rules).players);
-    const card = (): string => r.h.call<FakeEl[]>("markCardContent").map((e) => e.textContent).join(" ");
+    const card = (): string => cardRow(r.h.call<FakeEl[]>("markCardContent"), "game");
+    // Every line here is a passer's.
+    const want = (l: PlayerLine): string => wantRow("QB", l);
     const open = (id: string): void => void r.h.call("openMarkCard", id);
     const first = wants().find((l) => (l.passing?.attempts ?? 0) > 0) as PlayerLine;
     open(first.id);
     expect(r.boxes()).toBe(1);
-    expect(card()).toContain(`This game${statLine(first)}`);
+    expect(card()).toBe(want(first));
     r.h.call("closeMarkCard");
     open(first.id);
     expect(r.boxes(), "nothing new to ask for").toBe(0);
@@ -246,24 +270,24 @@ describe.each(modes as unknown as { name: string; salt: number; open(s: unknown)
     for (let i = 0; i < 60 && statLine(line()) === statLine(first); i++) await next(r);
     expect(r.top()).toBe("game");
     open(first.id);
-    expect(card()).toContain("This gameLoading...");
-    expect(card()).not.toContain(statLine(first));
+    expect(card()).toBe("Loading...");
+    expect(cardText(r.h.call<FakeEl[]>("markCardContent"))).not.toContain(want(first));
     expect(r.boxes()).toBe(1);
-    expect(card()).toContain(`This game${statLine(line())}`);
+    expect(card()).toBe(want(line()));
     // The roster's card says the same.
-    expect(r.h.call<FakeEl[]>("cardBody", first.id).map((e) => e.textContent).join(" ")).toContain(`Today: ${statLine(line())}`);
+    expect(cardRow(r.h.call<FakeEl[]>("cardBody", first.id), "game")).toBe(want(line()));
     // Open while a play runs: the worker has counted that play, so nothing is asked until it is over.
     r.h.call("closeMarkCard");
     r.events().push(r.events().at(-1) as GameEvent);
     app.animating = true;
     open(first.id);
     expect(r.boxes()).toBe(0);
-    expect(card()).toContain("This gameShown after the play");
+    expect(card()).toBe("Shown after the play");
     r.events().pop();
     app.animating = false;
     await next(r);
     expect(r.boxes(), "asked once the play is over").toBe(1);
-    expect(card()).toContain(`This game${statLine(line())}`);
+    expect(card()).toBe(want(line()));
   });
 
   it("Final and its box score wait for the whole game's numbers", async () => {

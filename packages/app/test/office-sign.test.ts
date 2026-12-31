@@ -117,7 +117,9 @@ describe("SA6: the place on the list and the card is his place once he is signed
     const auto = structuredClone(w.state);
     for (const pos of POSITIONS) {
       const men = sum(w).positions[pos].players;
-      for (const p of [men.at(-1), men.at(-1), men[1]]) if (men.length > 1 && p !== undefined) w.want({ op: "moveUpDepth", position: pos, playerId: p.id }, "depth");
+      for (const p of [men.at(-1), men.at(-1), men[1]]) {
+        if (men.length > 1 && p !== undefined && sum(w).positions[pos].players[0]?.id !== p.id) w.want({ op: "moveUpDepth", position: pos, playerId: p.id }, "depth");
+      }
     }
     const ordered = structuredClone(w.state);
     let signed = 0;

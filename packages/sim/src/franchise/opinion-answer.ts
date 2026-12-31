@@ -68,12 +68,21 @@ function refusalReason(deal: Deal, made: Decision, baseline: StarterMeans): Trad
   const given = new Set(give.map((p) => p.id));
   const hurt = model === null ? [] : deal.gets.filter((p) => given.has(p.id) && (p.out ?? 0) > 0).sort((a, b) => (a.id < b.id ? -1 : 1));
   const healed = (ids: ReadonlySet<string>): Decision => decide({ ...deal, gets: deal.gets.map((p) => (ids.has(p.id) ? { ...p, out: 0 } : p)) }, teamEye(state, data, partner));
-  const injuries = hurt.map((p) => ({ playerId: p.id, help: roundValue(healed(new Set([p.id])).side.gap - made.side.gap) }));
+  const injuries = hurt.map((p) => {
+    const d = healed(new Set([p.id]));
+    return {
+      playerId: p.id,
+      help: roundValue(d.side.gap - made.side.gap),
+      clears: aiAnswer(d.side, deal.before, d.after, baseline, rosterLimits(data), data.tradeAi, model).code === "accepted",
+    };
+  });
   const [first] = injuries;
   if (first !== undefined) {
     const all = healed(new Set(hurt.map((p) => p.id)));
-    // Named however little it takes: he is all that stands in the way.
-    if (aiAnswer(all.side, deal.before, all.after, baseline, rosterLimits(data), data.tradeAi, model).code === "accepted") return { code: "injury", playerId: injuries.reduce((a, b) => (b.help > a.help ? b : a), first).playerId };
+    // Named however little it takes: he is all that stands in the way. A man whose healing alone clears the offer beats one who doesn't.
+    if (aiAnswer(all.side, deal.before, all.after, baseline, rosterLimits(data), data.tradeAi, model).code === "accepted") {
+      return { code: "injury", playerId: injuries.reduce((a, b) => ((b.clears !== a.clears ? b.clears : b.help > a.help) ? b : a), first).playerId };
+    }
   }
   for (const { playerId, help } of injuries) weigh({ code: "injury", playerId }, help);
 

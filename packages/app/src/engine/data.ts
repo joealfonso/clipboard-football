@@ -3,10 +3,11 @@
 // a sha256 per file for the game log and the save check. Fetches file by file so the loading
 // screen can show progress.
 
-import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, parseEngineData, parseFranchiseData, parseGameData, parseReasons, parseRecommendConfig, parseRuleSet, parseStaffConfig, parseStyleCentering, parseWpModel, withRulePlayClock } from "@clipboard-football/shared";
-import type { CallerData, FranchiseData, GameData, StaffConfig, WpModel } from "@clipboard-football/shared";
+import { checkCallerTables, parseCallerConfig, parseCallerTables, parseCatalog, parseClockSense, parseEngineData, parseFranchiseData, parseGameData, parseReasons, parseRecommendConfig, parseRuleSet, parseStaffConfig, parseStyleCentering, parseWpModel, withRulePlayClock } from "@clipboard-football/shared";
+import type { CallerData, ClockSense, FranchiseData, GameData, StaffConfig, WpModel } from "@clipboard-football/shared";
 import { parseTeamCodes, type TeamCodes } from "@clipboard-football/shared/team-codes";
 import { parseTeamColors, type TeamColors } from "@clipboard-football/shared/team-colors";
+import { parseTeamPlaces, type TeamPlaces } from "@clipboard-football/shared/team-places";
 import type { RecommendFiles } from "./advice";
 import { sha256 } from "./sha256";
 import catalogUrl from "../../../../data/calls/catalog.json?url";
@@ -36,9 +37,11 @@ import onsideUrl from "../../../../data/game/onside.json?url";
 import epUrl from "../../../../data/game/ep.json?url";
 import leagueUrl from "../../../../data/game/league.json?url";
 import tempoModesUrl from "../../../../data/game/tempo-modes.json?url";
+import clockSenseUrl from "../../../../data/game/clock-sense.json?url";
 import teamNamesUrl from "../../../../data/teams/names.json?url";
 import teamCodesUrl from "../../../../data/teams/codes.json?url";
 import teamColorsUrl from "../../../../data/teams/colors.json?url";
+import teamPlacesUrl from "../../../../data/teams/places.json?url";
 import wpUrl from "../../../../data/game/wp.json?url";
 import staffUrl from "../../../../data/coach/staff.json?url";
 import centeringUrl from "../../../../data/coach/centering.json?url";
@@ -89,6 +92,7 @@ export const FILES: readonly (readonly [string, string])[] = [
   ["data/game/league.json", leagueUrl],
   ["data/teams/names.json", teamNamesUrl],
   ["data/game/tempo-modes.json", tempoModesUrl],
+  ["data/game/clock-sense.json", clockSenseUrl],
   ["data/ui/templates.json", uiTemplatesUrl],
   ["data/ui/motion.json", uiMotionUrl],
 ];
@@ -120,6 +124,8 @@ export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" |
 export const TEAM_CODES_FILE: readonly [string, string] = ["data/teams/codes.json", teamCodesUrl];
 /** The team colors (docs/specs/m2-team-colors.md): display only and in no hash, as the codes are. */
 export const TEAM_COLORS_FILE: readonly [string, string] = ["data/teams/colors.json", teamColorsUrl];
+/** The team display locations (real US cities): display only and in no hash, as the codes and colors are. */
+export const TEAM_PLACES_FILE: readonly [string, string] = ["data/teams/places.json", teamPlacesUrl];
 
 /**
  * M3 post-game win probability (docs/specs/m3-win-probability.md): the fitted model. Like the team
@@ -183,6 +189,13 @@ export async function loadRecommendFiles(game: GameData, staff: StaffConfig): Pr
 /** The overall weights' one home (spec A7), read from the UI templates already loaded. */
 const OVERALL_WEIGHTS_FILE = "data/ui/templates.json";
 
+/**
+ * AI coach clock sense (docs/specs/m2-ai-coach-clock.md), needed by every game: a load without it
+ * fails. It is in `dataHash`, so a save from other rules reads as older, but not in the game records'
+ * `dataHashes`, which list the calibrated data (scripts/game/data.ts) and must match the CLI's.
+ */
+const CLOCK_SENSE_FILE = "data/game/clock-sense.json";
+
 /** A file that failed to load or failed its check: the loading screen names it. */
 export class DataError extends Error {
   readonly file: string;
@@ -198,6 +211,7 @@ export type LoadedFranchise = { readonly ok: true; readonly data: FranchiseData;
 
 export interface Loaded {
   readonly data: GameData;
+  readonly clockSense: ClockSense;
   /** sha256 over every file's hash: two builds with the same data share it. */
   readonly dataHash: string;
   readonly franchise: LoadedFranchise;
@@ -208,6 +222,8 @@ export interface Loaded {
   readonly teamCodes: TeamCodes;
   /** data/teams/colors.json, checked against the same teams. */
   readonly teamColors: TeamColors;
+  /** data/teams/places.json, checked against the same teams. */
+  readonly teamPlaces: TeamPlaces;
   /** data/game/wp.json (M3), or null when it is missing or invalid: no win probability, nothing else changes. */
   readonly wp: WpModel | null;
   /** data/coach, with its centering (M3): the coordinators, whose styles AI teams call through. */
@@ -228,7 +244,7 @@ async function fetchBytes(file: string, url: string): Promise<Uint8Array> {
 }
 
 /** The franchise files over the game data already checked, with the overall weights from data/ui/templates.json. */
-async function loadFranchise(game: GameData, staff: StaffConfig, templates: { readonly bytes: Uint8Array; readonly hash: string }, progress: (file: string) => void): Promise<LoadedFranchise> {
+async function loadFranchise(game: GameData, clockSense: ClockSense, staff: StaffConfig, templates: { readonly bytes: Uint8Array; readonly hash: string }, progress: (file: string) => void): Promise<LoadedFranchise> {
   try {
     const text = new TextDecoder();
     const files: Record<string, unknown> = {};
@@ -247,7 +263,7 @@ async function loadFranchise(game: GameData, staff: StaffConfig, templates: { re
     const weights = (JSON.parse(text.decode(templates.bytes)) as { overallWeights?: unknown }).overallWeights;
     let data: FranchiseData;
     try {
-      const parsed = parseFranchiseData({ ...(files as Record<(typeof FRANCHISE_FILES)[number][0], unknown>), overallWeights: weights }, game);
+      const parsed = parseFranchiseData({ ...(files as Record<(typeof FRANCHISE_FILES)[number][0], unknown>), clockSense, overallWeights: weights }, game);
       data = { ...parsed, staff };
     } catch (e) {
       throw new DataError("data/franchise", (e as Error).message);
@@ -262,7 +278,7 @@ export async function loadData(progress: (file: string, done: number, total: num
   const bytes: Record<string, Uint8Array> = {};
   const hashes: Record<string, string> = {};
   let done = 0;
-  const total = FILES.length + Object.keys(STAFF_FILES).length + 2 + FRANCHISE_FILES.length;
+  const total = FILES.length + Object.keys(STAFF_FILES).length + 3 + FRANCHISE_FILES.length;
   for (const [file, url] of FILES) {
     progress(file, done, total);
     const b = await fetchBytes(file, url);
@@ -330,8 +346,9 @@ export async function loadData(progress: (file: string, done: number, total: num
     tempoModes: json("data/game/tempo-modes.json"),
     challengePolicy: json("data/game/challenge-policy.json"),
   } as unknown as Parameters<typeof parseGameData>[0];
-  const simHashes = Object.fromEntries(Object.entries(hashes).filter(([f]) => !f.startsWith("data/ui/")));
+  const simHashes = Object.fromEntries(Object.entries(hashes).filter(([f]) => !f.startsWith("data/ui/") && f !== CLOCK_SENSE_FILE));
   const data = check("data/game", () => parseGameData(gameFiles, engine, hashes[rulesFile] as string, simHashes));
+  const clockSense = check(CLOCK_SENSE_FILE, () => parseClockSense(json(CLOCK_SENSE_FILE)));
   const staffLines: string[] = [];
   const staffJson = async (key: keyof typeof STAFF_FILES): Promise<unknown> => {
     const [file, url] = STAFF_FILES[key];
@@ -363,8 +380,9 @@ export async function loadData(progress: (file: string, done: number, total: num
   };
   const teamCodes = await byNickname(TEAM_CODES_FILE, parseTeamCodes);
   const teamColors = await byNickname(TEAM_COLORS_FILE, parseTeamColors);
-  const franchise = await loadFranchise(data, staff, { bytes: bytes[OVERALL_WEIGHTS_FILE] as Uint8Array, hash: hashes[OVERALL_WEIGHTS_FILE] as string }, (file) => progress(file, done++, total));
+  const teamPlaces = await byNickname(TEAM_PLACES_FILE, parseTeamPlaces);
+  const franchise = await loadFranchise(data, clockSense, staff, { bytes: bytes[OVERALL_WEIGHTS_FILE] as Uint8Array, hash: hashes[OVERALL_WEIGHTS_FILE] as string }, (file) => progress(file, done++, total));
   const [wp, recommend] = await Promise.all([loadWpModel(), loadRecommendFiles(data, staff)]);
   progress("", done, total);
-  return { data, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes, teamColors, wp, staff, recommend };
+  return { data, clockSense, dataHash, franchise, uiTemplates: json("data/ui/templates.json"), uiMotion: json("data/ui/motion.json"), teamCodes, teamColors, teamPlaces, wp, staff, recommend };
 }

@@ -8,9 +8,9 @@ import { loadFranchise } from "../../../../scripts/franchise/data";
 import { aiProjectPick, createFranchise, moveUpDepth, runDraft, setAutoDraft, setProject, simFranchiseGame, stampBuild, teamDepth } from "../../src/franchise";
 import type { GameKit, GameRecord, GameSetup } from "../../src/loop/play";
 import { playerBoxScore } from "../../src/loop/player-box";
-import { countGames, storedForm, starters, type SeenGame } from "./season-stats-support";
+import { countGames, storedForm, firstMen, starters, stillOut, type SeenGame } from "./season-stats-support";
 import { BUILD_A, load } from "./spec-save-support";
-import { SPEC_MIN, value } from "./spec-support";
+import { value } from "./spec-support";
 
 const spy = vi.hoisted(() => ({ games: [] as SeenGame[] }));
 vi.mock("../../src/franchise/loop", async (importOriginal) => {
@@ -61,17 +61,36 @@ describe("rotation, injuries and training on", () => {
     expect(end.lines).toEqual(want);
   });
 
-  it("66 men start each game, none of them out, and each once", () => {
+  it("11 men start on each side of the ball in every game, each once, and none who is out injured", () => {
+    let passedOver = 0;
     for (const { before, after, seen } of steps) {
       const started = Object.keys(after.lines ?? {}).filter((id) => startsOf(after, id) !== startsOf(before, id));
-      const want = [seen.setup.home, seen.setup.away].flatMap((side) => Object.entries(SPEC_MIN).flatMap(([p, need]) => starters(side, p, need, before)));
-      expect(started.sort()).toEqual([...want].sort());
-      expect(started).toHaveLength(66);
+      expect(started).toHaveLength(44);
       expect(started.every((id) => startsOf(after, id) === startsOf(before, id) + 1)).toBe(true);
+      const want: string[] = [];
+      for (const side of ["home", "away"] as const) {
+        const { players } = seen.setup[side].pool;
+        const { offense, defense } = starters(seen.record, side);
+        const positions = (ids: readonly string[]): string[] => ids.map((id) => players.find((p) => p.id === id)?.position ?? "not on the team");
+        expect(new Set(offense).size).toBe(11);
+        expect(new Set(defense).size).toBe(11);
+        expect(positions(offense).every((p) => ["QB", "RB", "WR", "TE", "OL"].includes(p))).toBe(true);
+        expect(positions(defense).every((p) => ["DL", "LB", "CB", "S"].includes(p))).toBe(true);
+        want.push(...offense, ...defense);
+        // A man who is out starts only when his team is too short at the position to do without him.
+        for (const position of new Set(players.map((p) => p.position))) {
+          const men = [...offense, ...defense].filter((id) => players.find((p) => p.id === id)?.position === position);
+          const all = players.filter((p) => p.position === position).length;
+          const healthy = firstMen(seen.setup[side], position, all, before).filter((id) => stillOut(before, id) === 0);
+          expect(men.filter((id) => stillOut(before, id) > 0)).toHaveLength(Math.max(0, men.length - healthy.length));
+        }
+        const first = players.find((p) => p.position === "QB")?.id as string;
+        if (stillOut(before, first) > 0 && !offense.includes(first)) passedOver++;
+      }
+      expect(started.sort()).toEqual(want.sort());
     }
-    // Injuries did move starts: some first men in the depth order did not start.
-    const benched = steps.filter(({ before, seen }) => [seen.setup.home, seen.setup.away].some((side) => side.pool.players.find((p) => p.position === "QB")?.id !== starters(side, "QB", 1, before)[0]));
-    expect(benched.length).toBeGreaterThan(0);
+    // Injuries did move starts: some first quarterbacks did not start.
+    expect(passedOver).toBeGreaterThan(0);
   });
 
   it("the user's own depth order decides his starts", () => {
@@ -86,7 +105,8 @@ describe("rotation, injuries and training on", () => {
     for (const { before, after, seen } of steps) {
       const { players } = playerBoxScore(seen.record, data.game.engine.rules);
       for (const side of ["home", "away"] as const) {
-        const [starter] = starters(seen.setup[side], "QB", 1, before);
+        const [starter] = firstMen(seen.setup[side], "QB", 1, before);
+        expect(starters(seen.record, side).offense).toContain(starter);
         const others = seen.setup[side].pool.players.filter((p) => p.position === "QB" && p.id !== starter && (players[p.id]?.passing?.attempts ?? 0) > 0);
         for (const sub of others) {
           seenSubs++;

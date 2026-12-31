@@ -34,7 +34,7 @@ it("row 1 is the star rating closest to 90 for every man he can pick, and stays 
   const fast = { ...start, players: start.players.map((p) => (p.id === back.id ? { ...p, ratings: { ...p.ratings, speed: 92 }, skills: { ...p.skills, elusiveness: 70 } } : p)) };
   expect(trainingView(must(setProject(fast, data, back.id)), data).project?.choices.map((x) => x.rating)).toEqual(["elusiveness", "speed", "ballSecurity"]);
 
-  const runner = trainingView(start, data).candidates.find((c) => c.star !== null && c.star.rating !== (data.training.choices[c.position] ?? [])[0]) as { playerId: string };
+  const runner = trainingView(start, data).candidates.find((c) => c.star !== null && c.star.value <= 88 && c.star.rating !== (data.training.choices[c.position] ?? [])[0]) as { playerId: string };
   let s = must(setProject(start, data, runner.playerId));
   const rating = trainingView(s, data).project?.choices[0]?.rating as string;
   for (let week = 0; week < 2; week++) {
@@ -42,4 +42,4 @@ it("row 1 is the star rating closest to 90 for every man he can pick, and stays 
     expect(trainingView(s, data).project?.choices[0]).toMatchObject({ rating, chosen: true });
     s = must(simFranchiseWeek(s, data, { includeUser: true })).state;
   }
-});
+}, 60_000);

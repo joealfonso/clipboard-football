@@ -312,8 +312,8 @@ describe("SA14: a franchise with opinions on", () => {
       };
       await add(r, "user", ...give);
       await add(r, "partner", ...get);
-      for (let i = 0; i < 3 && r.row("C").on && !/^[A-Z]\./.test(r.row("C").note ?? "") ; i++) {
-        await r.key("c");
+      for (let i = 0; i < 3 && (r.top.id === "whoGoes" || (r.row("C").on && !/^[A-Z]\./.test(r.row("C").note ?? ""))); i++) {
+        if (r.top.id === "trade") await r.key("c");
         await mark(r, who(r).find((l) => l.off === null && l.cut !== true)?.p.id as string);
       }
       const { preview } = front(r);

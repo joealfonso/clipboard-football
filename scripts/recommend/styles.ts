@@ -1,7 +1,8 @@
 // Milestone H's measurements (docs/specs/m3-recommendations.md): what a league does when its teams call
 // through their coordinators. The games here are played headless by two coaches, with the calibrated
-// baseline's settings. The seeds and limits are data/recommend/style-check.json's. Nothing here reads
-// who won: only H3's calibration metrics hold scores, and those are of whole leagues.
+// baseline's settings, so without clock sense (docs/MODEL.md "Clock sense layer"). The seeds and limits
+// are data/recommend/style-check.json's. Nothing here reads who won: only H3's calibration metrics hold
+// scores, and those are of whole leagues.
 
 import type { GameData } from "../../packages/shared/src/game";
 import type { RecommendData, StaffConfig, StyleCentering, StyleStep, TiltedAxisId } from "../../packages/shared/src/recommend";

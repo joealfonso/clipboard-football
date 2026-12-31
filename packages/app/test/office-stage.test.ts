@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseState, FreeAgent } from "@clipboard-football/shared";
 import { ClickPicker } from "../src/ui/click";
+import { drawnRows } from "../src/ui/close";
 import { stageFrameKind } from "../src/ui/stage";
 import { FakeEl, installFakeDom } from "./fake-dom";
 import { ME, prepare, worker, type Prep } from "./m5-roster-spec-support";
@@ -58,8 +59,9 @@ describe("the frame each screen takes", () => {
       expect(f.querySelectorAll("h1")).toHaveLength(1);
       expect(f.querySelectorAll(".status")).toHaveLength(1);
       const dock = f.querySelector(".sf-dock");
-      expect(rowKeys(dock)).toEqual(rows.map((x) => x.key));
-      expect(rowKeys(f)).toEqual(rows.map((x) => x.key));
+      const drawn = drawnRows(id, rows).map((x) => x.key);
+      expect(rowKeys(dock)).toEqual(drawn);
+      expect(rowKeys(f)).toEqual(drawn);
       expect(dock?.querySelector(".status")).not.toBeNull();
       // Every sentence of the older frame is in this one.
       for (const p of older.querySelectorAll("p").filter((x) => !x.has("status"))) expect(f.textContent, id).toContain(p.textContent);
@@ -93,7 +95,7 @@ describe("the frame each screen takes", () => {
     await r.key("Enter");
     const card = at(r, "wide");
     expect(card.has("read")).toBe(true);
-    expect(rowKeys(card.querySelector(".sf-dock"))).toEqual(["Left", "Right", "M", "A", "C", "Esc"]);
+    expect(rowKeys(card.querySelector(".sf-dock"))).toEqual(["Left", "Right", "M", "A", "C"]);
   });
 });
 

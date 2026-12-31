@@ -208,7 +208,8 @@ describe("screen models: the caps (FR1) for slice 3", () => {
     expect(S.hubScreen({ state: "game", playoffs: false }).rows.map((r) => r.label)).toEqual(["Play this game", "Sim this week", "Roster", "League", "Franchise menu"]);
     expect(S.hubScreen({ state: "ownFinal", playoffs: false }).rows[1]?.label).toBe("Sim the rest of the week");
     expect(S.hubScreen({ state: "bye", playoffs: false }).rows[0]?.reason).toBe("no game this week");
-    expect(S.hubScreen({ state: "inProgress", playoffs: false }).rows[1]?.reason).toBe("finish or quit your game first");
+    expect(S.hubScreen({ state: "inProgress", playoffs: false }).rows[1]).toMatchObject({ on: true, label: "Sim the rest of the week", note: "your game goes on from where you stopped" });
+    expect(S.hubScreen({ state: "inProgress", playoffs: true }).rows[1]?.label).toBe("Sim the rest of the round");
     expect(S.hubScreen({ state: "out", playoffs: true }).rows[1]?.label).toBe("Sim the round");
     expect(S.hubScreen({ state: "complete", playoffs: false }).rows.slice(0, 2).every((r) => !r.on && r.reason === "the season is complete")).toBe(true);
     // Slice 3 has no Trades row.

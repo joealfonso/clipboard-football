@@ -147,8 +147,9 @@ describe("values with a need model and an eye", () => {
 
 describe("hurt free players and the fill", () => {
   const p: Position = "LB";
-  const best = bestFree(start, p);
-  const free = freeAgents(start, data).filter((x) => x.position === p);
+  const eye = teamEye(start, data, "T05");
+  const free = [...freeAgents(start, data).filter((x) => x.position === p)].sort((a, b) => eye.base(b) - eye.base(a) || (a.id < b.id ? -1 : 1));
+  const best = free[0] as (typeof free)[number];
 
   /** T05 at its minimum of linebackers less one and full, the best free one hurt in week 1 with another team. */
   const from = start.teams.map((t) => t.id).find((t) => t !== USER && t !== "T05" && plays(start, t, 1)) as TeamId;
@@ -159,7 +160,7 @@ describe("hurt free players and the fill", () => {
   };
 
   it("step 1 passes over a hurt man, and a hurt starter is still nobody's cut", () => {
-    const men = (out: number) => (q: Position, by: ReadonlySet<string>) => free.filter((x) => q === p && !by.has(x.id)).map((x) => ({ id: x.id, position: p, overall: x.overall, ...(x.id === best.id ? { out } : {}) }));
+    const men = (out: number) => (q: Position, by: ReadonlySet<string>) => free.filter((x) => q === p && !by.has(x.id)).map((x) => ({ id: x.id, position: p, overall: eye.base(x), ...(x.id === best.id ? { out } : {}) }));
     const roster = rated(start, "T05");
     const lbs = roster.filter((x) => x.position === p);
     const short = roster.filter((x) => x.position !== p || lbs.indexOf(x) < limits[p].min - 1);
@@ -495,8 +496,9 @@ describe("season stats and roster moves", () => {
   it("a cut man's stats stay as they were while he is free and off the lists; a man signed counts from his first game", { timeout: 120_000 }, () => {
     let s = must(simFranchiseWeek(start, data, { includeUser: true })).state;
     s = must(simFranchiseWeek(s, data, { includeUser: true })).state;
-    const cut = at(s, USER, "WR")[0] as string;
-    const man = bestFree(s, "WR").id;
+    // QB never sits under M5 rotation, so putting the signed man first guarantees he starts every game he plays.
+    const cut = at(s, USER, "QB")[0] as string;
+    const man = bestFree(s, "QB").id;
     const line = s.lines?.[cut];
     expect(line?.starts).toBeGreaterThan(0);
     expect(s.lines?.[man]).toBeUndefined();
@@ -504,7 +506,7 @@ describe("season stats and roster moves", () => {
     expect(swap.answer.code).toBe("accepted");
     s = load(swap.state);
     // First in the order, so he starts.
-    s = must(setDepthOrder(s, data, "WR", [man, ...at(s, USER, "WR").filter((id) => id !== man)]));
+    s = must(setDepthOrder(s, data, "QB", [man, ...at(s, USER, "QB").filter((id) => id !== man)]));
     s = load(must(simFranchiseWeek(s, data, { includeUser: true })).state);
     s = load(must(simFranchiseWeek(s, data, { includeUser: true })).state);
     expect(s.lines?.[cut]).toEqual(line);

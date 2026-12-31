@@ -8,6 +8,7 @@ import { uiDataOf } from "../src/engine/session";
 import { parseMotion, parseTemplates } from "../src/ui/templates";
 import { DEFAULT_SETTINGS, type Settings } from "../src/ui/storage";
 import { layoutFor } from "../src/ui/layout";
+import { FocusTrail } from "../src/ui/overlay";
 import type { Matchup } from "../src/engine/protocol";
 import type { GameEvent, Team } from "../src/engine/types";
 import { readFileSync } from "node:fs";
@@ -52,6 +53,9 @@ export class FakeEl {
   getAttributeNames(): string[] {
     return [...this.attrs.keys()];
   }
+  removeAttribute(k: string): void {
+    this.attrs.delete(k);
+  }
   getAttribute(k: string): string | null {
     return this.attrs.get(k) ?? null;
   }
@@ -78,6 +82,10 @@ export class FakeEl {
       if (node instanceof FakeEl) node.parentElement = this;
       this.children.push(node);
     }
+  }
+  prepend(...nodes: FakeNode[]): void {
+    for (const n of nodes) if (n instanceof FakeEl) n.parentElement = this;
+    this.children.unshift(...nodes);
   }
   replaceChildren(...nodes: FakeNode[]): void {
     this.children = [];
@@ -138,8 +146,8 @@ export class FakeEl {
   querySelectorAll(sel: string): FakeEl[] {
     const parts = sel.trim().split(/\s+/);
     const attr = (e: FakeEl, p: string): boolean => {
-      const m = /^([a-z]+)\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(p);
-      return m !== null && e.tagName === m[1] && (m[3] === undefined ? e.attrs.has(m[2] as string) : e.attrs.get(m[2] as string) === m[3]);
+      const m = /^([a-z]*)\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(p);
+      return m !== null && (m[1] === "" || e.tagName === m[1]) && (m[3] === undefined ? e.attrs.has(m[2] as string) : e.attrs.get(m[2] as string) === m[3]);
     };
     const matches = (e: FakeEl, p: string): boolean => (p.startsWith(".") ? p.split(".").filter((x) => x !== "").every((c) => e.classes.includes(c)) : p.includes("[") ? attr(e, p) : e.tagName === p);
     let set: FakeEl[] = [this];
@@ -237,6 +245,7 @@ export function appHarness(o: { matchup: Matchup; human: Team; events?: GameEven
     autoAdvancing: false,
     autoPlay: false,
     markCard: null,
+    cardTrail: new FocusTrail(),
     previewArmed: false,
     highlight: 0,
     warned: new Set<string>(),

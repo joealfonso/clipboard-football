@@ -7,15 +7,28 @@
 import type { FranchiseTeam, SeasonResult, Standings, TeamId, TeamStanding, TeamSummary } from "@clipboard-football/shared";
 import { h, swatch } from "./dom";
 import { fillOf, teamPlate } from "./draftDom";
+import { nameCode } from "./faceoff";
 import { teamSlot } from "./franchiseMenu";
 import { boxLines, bracketByeId, bracketLinks, pctText, streakText, winnerOf, wlt, type BracketColumn, type BracketGameText, type PicturePart, type ScheduleLine, type StandingGroup, type WeekGame } from "./season";
-import { matchupInk, slotOf } from "./tokens";
+import { matchupInk, placeOf, slotOf } from "./tokens";
 
 const you = (): HTMLElement => h("span", { class: "you" }, "You");
 
 /** A team cell (A2): swatch, nickname and the You tag on one line, never wrapped between them. `fill`: the team's own color unless given. */
 export function teamCell(id: TeamId, nick: string, mine: boolean, tag: "td" | "th" = "td", fill = fillOf(id, nick), ink?: string): HTMLElement {
   return h(tag, { class: "team", ...(tag === "th" ? { scope: "row" } : {}) }, swatch(fill, ink), ` ${nick}`, mine ? you() : null);
+}
+
+/**
+ * A team in a table of games. On a phone its name never breaks inside the word (M3), so it carries its
+ * code for when the name doesn't fit (denseTable.ts, `codes`); a screen reader hears the nickname.
+ */
+function gameTeamCell(id: TeamId, o: PickOpts, seed?: number): HTMLElement {
+  const nick = o.nick(id);
+  const before = seed === undefined ? "" : `${seed} `;
+  const code = o.code?.(nick);
+  if (code === undefined) return teamCell(id, `${before}${nick}`, id === o.userTeam, "td", fillOf(id, nick));
+  return h("td", { class: "team" }, swatch(fillOf(id, nick)), ` ${before}`, ...nameCode(nick, code), id === o.userTeam ? you() : null);
 }
 
 /** A selectable table line: the select fill and gold bar when `sel` (DESIGN.md Rows), a click takes it. */
@@ -36,6 +49,8 @@ export interface PickOpts {
   readonly userTeam: TeamId;
   readonly nick: (id: TeamId) => string;
   readonly onRow: (i: number) => void;
+  /** On a phone, a nickname's team code: a table of games carries it for the fit. */
+  readonly code?: (nickname: string) => string | undefined;
 }
 
 // ---------------------------------------------------------------- F7 hub
@@ -108,12 +123,12 @@ export function myScheduleTable(lines: readonly ScheduleLine[], st: Standings | 
 }
 
 /** One game as a table line's cells: away swatch, nickname and score, home swatch, nickname and score; the winner weight 600 (and "won" for screen readers). */
-function gameCells(g: WeekGame, r: Pick<SeasonResult, "score"> | null, userTeam: TeamId, nick: (id: TeamId) => string): HTMLElement[] {
+function gameCells(g: WeekGame, r: Pick<SeasonResult, "score"> | null, o: PickOpts): HTMLElement[] {
   const w = r === null ? null : winnerOf(r);
   const side = (s: "away" | "home"): HTMLElement[] => {
     const id = g[s];
     const won = w === s;
-    const cell = teamCell(id, nick(id), id === userTeam);
+    const cell = gameTeamCell(id, o);
     const score = num(r === null ? "-" : String(r.score[s]));
     if (won) {
       cell.classList.add("won");
@@ -127,7 +142,7 @@ function gameCells(g: WeekGame, r: Pick<SeasonResult, "score"> | null, userTeam:
 
 /** F8 Schedule, By week: away, score, home, score, status; the winner weight 600; unplayed: no scores. */
 export function weekScheduleTable(lines: readonly { readonly game: WeekGame; readonly result: SeasonResult | null }[], o: PickOpts): HTMLElement {
-  const body = h("tbody", {}, ...lines.map((l, i) => line(`wk-${l.game.id}`, i === o.sel, l.game.home === o.userTeam || l.game.away === o.userTeam, () => o.onRow(i), ...gameCells(l.game, l.result, o.userTeam, o.nick), h("td", { class: "game-status" }, l.result === null ? "" : l.result.score.home === l.result.score.away ? (l.result.overtime ? "Tie, OT" : "Tie") : l.result.overtime ? "Final, OT" : "Final"))));
+  const body = h("tbody", {}, ...lines.map((l, i) => line(`wk-${l.game.id}`, i === o.sel, l.game.home === o.userTeam || l.game.away === o.userTeam, () => o.onRow(i), ...gameCells(l.game, l.result, o), h("td", { class: "game-status" }, l.result === null ? "" : l.result.score.home === l.result.score.away ? (l.result.overtime ? "Tie, OT" : "Tie") : l.result.overtime ? "Final, OT" : "Final"))));
   return h("table", { class: "week-table dense roster", "aria-label": "Games this week" }, head([["Away", "team"], ["", "num"], ["Home", "team"], ["", "num"], ["", "game-status"]]), body);
 }
 
@@ -234,12 +249,12 @@ export function bracketTable(cols: readonly BracketColumn[], o: PickOpts & { rea
   let i = 0;
   for (const c of cols) {
     body.append(group(c.conference === null ? c.name : `${c.name}, ${o.conferenceName(c.conference)}`, 5));
-    for (const b of c.byes) body.append(h("tr", { class: "bye" }, teamCell(b.teamId, `${b.seed} ${o.nick(b.teamId)}`, b.teamId === o.userTeam, "td", fillOf(b.teamId, o.nick(b.teamId))), num(""), h("td", { class: "at" }, "bye"), h("td", {}, ""), num("")));
+    for (const b of c.byes) body.append(h("tr", { class: "bye" }, gameTeamCell(b.teamId, o, b.seed), num(""), h("td", { class: "at" }, "bye"), h("td", {}, ""), num("")));
     for (const g of c.games) {
       const at = i++;
       const cellOf = (s: BracketGameText["top"]): HTMLElement[] => {
         if (s === null) return [h("td", { class: "team tbd" }, "To be decided"), num("")];
-        const team = teamCell(s.teamId, `${s.seed} ${o.nick(s.teamId)}`, s.teamId === o.userTeam, "td", fillOf(s.teamId, o.nick(s.teamId)));
+        const team = gameTeamCell(s.teamId, o, s.seed);
         if (s.won) team.classList.add("won");
         return [team, h("td", { class: `num${s.won ? " won" : ""}` }, s.score === null ? "" : String(s.score), s.won ? h("span", { class: "sr-only" }, " won") : null)];
       };
@@ -262,7 +277,7 @@ export function weekResultsTable(games: readonly WeekGame[], o: PickOpts & { rea
     ...games.map((g, i) => {
       const r = o.results.get(g.id) ?? null;
       const tie = r !== null && winnerOf(r) === "tie";
-      return line(`wr-${g.id}`, i === o.sel, g.home === o.userTeam || g.away === o.userTeam, () => o.onRow(i), ...gameCells(g, r, o.userTeam, o.nick), h("td", { class: "game-status" }, tie && r !== null ? (r.overtime ? "Tie, OT" : "Tie") : o.status(g)));
+      return line(`wr-${g.id}`, i === o.sel, g.home === o.userTeam || g.away === o.userTeam, () => o.onRow(i), ...gameCells(g, r, o), h("td", { class: "game-status" }, tie && r !== null ? (r.overtime ? "Tie, OT" : "Tie") : o.status(g)));
     }),
   );
   return h("table", { class: "week-table dense roster", "aria-label": "This week's games" }, head([["Away", "team"], ["", "num"], ["Home", "team"], ["", "num"], ["Status", "game-status"]]), body);
@@ -290,5 +305,5 @@ export function boxView(r: SeasonResult, heads: readonly string[], nick: (id: Te
 
 /** F12's champion block: the flat team block full width, the nickname in type.faceoffName, the You tag when it is the user's. */
 export function championBlock(t: FranchiseTeam | undefined, id: TeamId, mine: boolean): HTMLElement {
-  return teamPlate(id, t?.nickname ?? id, "team-block champion-block", h("span", { class: "fo-city" }, t?.place ?? "", mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
+  return teamPlate(id, t?.nickname ?? id, "team-block champion-block", h("span", { class: "fo-city" }, t === undefined ? "" : placeOf(t.nickname, t.place), mine ? you() : null), h("span", { class: "fo-name" }, t?.nickname ?? id));
 }

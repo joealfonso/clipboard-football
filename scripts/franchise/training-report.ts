@@ -7,6 +7,11 @@
 //   $R tune --first 100001 --count 10 --out t.json counts the standout factors with training (tuning seeds only)
 //   $R center t1.json t2.json ... --write          sets training.json's centering to the inverse of the mean raw factor
 //
+// check and tune play with clock sense on, as the app does; --no-clock-sense plays with it off. Each
+// part records which, and report and center --write take only parts played with it on. --coach-styles
+// plays with every team's coordinators calling, as the app does; report says so and takes no mix,
+// and center --write refuses them.
+//
 // The league: every team drafted by the AI policy (T00 on auto-draft), standouts on, close calls
 // off, no trades. With training, T00 names the project aiProjectPick gives it and chooses no drill,
 // so all 32 teams have one. A season is played week by week through trainWeek and gameSetup, as
@@ -25,7 +30,7 @@ import { playGame } from "../../packages/sim/src/loop/play";
 import type { GameKit, GameRecord } from "../../packages/sim/src/loop/play";
 import { Rng } from "../../packages/sim/src/rng";
 import { REPO, sha256 } from "../game/data";
-import { FRANCHISE_FILES, loadFranchise, readJson } from "./data";
+import { coachedFor, FRANCHISE_FILES, loadFranchiseFor, readJson } from "./data";
 import { draftedLeague, newGameSums, observedKit } from "./measure";
 import type { GameSums } from "./measure";
 
@@ -54,8 +59,20 @@ interface Reached {
   readonly after: { games: number; stars: number };
 }
 
+type ClockSenseMark = "on" | "off";
+const clockSenseOf = (data: FranchiseData): ClockSenseMark => (data.clockSense === "off" ? "off" : "on");
+
+/** Shipped numbers come from the app's games: refuses parts played with clock sense off, mixed, or from before parts recorded it. */
+function requireClockSense(parts: readonly { readonly clockSense?: ClockSenseMark }[]): void {
+  const marks = [...new Set(parts.map((p) => p.clockSense ?? "not recorded"))];
+  if (marks.some((m) => m !== "on")) throw new Error(`report and center --write need every part played with clock sense on; these have: ${marks.join(", ")}`);
+}
+
 interface Part {
   readonly mode: "check";
+  readonly clockSense: ClockSenseMark;
+  /** Absent in parts from before the option: off. */
+  readonly coachStyles?: boolean;
   readonly trainingSha256: string;
   readonly seeds: number[];
   readonly off: Counts;
@@ -149,10 +166,10 @@ function proof(state: FranchiseState, data: FranchiseData, seed: number): void {
 }
 
 function check(first: number, count: number): Part {
-  const data = loadFranchise();
+  const data = loadFranchiseFor(args);
   const { threshold } = data.game.engine.standouts;
   const zeros = (): number[] => Array.from({ length: data.schedule.weeks }, () => 0);
-  const part: Part = { mode: "check", trainingSha256: fileHash(), seeds: [], off: noCounts(), on: noCounts(), byWeek: { off: zeros(), on: zeros() }, reached: [], facts: [] };
+  const part: Part = { mode: "check", clockSense: clockSenseOf(data), coachStyles: args.includes("--coach-styles"), trainingSha256: fileHash(), seeds: [], off: noCounts(), on: noCounts(), byWeek: { off: zeros(), on: zeros() }, reached: [], facts: [] };
   for (let seed = first; seed < first + count; seed++) {
     const base = drafted(data, seed);
     const start = withTraining(base, data);
@@ -211,11 +228,13 @@ function check(first: number, count: number): Part {
 /** An all-AI draft with standouts on. The draft reads no setting, so it is the league any other check drafts. */
 function drafted(data: FranchiseData, seed: number): FranchiseState {
   const s = draftedLeague(data, seed);
-  return { ...s, settings: { ...s.settings, standouts: true } };
+  return coachedFor({ ...s, settings: { ...s.settings, standouts: true } }, args);
 }
 
 interface TunePart {
   readonly mode: "tune";
+  readonly clockSense: ClockSenseMark;
+  readonly coachStyles?: boolean;
   readonly centering: TrainingConfig["standoutCentering"];
   readonly first: number;
   readonly count: number;
@@ -225,18 +244,21 @@ interface TunePart {
 function tune(first: number, count: number): TunePart {
   const { tuningFirstSeed } = readJson(TOLERANCES) as Tolerances;
   if (first < tuningFirstSeed) throw new Error(`tuning reads seeds ${tuningFirstSeed} and up only`);
-  const data = loadFranchise();
+  const data = loadFranchiseFor(args);
   const sums = newGameSums();
   for (let seed = first; seed < first + count; seed++) {
     const start = withTraining(drafted(data, seed), data);
     playSeason(start, data, observedKit(stateKit(start, data), sums, true), () => undefined);
   }
-  return { mode: "tune", centering: data.training.standoutCentering, first, count, factors: sums.factors };
+  return { mode: "tune", clockSense: clockSenseOf(data), coachStyles: args.includes("--coach-styles"), centering: data.training.standoutCentering, first, count, factors: sums.factors };
 }
 
 const round = (x: number, places: number): number => Math.round(x * 10 ** places) / 10 ** places;
 
 function center(parts: readonly TunePart[], write: boolean): void {
+  if (write) requireClockSense(parts);
+  if (write && parts.some((p) => p.coachStyles === true)) throw new Error("center --write needs parts played without coach styles, as the shipped centering was tuned");
+  console.error(`[center] clock sense: ${[...new Set(parts.map((p) => p.clockSense ?? "not recorded"))].join(", ")}`);
   const file = readJson(FRANCHISE_FILES.training) as TrainingConfig;
   const kinds = Object.keys(file.standoutCentering) as StandoutKindId[];
   const firsts = parts.map((p) => p.first).sort((a, b) => a - b);
@@ -271,7 +293,10 @@ function center(parts: readonly TunePart[], write: boolean): void {
 const fileHash = (): string => sha256(readFileSync(join(REPO, FRANCHISE_FILES.training), "utf8"));
 
 function report(parts: readonly Part[]): string {
+  requireClockSense(parts);
   const tol = readJson(TOLERANCES) as Tolerances;
+  const styles = [...new Set(parts.map((p) => p.coachStyles === true))];
+  if (styles.length !== 1) throw new Error("the parts mix coach styles on and off");
   const seeds = parts.flatMap((p) => p.seeds).sort((a, b) => a - b);
   const want = Array.from({ length: tol.checkSeeds.count }, (_, i) => tol.checkSeeds.first + i);
   if (new Set(parts.map((p) => p.trainingSha256)).size !== 1) throw new Error("the parts ran under different training.json files");
@@ -280,7 +305,7 @@ function report(parts: readonly Part[]): string {
   const on = sum("on");
   const perTeamGame: Record<string, keyof Counts> = { pointsPerTeamGame: "points", yardsPerTeamGame: "yards", turnoversPerTeamGame: "turnovers" };
   const out: string[] = [];
-  out.push(`Seeds ${seeds.join(", ")}${JSON.stringify(seeds) === JSON.stringify(want) ? "" : " (NOT the check seeds)"}; ${on.games} games an arm. training.json sha256 ${(parts[0] as Part).trainingSha256}; tolerances sha256 ${sha256(readFileSync(join(REPO, TOLERANCES), "utf8"))}.`, "");
+  out.push(`Seeds ${seeds.join(", ")}${JSON.stringify(seeds) === JSON.stringify(want) ? "" : " (NOT the check seeds)"}${styles[0] === true ? ", coach styles on" : ""}; ${on.games} games an arm. training.json sha256 ${(parts[0] as Part).trainingSha256}; tolerances sha256 ${sha256(readFileSync(join(REPO, TOLERANCES), "utf8"))}.`, "");
   out.push("| League figure | Without | With | Difference | Allowed | Result |", "| --- | --- | --- | --- | --- | --- |");
   let pass = true;
   for (const [name, b] of Object.entries(tol.figures)) {

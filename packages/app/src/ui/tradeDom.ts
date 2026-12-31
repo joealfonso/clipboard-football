@@ -81,7 +81,7 @@ export function partnerLine(o: { readonly id: TeamId | null; readonly nickname: 
  * line). `short`: an upright phone's, with no Depth; a man who is out says so under his name. `phone`: the last column says "In" and holds its
  * width on every line, so a tap that adds a player moves nothing. `sel` is the highlighted line on the focused side only (one gold cursor, A1), -1 otherwise.
  */
-export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "user" | "partner"; readonly sel: number; readonly label: string; readonly phone?: boolean; readonly short?: boolean; readonly onRow: (i: number) => void }): HTMLElement {
+export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "user" | "partner"; readonly sel: number; readonly label: string; readonly phone?: boolean; readonly short?: boolean; readonly onRow: (i: number, e: MouseEvent) => void }): HTMLElement {
   const head = h("tr", {}, ...[["Pos", ""], ...(o.short === true ? [] : [["Depth", ""]]), ["Name", ""], ["OVR", "num"], ["", "offer"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
   const body = h("tbody", {});
   lines.forEach((l, i) => {
@@ -95,7 +95,7 @@ export function tradeTable(lines: readonly TradeLine[], o: { readonly side: "use
       h("td", { class: "num" }, String(l.p.overall)),
       o.phone !== true ? h("td", { class: "offer" }, l.inOffer ? "In the offer" : l.cut === true ? "You cut him" : "") : h("td", { class: "offer" }, h("span", { class: `offer-in${l.inOffer || l.cut === true ? "" : " none"}`, "aria-hidden": "true" }, l.cut === true ? "Cut" : "In"), l.inOffer || l.cut === true ? h("span", { class: "sr-only" }, l.cut === true ? "You cut him" : "In the offer") : null),
     );
-    tr.addEventListener("click", () => o.onRow(i));
+    tr.addEventListener("click", (e) => o.onRow(i, e));
     body.append(tr);
   });
   return h("table", { class: `trade-table dense roster${o.short === true ? " trade-short" : ""}`, "aria-label": o.label }, h("thead", {}, head), body);

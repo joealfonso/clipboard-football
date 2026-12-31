@@ -7,6 +7,7 @@ import type { FromWorker, ToWorker } from "../src/engine/protocol";
 import type { DecisionRequest } from "../src/engine/types";
 import { CONTROL_KEYS, TOUCH_CONTROLS } from "../src/ui/app";
 import * as S from "../src/ui/screens";
+import { speedDescription } from "../src/ui/speed";
 import { loadSettings } from "../src/ui/storage";
 import { find, flush, installBrowser, playsOf, rig, scoreMoved, specOwns, store, untilHis, type Found, type Rig, type Step } from "./auto-defense-support";
 
@@ -132,14 +133,17 @@ describe("AD15: A on a pending defense call starts a run there", () => {
     expect(r.status()).toBe("Defense: Auto.");
   });
 
-  it("from Pause row 4 the run starts on Resume, not before; and to Played and back in Pause leaves things as they were", async () => {
+  it("from Pause, Sim ahead's Defense row, the run starts on Resume, not before; and to Played and back in Pause leaves things as they were", async () => {
     const r = await rig(onCall().save, { defense: "played" });
     r.key("Escape");
     r.key("4");
-    expect(r.top()).toBe("pause");
-    expect(r.h.call<S.ScreenModel>("screenModel").rows[3]).toMatchObject({ label: "Defense", note: "Auto" });
+    r.key("5");
+    expect(r.top()).toBe("simAhead");
+    expect(r.h.call<S.ScreenModel>("screenModel").rows[4]).toMatchObject({ label: "Defense", note: "Auto" });
     vi.advanceTimersByTime(5000);
     expect(r.sent).toEqual([]);
+    r.key("Escape");
+    expect(r.top()).toBe("pause");
     r.key("1");
     expect(r.top()).toBe("game");
     vi.advanceTimersByTime(400);
@@ -251,11 +255,14 @@ describe("the keys in a run", () => {
 describe("AD20: the screens", () => {
   const labels = (m: S.ScreenModel): string[] => m.rows.map((x) => `${x.key} ${x.label}`);
 
-  it("Pause has 7 choices; row 4 is Defense with its value, and Animation speed is gone", () => {
+  // docs/specs/m3-sim-through-and-speed.md: Pause row 4 is Sim ahead, and Defense is its row 5.
+  it("Pause has 7 choices; row 4 is Sim ahead, whose row 5 is Defense with its value, and Animation speed is gone", () => {
     for (const [defense, note] of [["auto", "Auto"], ["played", "Played"]] as const) {
       const p = S.pauseScreen({ hasPlay: true, defense });
       expect(p.rows).toHaveLength(7);
-      expect(p.rows[3]).toMatchObject({ key: "4", label: "Defense", note });
+      expect(p.rows[3]).toMatchObject({ key: "4", label: "Sim ahead", on: true });
+      const ahead = S.simAheadScreen({ defense, halfOver: false, ends: { drive: "end of this drive", quarter: "end of the 1st quarter", half: "end of the half", game: "end of the game" } });
+      expect(ahead.rows[4]).toMatchObject({ key: "5", label: "Defense", note });
       expect(p.rows.some((x) => x.label === "Animation speed")).toBe(false);
     }
   });
@@ -275,7 +282,7 @@ describe("AD20: the screens", () => {
   it("each setting has a description; Defense's is the spec's", () => {
     const d = S.SETTINGS_DESCRIPTION as Readonly<Record<string, string | undefined>>;
     const settings = S.settingsScreen({ textSize: 100, reducedMotion: "system", systemReduced: false, markLabels: "involved", labelContent: "rating" } as Parameters<typeof S.settingsScreen>[0]);
-    for (const x of [...settings.rows, ...S.gamePaceScreen({}).rows]) if (x.key !== "Esc") expect(d[x.action] ?? "", x.label).not.toBe("");
+    for (const x of [...settings.rows, ...S.gamePaceScreen({}).rows]) if (x.key !== "Esc") expect((x.action === "speed" ? speedDescription([1, 2]) : d[x.action]) ?? "", x.label).not.toBe("");
     expect(d["defense"]).toBe("Auto: the average coach calls your defense and their possession plays out fast. Played: you call it. A switches it during a game.");
   });
 

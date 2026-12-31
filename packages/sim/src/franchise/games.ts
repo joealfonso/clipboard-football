@@ -6,18 +6,21 @@
 // Team pools: a team's roster at that moment in depth order (position order as in POSITIONS, then
 // overall descending, ties by id, or the user's own order where he set one, depth.ts), with its
 // jersey numbers. The first players at a position are the ones who play. Every team
-// gets the average coach, or with coach styles on (M3) its own coordinators' version of him.
+// gets quick play's coach (coach/play.ts): the average coach, or with coach styles on (M3) its own
+// coordinators' version of him, with clock sense over him.
 
 import { PLAYER_SCHEMA_VERSION, POSITIONS } from "../../../shared/src/engine";
 import type { TeamPool } from "../../../shared/src/engine";
 import type { FranchiseData, FranchiseState, GameScore, PlayedBy, PlayerInjury, ScheduledGame, SeasonResult, StoredTeamBox, TeamId } from "../../../shared/src/franchise";
 import type { GameType } from "../game/types";
 import type { RuleSet } from "../../../shared/src/rules";
-import { styledCoaches, withStyles } from "../coach/styled";
+import { playCoaches } from "../coach/play";
+import { withStyles } from "../coach/styled";
 import { boxScore } from "../loop/box";
 import type { TeamBox } from "../loop/box";
 import type { CoachPolicies } from "../loop/coach";
-import { averageCoachFor, teamLabel } from "../loop/league";
+import { playCoachFor } from "../loop/clock-sense";
+import { teamLabel } from "../loop/league";
 import type { GameRecord, GameSetup } from "../loop/play";
 import type { StoredGameLines, StoredWinProbability, WinProbabilityReply } from "../../../shared/src/franchise";
 import type { Team } from "../game/types";
@@ -50,11 +53,12 @@ export function teamPool(state: FranchiseState, data: FranchiseData, teamId: Tea
   };
 }
 
-const coachCache = new WeakMap<FranchiseData["game"], CoachPolicies>();
-function coachFor(data: FranchiseData["game"]): CoachPolicies {
+/** Keyed by the whole bundle: the same game data with clock sense on and "off" are two coaches. */
+const coachCache = new WeakMap<FranchiseData, CoachPolicies>();
+function coachFor(data: FranchiseData): CoachPolicies {
   let c = coachCache.get(data);
   if (c === undefined) {
-    c = averageCoachFor(data);
+    c = playCoachFor(data.game, data.clockSense);
     coachCache.set(data, c);
   }
   return c;
@@ -65,13 +69,12 @@ const styled = new WeakMap<FranchiseData, { readonly seed: number; readonly coac
 
 /** Each team's coach under the franchise's stored setting. Styles without their data never get here: every call that plays a game reports `rosterDataMissing` first (loop.ts rosterDataProblem). */
 function coachesFor({ settings, seed }: FranchiseState, data: FranchiseData): (team: { readonly name: string }) => CoachPolicies {
-  const { game, staff } = data;
-  const average = coachFor(game);
-  if (!settings.coachStyles || staff === undefined) return () => average;
+  const { game, clockSense, staff } = data;
+  if (!settings.coachStyles || staff === undefined) return () => coachFor(data);
   let kept = styled.get(data);
   if (kept?.seed !== seed) styled.set(data, (kept = { seed, coaches: new Map() }));
   const { coaches } = kept;
-  const make = styledCoaches({ game, staff: withStyles(staff, true) }, seed, average);
+  const make = playCoaches({ game, clockSense, staff: withStyles(staff, true) }, seed);
   return (team) => {
     let coach = coaches.get(team.name);
     if (coach === undefined) coaches.set(team.name, (coach = make(team)));

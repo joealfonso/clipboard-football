@@ -10,6 +10,7 @@ import type { DecisionRequest, GameEvent, Team } from "../src/engine/types";
 import { FocusTrail } from "../src/ui/overlay";
 import { pendingPlay } from "../src/ui/pending";
 import { find, flush, installBrowser, isStep, rig, type Rig, type Step } from "./auto-defense-support";
+import { cardRow } from "./card-reader";
 import type { FakeEl } from "./fake-dom";
 import { prepared, scriptedAnswer } from "./support";
 
@@ -128,7 +129,7 @@ describe("Auto hands a call back with a play to show first", () => {
       await r.reply();
     }
     expect(failed()).toBe(true);
-    const line = (): string => /This game(.*?)M: next/.exec(words(r.h.call<FakeEl[]>("markCardContent")))?.[1] ?? "";
+    const line = (): string => cardRow(r.h.call<FakeEl[]>("markCardContent"), "game");
     r.h.call("openMarkCard", r.game().matchup.home.pool.players[0]?.id);
     expect(line()).toBe("Shown after the play");
     release();

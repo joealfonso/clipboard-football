@@ -1,5 +1,7 @@
 // Plays seeded games with one human seat through the session API and asks the recommender before every
 // answer. Used by the check script and the tests (docs/specs/m3-recommendations.md D1, D12).
+// The coaches here have no clock sense (docs/MODEL.md "Clock sense layer"), unlike the app's: the
+// committed results of milestones G and H were scored without it.
 
 import type { GameData } from "../../packages/shared/src/game";
 import type { Recommendation, RecommendData, Staff } from "../../packages/shared/src/recommend";
