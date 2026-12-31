@@ -326,7 +326,7 @@ import { fitDenseTable, fitFranchiseTable, franchiseRule, tableOver } from "./de
 import { fitPhoneTitles, fitTabs } from "./phoneFit";
 import { faceoffBand, fitFaceoffBand, fitFaceoffNames, lineScoreTable, nameCode, PHONE_FACEOFF, type FaceoffFit, taleOfTape, COUNT_UP_MS, type FaceoffTeam, type Side } from "./faceoff";
 import { matchupIntro, pauseRunning, playAll } from "./intro";
-import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, fieldInk, isRoad, matchupInk, matchupSwatches, setTeamColors, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
+import { BUG_MOTION, DASHBOARD, MENU_ENTER, SEASON_LAYOUT, TRADE_LAYOUT, EASE, ease, COLOR, darkTier, DUR, fieldInk, isRoad, matchupInk, matchupSwatches, placeOf, setTeamColors, setTeamPlaces, slotOf, teamInk, type MatchupSwatches, type TeamInk } from "./tokens";
 import { sideGlyphSvg } from "./marks";
 import { fitWpChart, newWpHold, wpKeyTarget, wpSectionFor, type WpGame, type WpHold } from "./wpchart";
 import { asWpQuickPush, wpFranchiseAnswer, wpReadRequest } from "./wpWire";
@@ -1670,6 +1670,7 @@ export class App {
         }
         this.ui = m.ui;
         setTeamColors(m.ui.teamColors);
+        setTeamPlaces(m.ui.teamPlaces);
         this.leagueSeed = m.leagueSeed;
         this.labels = { ...m.ui.labels, ...catalogLabels(m.ui.catalog) };
         // The calls line and Same call read "Short pass", not "Short".
@@ -4907,7 +4908,7 @@ export class App {
     const st = partnerId === null ? undefined : standingOf(s?.standings ?? null, partnerId);
     frame.append(
       headLine(h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, "Trade"), v === null ? null : h("span", { class: "note trade-deadline" }, tradeHeaderLine(v))), live ? this.closeFor(model.title) : null),
-      partnerLine({ id: partnerId, nickname: pnick, name: team === undefined ? pnick : `${team.place} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
+      partnerLine({ id: partnerId, nickname: pnick, name: team === undefined ? pnick : `${placeOf(team.nickname, team.place)} ${team.nickname}`, record: st === undefined ? "" : wlt(st) }),
     );
     const users = playersById(t.user);
     const theirs = playersById(t.partner);
@@ -6204,7 +6205,7 @@ export class App {
       const c = this.phone() ? m[side].code : undefined;
       return c === undefined ? {} : { code: c };
     };
-    const t = (side: Side): FaceoffTeam => ({ fill: inks[side].fill, ring: inks[side].ring, place: m[side].place, nickname: m[side].nickname, ...code(side) });
+    const t = (side: Side): FaceoffTeam => ({ fill: inks[side].fill, ring: inks[side].ring, place: placeOf(m[side].nickname, m[side].place), nickname: m[side].nickname, ...code(side) });
     return { away: t("away"), home: t("home") };
   }
 
@@ -10430,7 +10431,7 @@ export class App {
       const st = standingOf(s?.standings ?? null, id);
       const seed = playoffs ? seedOf(s?.standings ?? null, id) : null;
       const record = st === undefined ? "" : wlt(st);
-      const place = [seed === null ? "" : `Seed ${seed},`, team?.place ?? "", record].filter((x) => x !== "").join(" ");
+      const place = [seed === null ? "" : `Seed ${seed},`, team === undefined ? "" : placeOf(team.nickname, team.place), record].filter((x) => x !== "").join(" ");
       const nickname = team?.nickname ?? id;
       // On a phone the record never breaks at its hyphens, and the code stands in for a nickname that doesn't fit (R18).
       const code = this.ui?.teamCodes?.[nickname];
@@ -10495,7 +10496,8 @@ export class App {
    */
   private hubStage(o: { readonly me: TeamId | null; readonly title: HTMLElement; readonly week: string | null; readonly place: string; readonly state: readonly HTMLElement[]; readonly side: HTMLElement; readonly rows: HTMLElement; readonly status: HTMLElement }): HTMLElement {
     const matchup = o.state.map((el) => el.querySelector<HTMLElement>(".faceoff")).find((el) => el != null) ?? null;
-    const slab = matchup === null ? h("div", { class: "hub-slab" }, h("p", { class: "fo-city" }, (o.me === null ? undefined : this.seasonTeam(o.me))?.place ?? ""), o.title) : null;
+    const meTeam = o.me === null ? undefined : this.seasonTeam(o.me);
+    const slab = matchup === null ? h("div", { class: "hub-slab" }, h("p", { class: "fo-city" }, meTeam === undefined ? "" : placeOf(meTeam.nickname, meTeam.place)), o.title) : null;
     if (slab !== null && o.me !== null) this.slabInk(slab, ownInk(o.me, this.seasonNick(o.me)));
     const band = matchup ?? slab;
     const hero = h("div", { class: "sf-hero" }, o.week === null || o.week === "" ? null : h("p", { class: "sf-title" }, o.week), band);
@@ -10703,7 +10705,8 @@ export class App {
     const title = titleGameName(b) ?? "";
     const block = championBlock(this.seasonTeam(champ), champ, champ === this.userTeamId());
     block.setAttribute("role", "img");
-    block.setAttribute("aria-label", `${this.seasonTeam(champ)?.place ?? ""} ${this.seasonNick(champ)}, ${title} champions`);
+    const champTeam = this.seasonTeam(champ);
+    block.setAttribute("aria-label", `${champTeam === undefined ? "" : placeOf(champTeam.nickname, champTeam.place)} ${this.seasonNick(champ)}, ${title} champions`);
     // The block wipes in once (dur.wipe, ease.out), as a moment banner does; static with reduced motion.
     const now = performance.now();
     this.champAt ??= now;
@@ -11281,7 +11284,7 @@ export class App {
     const t = room.teams.find((x) => x.id === v.userTeam);
     const rows = recapRows(v.userTeam, summaries);
     const autos = autoDraftedCount(v);
-    const block = teamPlate(v.userTeam, t?.nickname ?? this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t?.place ?? ""), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
+    const block = teamPlate(v.userTeam, t?.nickname ?? this.nick(v.userTeam), "team-block recap-block", h("span", { class: "fo-city" }, t === undefined ? "" : placeOf(t.nickname, t.place)), h("span", { class: "fo-name" }, t?.nickname ?? this.nick(v.userTeam)));
     block.setAttribute("aria-hidden", "true");
     frame.append(
       h("div", { class: "recap-head" }, block, h("p", { class: "recap-avg" }, h("span", { class: "big-num" }, mine.averages.team === null ? "none" : mine.averages.team.toFixed(1)), " ", h("span", { class: "note" }, `Team average${mine.ranks.team === null ? "" : `, ${rankOf(mine.ranks.team, teams)}`}`))),
@@ -11307,7 +11310,7 @@ export class App {
     }
     const teams = this.fr.room?.view?.summaries.length ?? this.fr.teamCount ?? 0;
     const rounds = this.fr.league?.rounds ?? this.fr.room?.view?.rounds ?? 0;
-    const block = teamPlate(top.teamId, team?.nickname ?? this.nick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team?.place ?? ""), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
+    const block = teamPlate(top.teamId, team?.nickname ?? this.nick(top.teamId), "team-block roster-block", h("span", { class: "fo-city" }, team === undefined ? "" : placeOf(team.nickname, team.place)), h("span", { class: "fo-name" }, team?.nickname ?? model.title));
     block.setAttribute("aria-hidden", "true");
     const unitTabs = (["offense", "defense", "specialTeams"] as const).map((u, i) => ({ label: `${UNITS[i]} ${s.averages[u] === null ? "none" : (s.averages[u] as number).toFixed(1)}${s.ranks[u] === null ? "" : `, ${ordinal(s.ranks[u] as number)}`}`, name: `${UNITS[i]}${s.averages[u] === null ? ", none yet" : `, ${(s.averages[u] as number).toFixed(1)}, ${rankOf(s.ranks[u], teams)}`}` }));
     const lines = this.rosterLines(top);
@@ -13673,7 +13676,7 @@ export class App {
       for (const t of g.teams) {
         const idx = i++;
         const fill = fillOf(t.id, t.nickname);
-        const tr = h("tr", { class: idx === top.sel ? "sel" : "", "aria-selected": idx === top.sel ? "true" : "false" }, h("td", {}, swatch(fill)), h("td", { class: "team-name" }, `${t.place} ${t.nickname}`));
+        const tr = h("tr", { class: idx === top.sel ? "sel" : "", "aria-selected": idx === top.sel ? "true" : "false" }, h("td", {}, swatch(fill)), h("td", { class: "team-name" }, `${placeOf(t.nickname, t.place)} ${t.nickname}`));
         tr.addEventListener("click", () => {
           top.sel = idx;
           this.pick("Enter");
@@ -13684,11 +13687,11 @@ export class App {
     const t = teams[top.sel];
     if (t === undefined || this.settings.textSize >= 150 || this.phone()) return [h("div", { class: "team-pick" }, table)];
     const ink = ownInk(t.id, t.nickname);
-    const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, t.place), h("span", { class: "fo-name" }, t.nickname));
+    const block = h("div", { class: `team-block${darkTier(ink.fill) ? " dark" : ""}`, "aria-hidden": "true" }, h("span", { class: "fo-city" }, placeOf(t.nickname, t.place)), h("span", { class: "fo-name" }, t.nickname));
     block.style.setProperty("--team-fill", ink.fill);
     block.style.color = ink.ring;
     const rivals = teams.filter((x) => x.id !== t.id && x.conference === t.conference && x.division === t.division);
-    const aside = h("div", { class: "team-side" }, block, h("p", { class: "section-label" }, "Division rivals"), ...rivals.map((r) => h("p", {}, `${r.place} ${r.nickname}`)));
+    const aside = h("div", { class: "team-side" }, block, h("p", { class: "section-label" }, "Division rivals"), ...rivals.map((r) => h("p", {}, `${placeOf(r.nickname, r.place)} ${r.nickname}`)));
     return [h("div", { class: "team-pick" }, table, aside)];
   }
 

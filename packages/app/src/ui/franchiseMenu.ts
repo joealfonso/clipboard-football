@@ -5,6 +5,7 @@
 
 import type { Bracket, DraftView, FranchisePhase, FranchiseTeam, Standings, TeamId } from "@clipboard-football/shared";
 import type { LeagueFacts, SeasonView } from "../engine/protocol";
+import { placeOf } from "./tokens";
 
 /** The franchise's facts the menu reads from a stored record, before the worker has checked it. */
 export interface StoredFranchise {
@@ -108,9 +109,9 @@ export function conferenceName(league: LeagueFacts | null, id: string): string {
   return league?.conferences.find((c) => c.id === id)?.name ?? id;
 }
 
-/** "Cobalt Bay Herons, Founders Conference, North". */
+/** "Boston Lanterns, Founders Conference, North". */
 export function teamLine(t: FranchiseTeam, league: LeagueFacts | null): string {
-  return `${t.place} ${t.nickname}, ${conferenceName(league, t.conference)}, ${t.division}`;
+  return `${placeOf(t.nickname, t.place)} ${t.nickname}, ${conferenceName(league, t.conference)}, ${t.division}`;
 }
 
 /**
@@ -158,7 +159,8 @@ export function jumpToLetter(teams: readonly FranchiseTeam[], from: number, lett
   const l = letter.toLowerCase();
   for (let k = 1; k <= teams.length; k++) {
     const i = (from + k) % teams.length;
-    if (teams[i]?.place.toLowerCase().startsWith(l) === true) return i;
+    const t = teams[i];
+    if (t !== undefined && placeOf(t.nickname, t.place).toLowerCase().startsWith(l)) return i;
   }
   return from;
 }
