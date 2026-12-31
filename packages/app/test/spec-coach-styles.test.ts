@@ -119,7 +119,7 @@ describe("H5: quick play", () => {
     const l = await loadData(() => {});
     const session = (staff: typeof l.staff | null) => {
       const sent: FromWorker[] = [];
-      const s = new Session(prepare(l.data, l.dataHash, "c".repeat(64), l.teamCodes, l.wp, l.recommend, staff), (m) => void sent.push(structuredClone(m)));
+      const s = new Session(prepare(l.data, l.clockSense, l.dataHash, "c".repeat(64), l.teamCodes, l.wp, l.recommend, staff), (m) => void sent.push(structuredClone(m)));
       return (m: Parameters<Session["handle"]>[0]): FromWorker[] => {
         s.handle(m);
         return sent.splice(0);

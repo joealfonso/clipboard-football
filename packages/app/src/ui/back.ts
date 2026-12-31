@@ -1,90 +1,104 @@
-// The system and browser Back (docs/specs/m2-phone-layout.md, Decision 11, PH17): in game mode the
-// app keeps one history entry of its own and handles `popstate` as Esc, so Back (Android's back,
-// iOS Safari's edge swipe, a desktop browser's Back button) can't throw a game away. In menu mode it
-// keeps none, so Back leaves the site as the user expects. Nothing else reads or writes history.
+// The browser's and phone's Back (docs/specs/m2-close-and-back.md, "Browser and phone Back"; it replaces
+// the menu half of m2-phone-layout.md Decision 11 and PH17): anywhere past the main menu, Back (Android's
+// back, iOS Safari's edge swipe, a desktop browser's Back button) does what Esc does there; on the main
+// menu it leaves the site. Nothing else reads or writes history, and the address never changes.
 //
-// A page loaded onto the app's own entry (a reload mid-game, or a phone that discarded the tab)
-// adopts that entry instead of pushing another: a push would stack one more entry per reload, and a
-// back() at startup could load the earlier document. An adopted entry is never pushed over and
-// never taken off by the app. When a popstate leaves it (Chromium traverses to the entry under it
-// in the same document, even after a reload), it is the app's entry leaving, as with a pushed one:
-// in a game that is Esc and the app pushes its entry back; in the menu the app does nothing, so the
-// next Back leaves the site. A browser that instead loads the entry under it as another document
-// reloads the page into the main menu, where Continue resumes the save.
+// The app holds one history entry for each screen over the main menu (its level), numbered from 1, and a
+// spare where Esc opens a menu instead of closing one. The entries go on when screens open, never in
+// answer to a Back: Chrome's Back button skips entries a page adds without a touch, and after a Back the
+// earlier touches stop counting. An entry the player hasn't touched the page for waits until he does.
+//
+// A page loaded onto one of the app's own entries (a reload, or a phone that discarded the tab) keeps the
+// entries at and under it in its count and leaves them alone: a push at startup would stack more per
+// reload, and a step back could load the earlier document. New screens use them up before any is added,
+// and the first Back on the main menu clears what is left, so the next one leaves the site.
 
 /** The part of `window.history` this uses. */
 export interface HistoryLike {
   /** The current entry's state (`history.state`); absent reads as not the app's entry. */
   readonly state?: unknown;
   pushState(data: unknown, unused: string): void;
-  back(): void;
+  go(delta: number): void;
 }
 
-/** The state on the app's own entry. */
-export const GAME_ENTRY = { clipboardFootball: "game" } as const;
+/** What the current screen asks for: its level (the main menu is 0), and whether Esc opens a menu there. */
+export interface BackLevel {
+  readonly level: number;
+  readonly spare: boolean;
+}
 
-/** Whether a history state is the app's own entry (a structured clone, so compared by value). */
-export function isGameEntry(state: unknown): boolean {
-  return typeof state === "object" && state !== null && (state as { clipboardFootball?: unknown }).clipboardFootball === GAME_ENTRY.clipboardFootball;
+/** The state on the app's entry number `n`. */
+export const appEntry = (n: number): { readonly clipboardFootball: number } => ({ clipboardFootball: n });
+
+/** The number of the app's entry a history state is (a structured clone, so read by value); 0 when it isn't one. */
+export function entryNumber(state: unknown): number {
+  const n = typeof state === "object" && state !== null ? (state as { clipboardFootball?: unknown }).clipboardFootball : undefined;
+  // "game": the one entry of a page from before entries had numbers.
+  return n === "game" ? 1 : typeof n === "number" && Number.isInteger(n) && n > 0 ? n : 0;
 }
 
 export class SystemBack {
-  /**
-   * The app's entry now: "none", "pushed" (pushed by this page, over an entry of this page), or
-   * "adopted" (the page loaded on it; the entries under it are an earlier document's).
-   */
-  private entry: "none" | "pushed" | "adopted";
-  /** popstates the app caused itself (taking its entry off): not a Back. */
-  private ownPops = 0;
+  /** The number of the entry the tab is on: how many the app holds. */
+  private at: number;
+  /** How many of those were there when the page loaded. */
+  private old: number;
+  /** The player has touched, clicked or pressed a key other than Esc since the last Back. */
+  private touched = false;
+  /** A step of the app's own (history.go) that the browser hasn't reported yet: not a Back. */
+  private stepping = false;
 
   constructor(
     private readonly history: HistoryLike,
     /** Esc on the current screen. */
     private readonly onBack: () => void,
+    /** The screen showing now. */
+    private readonly want: () => BackLevel,
   ) {
-    this.entry = isGameEntry(history.state) ? "adopted" : "none";
+    this.at = this.old = entryNumber(history.state);
   }
 
-  /** After every mode change: game mode holds the one entry, menu mode none of its own pushing. */
-  sync(inGame: boolean): void {
-    if (inGame && this.entry === "none") {
-      this.history.pushState(GAME_ENTRY, "");
-      this.entry = "pushed";
-    } else if (!inGame && this.entry === "pushed") {
-      this.entry = "none";
-      this.ownPops++;
-      this.history.back();
-    }
+  /** After every change of screen: the entries match it, the missing ones only once he has touched the page. */
+  sync(): void {
+    if (this.stepping) return;
+    const { level, spare } = this.want();
+    const need = level + (spare ? 1 : 0);
+    if (this.at > Math.max(need, this.old)) this.step(Math.max(need, this.old));
+    else if (this.touched) while (this.at < need) this.history.pushState(appEntry(++this.at), "");
+  }
+
+  /** A touch, a click or a key other than Esc: what waited for one goes on. */
+  input(): void {
+    this.touched = true;
+    this.sync();
   }
 
   /** A `popstate` (same-document traversal only). */
-  pop(inGame: () => boolean): void {
-    if (this.ownPops > 0) {
-      this.ownPops--;
+  pop(): void {
+    const was = this.at;
+    const now = entryNumber(this.history.state);
+    if (this.stepping) {
+      this.stepping = false;
+      this.at = now;
+      this.old = Math.min(this.old, now);
+      // The screen may have changed while the step was under way.
+      this.sync();
       return;
     }
-    if (this.entry === "pushed") {
-      // Back from the app's entry, in a game: Esc, and the entry goes back on while the game lasts.
-      this.entry = "none";
+    // Forward onto an old entry opens and closes nothing: undone.
+    if (now > was) return this.step(was);
+    if (now === was) return;
+    this.at = now;
+    this.old = Math.min(this.old, now);
+    this.touched = false;
+    if (this.want().level > 0) {
       this.onBack();
-      this.sync(inGame());
-      return;
-    }
-    if (this.entry === "adopted") {
-      // Back off the adopted entry. In a game: Esc, and a pushed entry of this page takes its place.
-      // In the menu: the browser's own Back; the app now has no entry, so the next Back leaves.
-      this.entry = "none";
-      if (inGame()) {
-        this.onBack();
-        this.sync(inGame());
-      }
-      return;
-    }
-    // Forward onto the app's old entry from the menu: undo it, so the menu never sits on a game
-    // entry and the next game start can't stack a second one on it.
-    if (this.entry === "none" && !inGame() && isGameEntry(this.history.state)) {
-      this.ownPops++;
-      this.history.back();
-    }
+      this.sync();
+    } else if (now > 0) this.step(0);
+  }
+
+  /** The app's own step to entry `to`. */
+  private step(to: number): void {
+    this.stepping = true;
+    this.history.go(to - entryNumber(this.history.state));
   }
 }

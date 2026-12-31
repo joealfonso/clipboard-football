@@ -777,7 +777,9 @@ describe("art-director gate: one cursor, the card header, the tracker's type", (
     a.key("c");
     let frame = a.hh.call<FakeEl>("menuFrame");
     expect(frame.querySelectorAll(".draft-overlay .rows")).toHaveLength(0);
-    expect(frame.querySelectorAll(".draft-overlay .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["S", "Enter", "Esc"]);
+    expect(frame.querySelectorAll(".draft-overlay .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["S", "Enter"]);
+    // docs/specs/m2-close-and-back.md: Close by the title, not an Esc key in the legend.
+    expect(frame.querySelectorAll(".draft-overlay .close-btn")).toHaveLength(1);
     // Two headed columns per team on the comparison side.
     a.key("ArrowDown");
     frame = a.hh.call<FakeEl>("menuFrame");
@@ -786,7 +788,8 @@ describe("art-director gate: one cursor, the card header, the tracker's type", (
     expect(a.top().id).toBe("fRoster");
     frame = a.hh.call<FakeEl>("menuFrame");
     expect(frame.querySelectorAll(".rows")).toHaveLength(0);
-    expect(frame.querySelectorAll(".key-legend .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["1", "Enter", "Esc"]);
+    expect(frame.querySelectorAll(".key-legend .legend-key").map((b) => b.getAttribute("data-key"))).toEqual(["1", "Enter"]);
+    expect(frame.querySelectorAll(".close-btn")).toHaveLength(1);
     a.key("Escape");
     a.key("Escape");
     a.key("Escape");
@@ -794,7 +797,8 @@ describe("art-director gate: one cursor, the card header, the tracker's type", (
     expect(a.top().id).toBe("draftLog");
     frame = a.hh.call<FakeEl>("menuFrame");
     expect(frame.querySelectorAll(".draft-overlay .rows")).toHaveLength(0);
-    expect(frame.querySelectorAll(".draft-overlay .legend-key")).toHaveLength(2);
+    expect(frame.querySelectorAll(".draft-overlay .legend-key")).toHaveLength(1);
+    expect(frame.querySelectorAll(".draft-overlay .close-btn")).toHaveLength(1);
   });
 
   it("the franchise card's header band is a team plate (fill and ring from CSS on .card-head.team-band)", () => {

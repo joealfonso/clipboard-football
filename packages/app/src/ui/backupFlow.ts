@@ -175,6 +175,12 @@ export class BackupFlow {
     return false;
   }
 
+  /** Close or the phone's Back: no key, so the one that closed the picker isn't waited for any more. */
+  noKey(): void {
+    this.pickerOpen = false;
+    this.pickerClosedAt = Number.NEGATIVE_INFINITY;
+  }
+
   /** A row's action. True when it was one of these. */
   act(action: string): boolean {
     const top = this.host.top();

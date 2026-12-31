@@ -1,12 +1,327 @@
 # M3 calling screen: big playbook, coordinator's picks, custom routes
 
-Status: draft, revision 1, 2026-11-23. Owner: Joseph. Author: designer. Branch: to be cut for M3. Not built.
+Status: revision 2, 2026-12-26. The first slice (Home and the Why sheet) is ready to build, and Joseph answered its three questions the same day: see "First slice", which overrides older text. The rest is the draft of 2026-11-23. Owner: Joseph. Author: designer. Not built.
 
 Source: Joseph, 2026-11-23: "better plays and a larger variety"; "recommendations based on the situation. coach stats can influence this. also have recommendations based on the other team, injured players, good and bad matchups"; "custom routes for a player each play. on offense and defense. you can select someone and draw out a route."
 
 This file owns the flow, the screens, the states and the interaction. Two sister specs own the systems: docs/specs/m3-playbook-and-custom-routes.md (catalog, classifier, engine effect) and docs/specs/m3-recommendations.md (the recommender). Neither existed when I wrote this, so every "Needs from the sim" list below is a request to reconcile, not a settled contract. Where this file says nothing, DESIGN.md, docs/MENUS.md and the M2 specs stand. Conflicts with them are listed in "Amendments and sign-off".
 
 Final means decided here, change only with a reason. Open means waiting on Joseph, a sister spec, art-director or a measurement. Pixel figures marked "estimate" are my reading of DESIGN.md and layout.ts, not measurements.
+
+## First slice: Home and the Why sheet (2026-12-26)
+
+This section is what gets built first. Where it conflicts with anything below it, this section wins, for this slice. The rest of the file stays the plan for the later slices, in this order: playbook browsing, route drawing, playbook G.
+
+In: Home for offense and defense, advice on fourth down, the try and the clock, and the Why sheet. Not in: browsing the 147 named plays, stopping at the line, route drawing, any change to the advice itself. Joseph, 2026-12-26: "Leave the advice as is". Some picks near the end of a game are wrong and some reasons don't match their call. The screen shows both as they come, and FS2 keeps a bad pick from being called by habit.
+
+Pixel figures here are estimates from the code and docs/PERF.md. Nothing was measured or run for this section.
+
+### Decisions
+
+**FS1. Home is a new first screen in front of today's.** It is built by the app. The engine's request and its screens don't change.
+
+| Key | Offense and defense | After Go for two |
+|---|---|---|
+| 1, 2, 3 | The coordinator's picks | The two-point picks |
+| 4 | All calls | All calls |
+| 5 | Same call | Same call |
+| T | Timeout, only where the engine offers it | not offered |
+| Esc | Menu | Back |
+| Most choices | 7 | 6 |
+
+- All calls opens today's first screen whole, with today's numbers. Offense: 1 Formation, 2 Kick, 3 Clock, 4 Same call, 5 Earlier call, T, Esc Back (7). Defense: 1 Base, 2 Nickel, 3 Dime, 4 Specials, 5 Same call, T, Esc Back (7). Every deeper screen is unchanged.
+- Esc on All calls goes back to Home. Esc on Home opens the pause menu.
+- 4 becomes "Playbook" in the next slice. Same place, same key.
+- 4 and 5 never move, with three picks or none.
+- Same call with nothing to repeat, or not legal now, is an off row with today's reason. Enter on it calls nothing and the highlight stays on 5, so a second Enter doesn't open All calls (ruling, 2026-12-27).
+- T with no timeouts left stays as an off row, as today. Its reason shows when it is highlighted (ruling, 2026-12-27).
+
+**FS2. On Home a number shows a call. Enter calls it.** 1, 2, 3 and 5 move the highlight, put that call on the board and show its reason. Enter calls the highlighted one. Pressing the same number again does nothing more. 4 and T act at once.
+
+- Why: today 1 means Formation and 5 means Earlier call. A player pressing 1, 1, 1, 1 from habit would otherwise snap a pick they never read.
+- The highlight starts on 4 All calls, never on a pick. A player tapping Enter to skip the last play opens a menu and calls nothing. A held key's repeats are ignored, as today.
+- While the highlight is on 4, 5 or T, the reason line shows pick 1's reason. For an illegal Same call it shows that row's reason.
+- Space does nothing on Home, even with a card or row focused: the app swallows the key. Enter is the key that activates. A click that assistive tech makes with no key press still works (`clickPicks`).
+- Q is not built in this slice. Its job is to skip the line, and there is no line yet. It comes with the stop at the line, as decision 4 of docs/specs/m3-m4-reconciliation.md approved.
+- A mouse click calls the card, and hovering previews it, as every card does today. On a phone a tap calls and a hold previews (the approved phone rule). The 300 ms guard after a screen change stays.
+- Never: snapping a pick by itself, a countdown, a "best" or "recommended" badge, color that ranks the picks, an "are you sure" when the player goes another way, or any count of picks ignored.
+
+Cost: a pick is two keys, and today's menus are one key further away. A run from All calls goes from 4 keys to 5. The one-key Same call becomes two, either 5, Enter or 4, 4. Joseph approved it, 2026-12-26 (FS-Q3).
+
+**FS3. Which requests get Home.**
+
+| Request | Screen | Advice |
+|---|---|---|
+| `offenseCall` | Home | plays, or the decision when there is one, plus clock |
+| `defenseCall`, including against a try | Home | plays, plus clock (a timeout) |
+| `try` | Today's two rows | "coordinator's pick" on the advised row, its reason under the rows, W for Why |
+| `try`, after Go for two | Home | the two-point plays |
+| `continue` with a legal timeout | Today's screen | the clock line and a note on T. No Why |
+| `kickoff`, `penalty`, `runoff`, `challenge`, `toss`, other `continue` | Today's screen | none, and the app doesn't ask |
+
+The app also doesn't ask when Auto defense or auto-advance is about to answer. It asks when the player takes over (A), after a resume, and again for every new request, such as the one after a timeout.
+
+**FS4. Fourth down is a choice, not three plays.** When `decision` is there, its options are the picks. "Go for it" uses the top play's call and path.
+
+- They are drawn as rows, not picture cards: "Go for it: Shotgun, Short pass", "Punt", "Field goal, 47 yards". Kicks have no card art, and one art card beside two plain ones would look like the advised one.
+- Label: "4th down: coordinator's picks". On downs 1 to 3 (late in a half): "Go or kick: coordinator's picks".
+- If the only option is to go, or there are no options, Home shows the plays instead.
+- One or two options leave the other slots empty. They are never filled with plays.
+- When the decision has a kick that isn't legal now, only the legal options show, so "Go for it" can stand alone (ruling, 2026-12-27).
+
+**FS5. Clock advice is a line above the picks, never a card and never one key.** Example: "Clock: kneel. Up 4 with 0:52 left. Kneeling runs out the clock."
+
+- The line is the call and the advice's sentence, no more. Where to do it is the note on the row that leads there (ruling, 2026-12-27).
+- For a timeout that is "coordinator's pick" on T. For a kneel, a spike or a tempo it is "Clock, coordinator's pick" under 4 All calls on Home, then "coordinator's pick" on Clock on All calls and on the row on the Clock screen. Where 4's cell is too narrow (1024x600) it shows "Clock", and a screen reader gets all of it.
+- "coordinator's pick" is in `chalk` at weight 500 everywhere. "3 left" stays `chalkSoft`, and so does "Clock" with "coordinator's pick" after it; "Clock" alone (1024x600) is the advice, so it looks like it (ruling, 2026-12-28). No badge, fill, icon or gold.
+- It sits above the picks because it replaces the snap they are for. When kneel is advised, the picks stay as they came.
+- As built on desktop (2026-12-27): "hurry-up" and "run the clock" name the tempos in the line. A line whose row isn't legal isn't shown, nor its sentence on the Why sheet. A sentence that can't be read is left out and the line keeps the rest. The try has no clock line and no note for one.
+- The notes on All calls and Clock are there when the advice had come before the player went on from Home. A later reply doesn't change those screens; it is on Home after Esc.
+- T, 4 All calls (when Clock can be called), the try's rows and Continue's T keep the note's room from the start. Where "3 left, coordinator's pick" doesn't fit, "3 left" is hidden (the scoreboard has the count; a screen reader still gets it).
+- The clock's line takes its height from the picks on the snaps that have it, never from the fixed rows: 27 px on one line and 48 px on two. At 1280x720 and 100% text every line measured fits on one, and the art there goes from 104 px to 77 to 79 px; at 1200x700 it would go from 65 px to 38 or 39 px, so the picks are text rows there (under 48 px). At 1440x900 and 1920x1080 it costs 0 to 10 px. In text rows at large text the picks scroll by the line's height.
+- On a short desk window (1024x600 at 100% text), when the clock's line leaves the last row too little room to show whole, the pick's reason gives way to one 32 px line: the call's name, and "W Why" at the right. The Why sheet has the sentence, and a screen reader still gets it here (ruling, 2026-12-27).
+- The try's reason and Continue's line stand under the rows in a place of fixed height, there from the start. It is right under the last row, and spare height goes below it; so does fourth down's reason on Home (ruling, 2026-12-27). Ordinary downs keep the reason at the foot of the picks. Where the card has no room for it (1024x600 at 200% text) the card scrolls to it.
+- Where ordinary picks would stack, fourth down's rows are up to 96 px with the name at 28 px and the rest at 15 px, and the try's reason is 17 px from 800 px of window height, all times the stage's scale (ruling, 2026-12-27).
+- The Why sheet has a hairline under its pinned tabs once it is scrolled (ruling, 2026-12-27).
+- With Home on, the later clicks of a double click pick nothing on a screen that came after its first click, whatever screen that click was on (a penalty, Continue, All calls and so on). That lasts 1000 ms from when the new screen appears; from then on every click counts, so a player who clicks steadily is never stuck (ruling, 2026-12-27). With Home off, clicks are as they were.
+
+**FS6. No percentages on Home. The exact numbers are on the Why sheet.** Decision 2 bans numbers that would read as a forecast. The shipped fourth down, try and clock sentences carry two other things: the share of real coaches who do this, and the gap in expected points (required by E4 of docs/specs/m3-recommendations.md). So:
+
+- Banned everywhere before the snap: a call's chance of working, win odds, expected yards, an option's score.
+- Allowed on the Why sheet only: the share and the gap, in the shipped sentence, unchanged.
+- On Home the app says the same in words, from the same typed parts. data/recommend/reasons.json isn't edited (its hash is in milestone G's result).
+
+| Share | Word (designed) |
+|---|---|
+| 90% or more | nearly always |
+| 65% to under 90% | usually |
+| 35% to under 65% | often |
+| 10% to under 35% | sometimes |
+| under 10% | rarely |
+
+| Template | On Home |
+|---|---|
+| `decision.common`, `decision.only` | "Coaches usually do this here." |
+| `decision.value` | "Worth more than a punt. Coaches sometimes do this here." ("less" when the gap is negative) |
+| `decision.style` | "{coach} {lean}. Coaches sometimes do this here." |
+| `decision.chart` | "The late-game chart says so, down 2 with 1:10 left in the game. Coaches usually do this here." |
+| the `Even` twins | as above, with "Worth about the same as a punt." in place of any worth sentence, and added where there is none |
+| `clock.kneelShare`, `clock.spike`, `clock.timeout` | "Coaches nearly always kneel here.", "The clock is running. Coaches usually spike it here.", "Coaches usually take a timeout here." |
+| every other template | the shipped sentence |
+
+Counts ("7 of their 9 snaps") and ratings are facts and stay. "Rarely" also helps with a bad pick: it says plainly that the pick is unusual.
+
+**FS7. The reason always starts with its call.** "Short pass: Coaches go to Inside run more often here." When a reason doesn't fit, the player can see which call it is about. The app never hides or swaps a reason because it looks wrong.
+
+**FS8. The app writes the sentences itself.** The UI thread can't import `renderReason` from the sim (test/bundle.test.ts), and editing the sim would make saves in progress read as older. A small module, for example `packages/app/src/ui/advice.ts`, renders from the reasons data. A test holds it equal to `renderReason`.
+
+### Home on desktop, once for both layouts
+
+Top to bottom, in the calling card:
+
+1. Label: "Coordinator's picks" (or FS4's label). Beside it, the coordinator's name and the rating that judges this advice, from `coach.judgedBy`: "Jory Montclair, Play calling 71" or "Jory Montclair, Game management 64". The name is always the full name. When the line is too narrow, the rating's label and number go together, never leaving a bare number, then the name if it still doesn't fit. Screen readers always get all of it (ruling, 2026-12-27).
+2. The clock line, only when there is clock advice.
+3. Up to three pick cards, side by side in columns, or one under another when the window is tall enough (below): number, today's art, the play as the title, the formation or package under it, then confidence as three small squares and a word: "Leans", "Likes it", "Strong pick" (1, 2, 3). No design name (CR13).
+4. The reason line, and "W Why" at its right end. A reason has no line limit and always shows whole (ruling, 2026-12-27: the space fits the sentences, not the sentences the space); most take up to three lines, four in text rows. "W Why" is there only when there are picks. It is out of the line's flow, so it adds no height. The line is as tall as the tallest it can show on this screen, so nothing moves when the highlight does. The call's name is in a heavier weight. When `closeCall` is true and pick 1's reason shows, it leads with "Close call between 1 and 2."
+5. 4 All calls, 5 Same call and T Timeout, in two columns when the labels fit on one line, else one. The call that Same call repeats is a note under its label.
+6. Status has no row of its own. "Working..." and messages from a key press show in the reason line's place, over the reason, until the next key. Where a clock's line leaves the reason one line (1024x600), a message of two lines grows up over the last pick's foot; that row still takes clicks and hovers, and the message goes when the pointer comes to it (2026-12-28). Only the storage warning, which stays up, has a strip, 28 px under the fixed rows. One that comes up while Home shows is a message first and has its strip from the next Home on, so no row moves under the pointer.
+
+On today's call screens, with Home on or off, the status line under the rows has room from the start for the longest reason an off row there can write. A desktop card with no height to keep (1280x720 and 1200x700 at 200% text) doesn't draw an off row's reason there: the row shows it, and screen readers still hear the line. Any other message lies over the card's foot, on the Menu or Back row, which still takes clicks and hovers; the message goes when the pointer comes to that row. So no row moves under a still pointer (2026-12-27, 2026-12-28).
+
+When it doesn't fit, in this order: shrink the art to its floor; use tight rows; draw the picks as text rows; scroll inside the card with the highlighted row in view (ruling, 2026-12-27: tight rows keep the play art longer). Nothing is cut with an ellipsis. At 1280x720 and 100% text it must not scroll in either layout. Text rows start at 1024x600 or at 150% text.
+
+Cards or text rows go by the window and the text size, not by the snap (ruling, 2026-12-27). The choice comes from a fixed reserve: three slots, the art's floor and the usual height of the reason. Three exceptions are accepted (2026-12-27):
+
+- Words longer than the reserve take their room from the art, which can then go under its floor. That is about 5% of snaps at 1200x700 (4% without "W Why" beside the reason).
+- The form can change on rare snaps, when the block above Home grows: for the score by quarter on a quarter's first call. Home goes by the height that is left. ("2ND & GOAL" no longer takes two lines there: a goal-to-go down stops 40 px short of the plate's padding, clear of the side glyph, with Home on or off; ruling, 2026-12-27.)
+- With a clock line on screen, picks whose art would be under 48 px are text rows. That is settled when the advice arrives with the picks and holds for the whole snap; only a new window or text size asks again. The fixed rows don't move.
+
+A pick with no card art, such as a kick, makes its screen text rows.
+
+Tall windows on the wide stage (Joseph, 2026-12-27: "stack the picks"): from 400 px of height for the picks and the reason, times the text scale, the three cards stand one under another at full width, with the number at the left, then the words, and the art at the right, lined up with the card's right edge. That is so at 1280x900, 1440x900 and 1920x1080; shorter windows, such as 1280x720 and 1200x700, keep the columns. A few downs at 1280x900 switch to columns, when the block above Home grows.
+
+Home counts as the first Pre-snap state: the board shows the last play until the first highlight change, hover or press. The scrub bar works there as it does on today's first screen.
+
+What differs in draft PR 76. Joseph asked for it to be merged so this screen can build on it (2026-12-26), so step 3 waits for the merge. Only these items change, and none changes a key, a row, a word or the order:
+
+| | Today | PR 76 |
+|---|---|---|
+| Container | The calling card, in the call column | The command panel, right column, on `surface` |
+| Width and height | 576 px wide; about 430 px of height at 1280x720, 310 at 1024x600 | 438 to 795 px wide; least height about 366 px, at 1200x700 |
+| Row type | Today's row style | Display caps, 28 px wide stage, 22 px desk stage |
+| Pick cards | Rounded, today's gaps | Square, 2 px seams, filling the width |
+| Art floor | 56 px | 64 px |
+| Highlight | Today's | 6 px gold bar at the left |
+| Few rows | No rule | `.few` makes lists of four or fewer rows big. Home's fixed rows must opt out |
+| Same call's note | In brackets | Brackets hidden from view, kept for screen readers |
+| Last play | Its own card beside the picks | A 48 px strip under the board. Home doesn't touch it |
+| Why sheet | An overlay in exactly the calling card's box | An overlay over the whole command panel, from the tracker strip to the legend |
+| CSS | styles.css | game-day.css, scoped to `html[data-stage]` |
+
+Above 125% text PR 76 falls back to its desk layout, and Home follows it.
+
+### Home on phones
+
+- Two tiles a line, three from 600 px of sheet, as today. Tiles: up to three picks, All calls, Same call, Timeout. That is six, plus Menu in the strip: seven. Three lines at most, as today.
+- A pick tile has two lines: the play, then "Shotgun. Likes it". No art, as on every phone tile. Fourth down options use the full tile: "Go for it", then "Shotgun, Short pass. Leans".
+- The note line shows pick 1's reason at rest and the held tile's reason while a tile is held. Status and "Working..." still come first. The line keeps one height per screen: the tallest of its candidates.
+- The clock line sits above the tiles and may wrap.
+- "Why" is a button at the right end of the breadcrumb line, at least 44 px each way. It opens a full sheet, like Last play. The coordinator line is under the breadcrumb and is the first thing dropped when space is short. The Why sheet repeats it.
+- Short phones (sideways) and 375 px use the same tiles and today's fit steps. The board gives up height before a tile goes under 48 px.
+- As built (2026-12-28, readings to confirm):
+  - The picks' three places are there from the start, each as tall as the tallest pick this snap can have, and the note line is as tall as the longest reason. So the advice, a reason, a message and the injury line move no tile.
+  - Why is at the right end of the breadcrumb's line, the coordinator under the breadcrumb, the clock's line under both. In a tight sheet (sideways, over 125% text, or where the board would go) the clock's line takes the breadcrumb's place, and the coordinator shows only where it adds no height. The coordinator's line is always one line: a name too long for it drops the rating, then the line isn't drawn. The Why sheet has both.
+  - The note line has the best pick's reason at rest and the held pick's while held. A held All calls, Same call or Timeout leaves the best pick's.
+  - Sideways there is no room for the note line on Home: the tiles take it, as in today's fit steps, and the reasons are on the Why sheet. Messages and the injury line show in the breadcrumb's place.
+  - Where 48 px tiles don't fit (320x480 and sideways over 100% text, all sizes at 200%), the sheet scrolls, today's last step.
+  - The try and Continue keep today's tiles, with "coordinator's pick" as the tile's second line.
+  - The Why sheet goes from under the board, held at its least height, to the window's bottom; with no board, from under the score bug; sideways, over the side column. Close is a full width button at its foot and stays in sight. The heading and tabs stay too, unless they would take over 35% of the sheet.
+  - Taps, with Home on, on every screen: a tap within 500 ms and 48 px of the last one goes on from it, and does nothing if the screen, the Why sheet or the picks changed since the first, for up to 1 second. A pick can't be tapped in the first 300 ms after it comes. A finger that moves over 24 px in under 400 ms, or that stops a scroll, calls nothing. A slow slide off and back still calls, as today.
+- Fingers lifted off a held tile call nothing, as today.
+
+### The Why sheet
+
+W, or the Why button, opens it. W, Esc or Close closes it. It is read-only, so it isn't counted as a choice on Home.
+
+Rulings of 2026-12-27 (step 4): nothing on the sheet calls a play, so there is no "Enter Call", and closing it leaves Home as it was.
+
+- Choices: tabs 1, 2, 3 and Esc: four. 1, 2, 3 and Left and Right change the tab. Up, Down, Page Up, Page Down, Home and End scroll the sheet. Tab and Shift+Tab go round Close and the tabs, never to Home's rows. Enter and Space press only Close and the tabs. The browser keeps its own keys, such as F5 and F11. No other game key works while it is open, and no click reaches the rows under it. A mouse press held while it opens or closes picks nothing when it is let go. The clicks that go on after the one on Close (a double click, by the system's own timing) press nothing and leave the highlight and the focus alone, and so does any press within `touch.rowGuardMs` of closing. A shake of the hand there, up to 5 px, is not a move onto the row under it. A click of its own works as always.
+- The field shows the tab's play while the sheet is open, as if the highlight were on it, with the same motion. Closing the sheet puts the field back on Home's highlight, which never changes. Nothing is called and nothing is sent to the worker.
+- It opens on the highlighted pick, else on pick 1. Closing it keeps Home's highlight and scroll, and the focus goes back to what had it.
+- It stays with the picks it opened on. A new snap, fresh picks for the same snap, a play or another screen closes it. A resize keeps it open on the same pick.
+- On the try's two rows it has one tab per option (step 5), in the rows' order. From another row it opens on the advised one. With one pick there are no tabs.
+- With no picks W does nothing, the control isn't there, and the legend doesn't list it. Home's legend gets W when the slice is turned on (step 7).
+
+Contents:
+
+1. The heading "Why short pass", which is also the dialog's name, with Close beside it. A play's name with a capital or a number in it keeps its own: "Why Nickel Cover 3". Then the tabs.
+2. The formation, Home's confidence squares and the word, and under them the coordinator and the judging rating.
+3. The reason, as the shipped sentence with its numbers, said once and in larger type. When a row holds it (the reason's own factor, with the same sentence), that row is the first and there is no copy over it. "The call coaches make most here." is the leading row when it is the reason, and else comes first after the leading reason. With no sentence to show, the sheet says "No reason to show." In a row of two sentences the reason goes first, and only it is larger. When no row holds it, as on fourth down, it stands over the rows.
+4. The clock advice, if any, as the shipped sentence, right after the reason or the row that leads with it.
+5. One row for each title that came with the pick. After the reason's row they are in the order received:
+
+| Factor | Row title |
+|---|---|
+| `situation`, `expectedPoints`, `lateChart` | Situation |
+| `matchup`, `opponentStyle` | Their likely call |
+| `opponentTendency` | Their tendencies today |
+| `personnel` | Likely matchups |
+| `availability` | Availability |
+| `coachStyle` | His style: use "{name}'s style", no pronoun |
+
+Two factors with the same title share one row, and each keeps its own direction and size beside its own sentence, because the two can point opposite ways. Each row has the shipped detail sentences and the direction and size in words: "For, strong", "Against, slight". The sign of the contribution gives the direction. Size is slight, clear or strong.
+
+When a second note in a row gives the same facts as the one before it (the same share, gap and comparison, by the typed parts and not the text) and points the same way, only the first is there, even when their sizes differ (ruling, 2026-12-27). Two notes that point opposite ways both stay, because hiding one would show only one side. So do notes that differ in any fact.
+
+6. Footer, at the sheet's foot when there is room: "Picks are the coordinator's opinion. Nobody on your side sees the other team's call."
+
+Rules: a factor that didn't come has no row and isn't mentioned. The most common call comes with no situation factor, so the app prints "The call coaches make most here." in its Situation row, for plays only, with no direction or size. A factor whose sentence can't be shown keeps its row with the direction and size. A factor that can't be read at all (no known id, contribution or strength) costs only its own row, with a console warning; the "make most here" row is then left out too, because the lost factor may be the situation. Never show the contribution, the score, or the believed shares of the other team's calls. No row says "Sub", "Hurt" or "Out" unless an availability factor came.
+
+Look (art direction, 2026-12-27): the overlay fill and border, no scrim and no dimmed rows. The sheet covers the panel or the card to its last edge. Side inset 20 px on the wide stage, 16 px on the desk. Paragraphs are at most 65ch. The heading and tabs stay in sight while the rest scrolls, except when they take more than half of the sheet (large text on a short window), where they scroll with it. Titles are 16 px apart where that leaves nothing to scroll. The selected tab has a fill and a gold key, and no focus ring. The text takes the wide stage's scale for tall windows, as Home's does.
+
+While it is open the legend lists only the sheet's keys: "1 2 3 Switch pick" (two or more picks, only the numbers that exist), "Up Down Scroll" (only when there is something to scroll) and "Esc Close". The mark labels note stays. "Esc Menu" in the top bar is hidden.
+
+### States
+
+| State | What the player sees and can do |
+|---|---|
+| Waiting for picks | The pick area keeps its full height and reads "Picks are on the way." 4, 5, T and Esc work at once; 1 to 3 do nothing. When picks arrive, the highlight and the keys don't move. If the player already left Home, nothing jumps |
+| No reply after 2 s | "No picks for this snap." A late reply for the same request still fills in while Home is untouched. Opening and closing the pause menu or the game log doesn't count as touching it (ruling, 2026-12-27) |
+| Null reply, or a reply that fails its check | "No picks for this snap." and a console warning when it failed. No dialog |
+| Advice files didn't load | The same line on every snap. The game plays as it does today |
+| Empty `plays` with clock advice | The clock line, then "No picks for this snap." |
+| One or two picks | At the left, in their own slots. The other slots are blank and their numbers do nothing |
+| A pick whose path isn't legal now (`pathLegal`) | Left out, with a console warning. The others keep their order and close up |
+| A sentence naming a player who isn't on either roster, or a part that is missing | That sentence isn't shown. For the reason: "Short pass: no reason to show." The pick stays |
+| Kneel, spike, timeout or tempo advice | FS5 |
+| Kickoff, penalty, run-off, challenge, toss | Today's screens, with no empty advice area |
+| Resumed save | Opens on Home and asks again. No advice is saved. A resume in the middle of All calls opens Home |
+| Quick play | Both teams' coordinators are known (`TeamSummary.staff`) |
+| Franchise game | The player's coordinator comes with each recommendation. The opponent's isn't sent today: see "Protocol and data" |
+| Styles off (older franchises) | No row or sentence about the opponent's coordinator, and no note that it is missing |
+| Defense on Auto | No Home and no ask. A brings Home back with a fresh ask |
+| Long names | Names and labels wrap. The coordinator line drops the whole rating before the name. Test with a 24-letter surname |
+| 200% text | Text rows, with confidence beside the formation where a title would break, one column, scroll inside the card. Every word is readable. On phones, one tile a line |
+| 1024x600 | Text rows. It may scroll, as today's Play type already overflows there. The highlighted row is always in view |
+| Reduced motion | Picks appear and Why opens with a cut. Without it, use today's panel motion and nothing new |
+| Keyboard only | Every action has a key. Tab reaches picks, Why, 4, 5, T in reading order. Focus follows the highlight, and returns to where it was when Why closes |
+| Screen reader | On arrival, one polite message: "Coordinator's picks. 1, Short pass, Shotgun, likes it. Coaches go to..." and the clock line first if there is one. A highlight change reads that pick, its confidence and its reason. The squares are hidden; the word is read. Why is a dialog with a title, and its tabs are tabs |
+
+Replies: the worker sends one `recommendation` for each `recommend`, in order, and quick play and a franchise can share a `seq`. The app keeps a queue of what it asked (game and seq), takes replies first in, first out, and drops one whose game or seq is no longer the pending one.
+
+### Protocol and data
+
+| Change | Status |
+|---|---|
+| `recommend`, `recommendation`, `TeamSummary.staff` | Built. Approved as decision 1 of docs/specs/m3-m4-reconciliation.md (Joseph, 2026-11-24) |
+| `UiData.reasons?: ReasonsConfig` on `ready`: the parsed reasons.json, so the app can write the sentences. Absent when the files didn't load, and then there are no picks | Follows from CR4, approved with decision 1. The field name is new. Optional, so nothing older breaks |
+| Franchise: the `userGame` reply gains `staffs?: { home: Staff; away: Staff }` | Approved by Joseph, 2026-12-26 (FS-Q2) |
+| Saves, engine requests, game records, data files | No change. Which pick was called isn't stored in the record or the save (CP14 leaves that to M3's one version bump) |
+| Local play log: optional counters for pick 1, 2, 3, Same call, All calls and Why opens | No approval needed: local, optional, like `earlierCalls`. It tests assumption A1 |
+
+What the franchise field is, exactly: for each team, both coordinators with name, role, three ratings and style, made in the worker by `staffField` from the franchise's own seed. `franchiseMatchup` puts them in `TeamSummary.staff`, where quick play has them. Nothing is saved. Without it the slice still works. The advice already uses the opponent's style in a franchise, and sentences such as "Their coordinator leans toward the pass." need no name. The app only can't show who that coordinator is or check the sentence against them.
+
+### Older text this replaces, for this slice
+
+- Decision 1 and "Home": "Playbook" reads "All calls" and opens today's screens.
+- Decision 2: "no percentages" becomes FS6.
+- Decision 5, "At the line", Q, and "the highlight starts on the top pick": FS2.
+- Kneel and spike as pick cards: FS5.
+- "He doesn't track this", "not a legal pick, drawn off", and named one-on-one matchups: the States table and the shipped sentences.
+- "(his pick 1)" on the calls line: not built. Joseph removed the calls and why lines from the Last play card.
+- Availability, "Sub" and "Out" copy: waits for injuries (CR10).
+- "Him" and "his" for a coordinator: use the name.
+- Any acceptance criterion below that tests one of these: not for this slice.
+
+### Acceptance criteria
+
+Automatic unless marked manual.
+
+- **FS-1** Over 200 seeded games, offense and defense, no screen has more than seven choices, counted as in "How choices are counted".
+- **FS-2** From Home at rest, no single key press sends an answer except T where it is offered and, on defense, A, which hands the defense to Auto (ruling, 2026-12-27). Holding or repeating Space sends nothing from any Home state. 1, 1, 1, 1 sends nothing.
+- **FS-3** After 1, 2, 3 or 5, Enter sends exactly the highlighted call's path, and that path passes `pathLegal`.
+- **FS-4** For every request in FS-1's games, every option path legal before this slice can be reached through 4 with the same later keys as before.
+- **FS-5** 4, 5, T and Esc do the same with zero, one, two and three picks, while waiting, and after a failure.
+- **FS-6** The highlight is on 4 when Home opens. Picks arriving never move it, change the screen or send anything.
+- **FS-7** Home never shows "%", "expected points" or expected yards, over every template and over 200 games. The share words change at exactly 0.90, 0.65, 0.35 and 0.10.
+- **FS-8** For every template and part type, the app's full sentence equals the sim's `renderReason`.
+- **FS-9** Each request kind shows the screen and advice of FS3, and a `recommend` goes out only for the kinds that have advice. None goes out when Auto or auto-advance answers.
+- **FS-10** With a decision, the picks are its options in order. With only go, or none, they are the plays. "Go for it" sends the top play's path.
+- **FS-11** Every clock action shows the line, the place to do it, and the note on the right row. None is a pick.
+- **FS-12** Each row of the States table marked by a reply (waiting, late, null, invalid, one, two, illegal path, bad part) shows its text and never blocks a call.
+- **FS-13** Replies for an old seq, or for the other game with the same seq, are dropped. Tested with quick play and a franchise both open.
+- **FS-14** The same seed and answers give the same game record with advice asked for or not.
+- **FS-15** A resumed quick play game and a resumed franchise game open on Home and ask once.
+- **FS-16** With styles off, no text mentions the opponent's coordinator.
+- **FS-17** The Why sheet has one row per title, only for factors that came, with the right direction and size, and no contribution or score. W, Esc and Close return focus.
+- **FS-18** Desktop fit, manual, in the layout that is merged: no scroll at 1280x720, 1440x900 and 1920x1080 at 100% text with three picks and a clock line. At 1024x600 and at 200% text nothing is cut and the highlighted row is in view. If PR 76 is merged, also 1200x700 and 1280x900.
+- **FS-19** Phone fit: at 375x548, 390x660, 320x480 and 750x360, every tile is at least 48 px tall, the Why button at least 44 px each way, and nothing is cut. The existing thumb-reach test (PH11) passes on Home.
+- **FS-20** A touch-only game and a keyboard-only game each run from kickoff to final through Home, All calls and Why.
+- **FS-21** With reduced motion, Home and Why have no animation. A screen reader hears one message when picks arrive (manual, VoiceOver or NVDA).
+- **FS-22** The bundle test passes, and the sim code hash is the same before and after the slice.
+- **FS-23** No text on Home or Why uses a gendered pronoun for a coordinator.
+
+### Build steps
+
+Each is one reviewable change with its own tests. Keep Home off behind a constant until step 7, so the player never meets half of it.
+
+1. Sentences: `UiData.reasons`, the app's renderer, Home's words, the part checks. FS-7, 8, 16, 22, 23.
+2. Flow: Home in the menu state machine, keys, asking and matching replies, Auto and resume. FS-1 to 6, 9, 12 to 15.
+3. Desktop Home: cards, reason line, fixed rows, fit order. FS-18.
+4. The Why sheet on desktop. FS-17.
+5. Fourth down, the try, the clock and Continue. FS-10, 11.
+6. Phones: tiles, note line, Why sheet. FS-19, 20.
+7. Turn it on: the Controls page and legend (W, and the new keys), docs/MENUS.md, DESIGN.md, measured heights in docs/PERF.md, FS-21, then the playtest gate. The franchise field goes in here.
+
+Playtest questions for Joseph: did you call a pick you didn't mean to? Did you see the clock line when it mattered? Did you want the exact number on Home? The play log answers how many snaps came from picks.
+
+### Questions for Joseph, answered 2026-12-26
+
+He took the default on all three: exact numbers on the Why sheet only, the franchise reply carries both teams' coordinators, and on Home a number shows a pick and Enter calls it.
+
+- **FS-Q1. Should the exact numbers be on the Why sheet only, or on Home too?** Default: the Why sheet only. Home says "Coaches rarely do this here", and W shows "4%" and the points. Weak spot: on fourth down the number is the most useful fact there is, and this puts it one key away.
+- **FS-Q2. May the franchise's game reply carry both teams' coordinators?** Default: yes. The Why sheet can then name the other team's coordinator, as quick play can. Weak spot: it is one more field in the protocol for one name, and the slice works without it.
+- **FS-Q3. On Home, should a number show a pick and Enter call it?** Default: yes. It protects against old habits and against a wrong late-game pick. Weak spot: a pick takes two keys, slower than today's cards, where a number calls. The other way is for the number to call at once.
 
 ## Problem
 

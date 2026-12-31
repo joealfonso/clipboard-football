@@ -167,6 +167,66 @@ The clock rules are **cited NFL rules**, neither fitted nor designed: when the c
 
 **Seconds a play uses (fitted, step 4).** nflverse pbp has no duration column, but from 2022 on `time_of_day` (the snap) and `end_clock_time` (the end of the play) are both timestamps, so their difference is the play's length (spec resolved question 4: a direct field exists, so the clean-subsample model was not needed). On incompletions, where the clock stops at the end of the play and starts on the snap, it matches the game clock change to the next snap within 1.5 seconds 89-91% of the time (median error 0.1-0.2 s). The engine draws whole seconds from a 2022-2023 histogram per family and class (and per punt and field goal class). Bias: the measured subsample is 94% of 2022-2023 runs and 93% of passes, with a class mix within 0.5 points of all plays; runs from 2016-2021 have no timestamps and take their class's histogram. Pre-snap run-off stays step 5's.
 
+**Clock sense counts (AI coach clock spec, milestones 0 and 1).** The clock rules are **designed**. R1 to R5 are built as a layer ("Clock sense layer" below); R6 is not. Each stands on a count of real decisions in its own state, regular season 2016-2023 (2,095 games), from pipeline/game/clock_sense.py; docs/CLOCK_REPORT.md has the sim beside them. A contrary case is a real team doing what the rule would forbid.
+
+| Rule | Real denominator | Real contrary cases |
+|---|---|---|
+| R1: Q4, tied or down 1-3, 4 s or less, range 40 or closer: kick | 118 calls that weren't spikes (139 with the 21 spikes) | 0. All 118 were field goals, and so were the 2 wiped out by a penalty |
+| R1 at range 41-42 | 2 calls | 0 (both field goals) |
+| R1 at range 43-51, reported | 17 calls that weren't spikes | 8 runs or passes |
+| R1 in overtime | 9 calls that weren't spikes (11 with the 2 spikes) | 0 |
+| R2: Q4, tied, own timeout, range 42 or closer, clock running: don't let the quarter run out | 100 dead balls | 0. The offense called time in 77, the defense in 18, and 5 were snapped in time. Counted after a snap taken with 40 s or less left. A quarter that ended on a snap taken with 10 s or less counts as ended by the play, and is left out: two games, 2022_09_TEN_KC play 4162 (the play itself lasted 9.8 s) and 2018_05_BAL_CLE play 4273 (0:05, a 13-yard run; probably the play, but the data can't prove it) |
+| R2 in overtime | 10 dead balls, same definition | 0 (8, 1 and 1) |
+| R3: Q2, own previous snap a kneel: no own timeout | 677 kneels; 12 had another snap by that team in the quarter, the rest ended the half | 0 |
+| R4: Q2, range 42 or closer: no kneel | 29,513 snaps, 5,623 of them in the final 60 s | 0 |
+| R4's kick: Q2, 4 s or less, range 3-42: a field goal | 412 calls that weren't spikes (460 with the 48 spikes) | 17 runs or passes; 395 field goals (95.9%) |
+| R4's kick at range 1-2, not built | 32 calls that weren't spikes | 19 runs or passes; 13 field goals |
+| R5: Q4 or overtime, leading by 1-8, 4th down, more than 10 s left: no kneel | 1,738 snaps, all in Q4; the state never came up in overtime | 0 |
+| R6: Q4, down 1-3, range 42 or closer, no own timeout: no kneel | 275 snaps | 7 kneels, each followed by a kneel or a field goal, so R6's condition for being built is not met |
+
+## Clock sense layer
+
+**Designed**, every rule. A layer over a team's coach (packages/sim/src/loop/clock-sense.ts) that replaces a few late-clock decisions real teams don't make. The coach under it is the average one, or with coach styles on the team's own coordinators' version of him ("Coordinators" below). Conditions and thresholds are in data/game/clock-sense.json; the code holds only what each rule does. It is on for both teams of every quick-play game and every franchise game, regular season and playoffs, played or simmed (`playCoaches` in packages/sim/src/coach/play.ts), and in the franchise scripts (`pnpm sim:season`, the soak, the balance and training checks, the season stats report). The calibrated baseline runs without it: `sim:game`, calibrate.ts and the checks, metrics and win probability data use the plain average coach, and the recommendation scripts (scripts/recommend) the average or styled coach without the layer, because the results of M3's milestones G and H were scored that way. The app needs data/game/clock-sense.json to start and has no way to turn the layer off; only a test or script that asks for `"off"` (`--no-clock-sense` on season.ts, soak.ts, balance.ts, training-report.ts, stats-report.ts and win-rate.ts in scripts/franchise; the other franchise scripts have no such flag) plays without it. Counts are real regular-season decisions, 2016-2023 (table above); docs/CLOCK_REPORT.md has the sim before and after.
+
+Who calls the plays, by where the game is played:
+
+| Game | Coach | Clock sense |
+|---|---|---|
+| Quick play; a franchise with `coachStyles` on (every new one) | Each team's own coordinators' version of the average coach | On |
+| A franchise from before coach styles | The average coach | On |
+| Franchise scripts | The average coach; `--coach-styles` (soak.ts, balance.ts, training-report.ts) for the team's own | On; `--no-clock-sense` for off |
+| `sim:game`, calibrate.ts, the checks, win probability data | The average coach | Off |
+| scripts/recommend | The average coach, or styled ones in milestone H's checks | Off |
+
+The order is the average coach, then the style, then clock sense outermost. It matters: a style draws the offense's call itself and drops whatever the coach under it said, so clock sense under a style would lose R1, R4 and R5 without an error. packages/app/test/clock-sense-styles.test.ts fails if they are swapped.
+
+| Rule (designed) | State | What changes | Real contrary cases |
+|---|---|---|---|
+| R1 | Q4, tied or down 1-3, 4 s or less, range 42 or closer, any down | Kicks a field goal, also in place of a spike | 0 of 120 calls that weren't spikes (118 at range 40 or closer, 2 at 41-42) |
+| R2 | Q4 or overtime, tied, own timeout, range 42 or closer, and the drawn run-off would end the quarter | Calls a timeout with at least 1 s left | 0 of 100 dead balls in Q4, 0 of 10 in overtime |
+| R3 | Q2, own previous snap a kneel | Calls no timeout | 0 of 677 kneels |
+| R4 | Q2, range 42 or closer | No kneel: chooses again | 0 of 29,513 snaps |
+| R4's kick | Same, with 4 s or less in the half and range 3 or farther, any down and score | The kneel becomes a field goal | 17 of 412 calls that weren't spikes |
+| R5 | Q4 or overtime, leading by 1-8, 4th down, more than 10 s left | No kneel: chooses again | 0 of 1,738 snaps |
+
+The franchise standout centering and the training and roster balance checks were set with the layer off. Measured again with it on (2026-12-26, same seeds, nothing tuned), every check still passes and every mean standout factor is within 0.0003 of 1 on the tuning seeds. docs/FRANCHISE_REPORT.md and the other franchise figures recorded before that date are from games without the layer.
+
+R4's kick replaces only a kneel the coach chose. A pass or run it chose itself at the same spot stands, though real teams nearly always kick there (docs/CLOCK_REPORT.md has the counts). Both numbers, the 4 seconds and the nearest range, are required fields of R4's entry in the data file. The cutoff at the 3 is designed, and Joseph chose it after seeing the counts: at range 1-10 real teams kicked 61 of 81, but 48 of 49 from the 3 to the 10, 13 of 32 at the 1 and 2.
+
+How it keeps the random stream clean:
+
+- The coach under the layer always decides first, with its own draws. If no rule changes the answer, the layer returns it and draws nothing, so a game with no reported change is byte-identical to the same game without the layer.
+- Choosing again (R5, and R4 where it doesn't kick) happens only when the coach has already called a kneel. It is then a new draw from the game's own stream, taken from the same team's coach, style included, with his early-kneel mask (step 5c milestone F) also covering this quarter. That mask gives the kneel a share of 0 and keeps the other calls' relative weights. The draw that landed on the kneel isn't reused, because it only ever lands in the kneel's slice and would favor whichever call sits next to it.
+- On downs 1-3, if the cell holds nothing but a kneel, the mask backs off to a coarser cell, as every mask of the average coach does. On 4th down the coach's own fallback is a punt. The layer turns that fallback into a field goal where the make chance is above 0. It keeps a punt that has a real share.
+- R1, R2 and R4's kick draw nothing of their own. R3 lets the coach make its timeout draw, then ignores a yes.
+- Every change is reported with its rule. The game does change from that point on, as it should.
+
+Limits:
+
+- R3 reads the loop's "previous snap was a kneel", which a pre-snap foul clears. docs/CLOCK_REPORT.md says how often a timeout still follows.
+- R3 covers timeouts the coach calls. It doesn't cover spending one to avoid a ten-second run-off after a foul on the next snap.
+- A human team carries the layer too, but its choices are never affected. The loop doesn't ask a human team's coach for calls or timeouts, and the layer passes tempo, which Normal uses, straight through.
+
 ## Game rules defaults
 
 **Designed.** The state machine (packages/sim/src/game) applies rules and decides no outcomes, but a few choices belong to the coaches. Until the UI (M2) and the AI coaches (M3) pass them in, these designed default policies decide, deterministically:
@@ -279,7 +339,7 @@ That covers M4. M5 adds two fitted files, data/franchise/snap-shares.json and da
 - **Overall (designed).** One weighted mean of card ratings per position, data/ui/templates.json `overallWeights`, shared by the app and the sim (A7).
 - **Draft AI (designed).** data/franchise/draft-ai.json: a pick's score is positionValue x the style's value x the overall the team reads (its fixed misreading of each player, SD drawn per team from 0 to 8 points), plus a need bonus per open slot (`slotNeed`); kickers and punters by a value curve. Named styles drawn by weight (seven since milestone 3); a style may carry its own evaluation range and its own `slotNeed` list per position, the global ones elsewhere. The user's auto-pick reads the board exactly (balanced style, no error). Snake order from a seeded shuffle. Legal picks keep a full draft possible for every team (the four rules, docs/DECISIONS.md). Starting values tuned toward the B13, B14, B16 and B17 bounds on simulated leagues (scripts/franchise/tune-draft-ai.ts). AI draft tuning milestone 2 (2026-12-12, designed, set by hand on tuning seeds 100001 to 100600, nothing fitted): the second QB slot's bonus 25 to 20 and every style value tilt off 1 halved (K and P tilts kept), to align the AI with the projected-starter measure; it moved the careful hand drafter's mean rank only from 1.06 to 1.26 on seeds 1 to 200, short of the 3 to 8 target (docs/DECISIONS.md, AI draft tuning). AI draft tuning milestone 3 (2026-12-12, designed, set by hand on tuning seeds 100001 to 100600, nothing fitted): a `sharp` style (weight 4 of 17, about 7 AI teams a league) with no value tilts, need 1, its own errorSd range 0 to 1.5 and its own starter-first `slotNeed` (every starter slot 10, depth 3, 2, 1, QB 10, 8, 2) drafts for the projected-starter measure like a careful human; the global depth bonuses past each position's min went up by a quarter (QB3 5) so B13's early-depth floor holds league-wide. The careful hand drafter's mean rank on seeds 1 to 200 moved to 3.89 (docs/DECISIONS.md, AI draft tuning, milestone 3). The QB in the AI draft (2026-12-12 and 2026-12-13, designed, set by hand on tuning seeds 100001 to 100800, nothing fitted; docs/specs/m4-ai-draft-qb.md): the sharp style's QB list is 25, 8, 1 (its first QB takes the global QB1 bonus of 25, so sharp teams no longer start the league's worst QBs), and bestPlayer carries its own QB list 40, 40, 5 (halved by its need of 0.5 to 20, 20, 2.5) so every bestPlayer team ends with two QBs (B18). No QB value tilt; positionValue and the global lists unchanged. The gate's careful drafter is now needQB1 (the best QB at his first pick, then need-first). The win% readings (scripts/franchise/win-rate.ts) and the roughly 7x weight of a QB point against a starter-slot point are correlational readings on simulated seasons, not fitted weights; nothing in the draft AI reads them (docs/DECISIONS.md, The QB in the AI draft).
 - **Schedule (counts cited, rotation designed).** data/franchise/schedule.json: 17 games in 18 weeks, the five-part formula, byes in weeks 5 to 14, the 17th game's host conference rotating (cited). The three rotation tables for the fictional divisions, the bye cap, first-season places (a seeded shuffle, no last season exists), home and away inside each part and the week search are designed.
-- **Games (designed).** A game's seed is a pure function of the franchise seed, the season and the game id. A team's pool is its roster in depth order (position, then overall descending, ties by id), so its best players by overall start. With the depth switch on (`settings.roster.depth`, M5, off by default) the user can put his own order on any position of his team (depth.ts): listed players keep their places, a newcomer goes ahead of the first listed player with a lower overall, and the team averages follow that order; the trade model keeps reading order by overall. Every team gets the average coach. One kit for every game of a franchise (standouts and close calls from its settings).
+- **Games (designed).** A game's seed is a pure function of the franchise seed, the season and the game id. A team's pool is its roster in depth order (position, then overall descending, ties by id), so its best players by overall start. With the depth switch on (`settings.roster.depth`, M5, off by default) the user can put his own order on any position of his team (depth.ts): listed players keep their places, a newcomer goes ahead of the first listed player with a lower overall, and the team averages follow that order; the trade model keeps reading order by overall. Which coach a team gets is in "Clock sense layer" above. One kit for every game of a franchise (standouts and close calls from its settings).
 - **Standings and tiebreakers (cited, a few readings designed).** data/franchise/playoffs.json step lists in the NFL's order; a tie counts half (unconfirmed); where a step cannot be computed yet, the coin toss and rank sharing are designed (docs/RULES.md, Franchise standings and tiebreakers).
 - **Playoffs (cited, partly unconfirmed; names and title-game listing designed).** Seven seeds per conference, seed 1's bye, 2-7, 3-6, 4-5 at the higher seed (cited); reseeded second round and conference final at the higher seed (unconfirmed); the title game at a neutral site, played with home field zeroed. Round names and which champion is listed home are designed.
 - **Trade AI (deadline cited, rest designed).** data/franchise/trade-ai.json: a player's value to a team is positionWeight x a convex curve of overall x a need factor (starter or bench on that roster); the AI accepts when its whole-roster value rises by at least `requiredMargin` and no position falls more than `maxStarterDrop` below its end-of-draft starters. Equal swaps of 1 to 3. The deadline after week 9 is cited; the window rules are designed.
@@ -322,7 +382,7 @@ That covers M4. M5 adds two fitted files, data/franchise/snap-shares.json and da
 - **Style tilt (designed, on fitted shares).** A style moves the log odds of a group of calls in the fitted caller's shares: pass against run, going against kicking on 4th down, a blitz against any other defense. The shares it starts from are fitted. The size of the tilt is not.
 - **Centering (designed, solved from the sim's own games).** One shift per axis, data/coach/centering.json, added to the log odds of every team with a style on that axis. It brings the league's mean rate back to what it is without styles. Written by `scripts/recommend/center-styles.ts`; results in docs/RECOMMEND_REPORT.md.
 - **Styled coach (designed).** packages/sim/src/coach/styled.ts wraps the average coach: only the play call and the defense call read the tilted shares, with the same random draws in the same order. On a two-point try `passLean` also tilts pass against run. Kicking or going for two, kickoffs, timeouts, tempo, kneels, spikes, penalties and challenges are the average coach's.
-- `enabled` in staff.json is false: in the calibrated baseline AI teams call as the average coach. The app turns styles on by a constant, and a franchise by its stored `coachStyles`.
+- `enabled` in staff.json is false: in the calibrated baseline AI teams call as the average coach. The app turns styles on by a constant, and a franchise by its stored `coachStyles`. Clock sense then goes over the styled coach ("Clock sense layer" above).
 
 ## Recommendations
 

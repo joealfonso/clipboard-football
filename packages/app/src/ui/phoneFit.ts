@@ -17,6 +17,12 @@ function contentWidth(el: HTMLElement): number {
   return el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
 }
 
+/** What Close takes of a header line (close.ts headLine), its gap included. */
+function besideTitle(line: HTMLElement): number {
+  const close = line.classList.contains("head-line") ? line.querySelector<HTMLElement>(".close-btn") : null;
+  return close === null ? 0 : close.offsetWidth + (parseFloat(getComputedStyle(line).columnGap) || 0);
+}
+
 /** Every screen title on `root`, and the nickname on the recap's and a roster's team block, at the size its longest word fits. */
 export function fitPhoneTitles(root: HTMLElement): void {
   const titles = root.querySelectorAll<HTMLElement>("h1, .menu-title, .recap-block > .fo-name, .roster-block > .fo-name");
@@ -26,10 +32,12 @@ export function fitPhoneTitles(root: HTMLElement): void {
     t.style.fontSize = "";
     // The narrowest a title can be is its longest word.
     t.style.width = "min-content";
+    t.style.flex = "none";
     const word = t.getBoundingClientRect().width;
     t.style.width = "";
+    t.style.flex = "";
     const size = parseFloat(getComputedStyle(t).fontSize) || 0;
-    const to = titleSize(size, word, contentWidth(box));
+    const to = titleSize(size, word, contentWidth(box) - besideTitle(box));
     if (to < size) t.style.fontSize = `${to}px`;
   }
 }

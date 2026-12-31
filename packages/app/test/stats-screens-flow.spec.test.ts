@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseRequest } from "../src/engine/protocol";
 import { installFakeDom, type FakeEl } from "./fake-dom";
 import { ME, Rig, drafted, prepare, worker } from "./m5-roster-spec-support";
-import { VIEWS, cardLine, covers, leadersOf, listsDrawn, rosterDrawn, selected, squash, statsOf, stored, type Tally } from "./stats-screens-spec-support";
+import { VIEWS, cardByHand, cardSeason, covers, leadersOf, listsDrawn, rosterDrawn, selected, squash, statsOf, stored, type Tally } from "./stats-screens-spec-support";
 
 vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
@@ -146,8 +146,7 @@ describe("a man's line in words, on Roster and his card", () => {
         if (at < 0) continue;
         await r.to(row.id);
         await r.key("Enter");
-        const text = want[at]?.[2] as string;
-        expect(cardLine(r), row.id).toContain(`This season: ${at % 4} ${at % 4 === 1 ? "start" : "starts"}.${text === "-" ? "" : ` ${text}.`}`);
+        expect(cardSeason(r), row.id).toEqual(cardByHand(want[at]?.[1], row.cells[0] as string, at % 4));
         await r.key("Escape");
       }
       await r.key("1");
@@ -254,7 +253,7 @@ describe("clicks and taps on the rows", () => {
     trs().find((x) => x.getAttribute("id") === him)?.fire("click", { detail: 1 });
     await r.settle();
     expect(r.top.id).toBe("fCard");
-    expect(cardLine(r)).toMatch(/^This season: \d+ start/);
+    expect(cardSeason(r).note).toMatch(/^Regular season\. \d+ start/);
   });
 });
 
@@ -332,7 +331,7 @@ describe("Roster's V", () => {
 });
 
 describe("late replies", () => {
-  it("before a reply: \"Working...\" and \"loading...\", no numbers, nothing left from the last tab", async () => {
+  it("before a reply: \"Working...\", no numbers, nothing left from the last tab", async () => {
     const r = await open(week4);
     r.press("4");
     answer(r, hold(r).filter((q) => q.req.op !== "leaders"));
@@ -350,9 +349,9 @@ describe("late replies", () => {
     expect(covers(r)).toBe("Working...");
     expect(rosterDrawn(r).head).toEqual(["Pos", "Depth", "Name"]);
     r.press("Enter");
-    expect(cardLine(r)).toMatch(/^This season: loading\.\.\./);
+    expect(cardSeason(r)).toEqual({ row: "Working...", note: "" });
     answer(r, waiting.filter((q) => q.req.op === "teamStats"));
-    expect(cardLine(r)).toMatch(/^This season: \d+ start/);
+    expect(cardSeason(r).note).toMatch(/^Regular season\. \d+ start/);
     r.press("Escape");
     expect(rosterDrawn(r).head).toContain("Stats");
   });

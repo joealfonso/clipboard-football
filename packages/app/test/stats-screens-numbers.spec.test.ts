@@ -8,7 +8,7 @@ import type { GameKit, GameRecord, GameSetup } from "@clipboard-football/sim";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { installFakeDom } from "./fake-dom";
 import { ME, Rig, drafted, prepare, worker, type Worker } from "./m5-roster-spec-support";
-import { addUp, boardsByHand, cardLine, covers, leadersOf, listsDrawn, nickOf, oldBuild, rosterDrawn, statsOf, VIEWS, wordsByHand, type Box, type Tally } from "./stats-screens-spec-support";
+import { addUp, boardsByHand, cardByHand, cardSeason, covers, leadersOf, listsDrawn, nickOf, oldBuild, rosterDrawn, statsOf, VIEWS, wordsByHand, type Box, type CardSeason, type Tally } from "./stats-screens-spec-support";
 
 const seen = vi.hoisted(() => ({ games: [] as unknown[] }));
 vi.mock("../../sim/src/franchise/loop", async (importOriginal) => {
@@ -152,17 +152,12 @@ describe("Roster's season stats", () => {
   });
 });
 
-/** The card's line for a man with these totals. A man with no stat has his starts alone. */
-function cardWant(s: Stage, t: ReadonlyMap<string, Tally>, id: string, lead: string): string[] {
-  const starts = s.save.lines?.[id]?.starts ?? 0;
-  const words = wordsByHand(t.get(id), s.save.players.find((p) => p.id === id)?.position as Position);
-  const head = `${lead}: ${starts} ${starts === 1 ? "start" : "starts"}.`;
-  return words === null ? [head, `${head} -`] : [`${head} ${words}.`];
-}
+/** The card's season for a man with these totals. */
+const cardWant = (s: Stage, t: ReadonlyMap<string, Tally>, id: string, covers: string): CardSeason => cardByHand(t.get(id), s.save.players.find((p) => p.id === id)?.position as Position, s.save.lines?.[id]?.starts ?? 0, covers);
 
 describe("the player card", () => {
-  it("every card of two teams, from either view, has his Roster row's words and nothing more", async () => {
-    for (const [s, lead] of [[later, "This season"], [done, "This season"], [late, "Since week 5"]] as const) {
+  it("every card of two teams, from either view, has his Roster row's numbers and nothing more", async () => {
+    for (const [s, lead] of [[later, "Regular season"], [done, "Regular season"], [late, "Since week 5"]] as const) {
       const t = addUp(counted(s));
       for (const teamId of [ME, moved[0]?.[2] as string]) {
         const r = await open(s.save);
@@ -175,10 +170,7 @@ describe("the player card", () => {
           for (const id of ids) {
             await r.key("Enter");
             expect(r.top.id).toBe("fCard");
-            const line = cardLine(r) ?? "";
-            const want = cardWant(s, t, id, lead);
-            // What comes after the line on the card (the keys) starts right behind it.
-            expect(want.some((x) => line.startsWith(x)), `${id}: "${line.slice(0, 120)}" for "${want[0] ?? ""}"`).toBe(true);
+            expect(cardSeason(r), id).toEqual(cardWant(s, t, id, lead));
             await r.key("Escape");
             await r.key("ArrowDown");
           }
@@ -191,11 +183,11 @@ describe("the player card", () => {
   it("a quarterback's card has no passer rating (not decided)", async () => {
     const r = await statsOf(await open(later.save), ME);
     await r.key("Enter");
-    const line = cardLine(r) ?? "";
-    expect(line).toMatch(/^This season: \d+ starts?\. [\d,]+ of [\d,]+, /);
+    const line = Object.values(cardSeason(r)).join(". ");
+    expect(line).toMatch(/^CMP [\d,]+, ATT [\d,]+, YDS .*Regular season\. \d+ starts?\.$/);
     const rating = later.save.lines?.[(r.top["players"] as PlayerView[])[r.top["index"] as number]?.id as string]?.totals[0] as number[];
     expect(rating[1]).toBeGreaterThan(0);
-    expect(line).not.toMatch(/passer rating|\bRating \d/i);
+    expect(line).not.toMatch(/passer rating|\bRating \d|RTG|RAT\b/i);
   });
 });
 
@@ -282,7 +274,7 @@ describe("the playoffs are kept apart", () => {
       await statsOf(r, ME);
       expect(covers(r)).toBe(`Season stats. Regular season. ${NOTE}`);
       await r.key("Enter");
-      expect(cardLine(r)).toMatch(/^This season: /);
+      expect(cardSeason(r).note).toMatch(/^Regular season\./);
       expect(r.text()).not.toContain(NOTE);
     }
   });
