@@ -46,13 +46,15 @@ export interface PhoneTop {
   /** Home's other heading, when its picks may be that choice. */
   readonly choice: string | null;
   readonly ask: HTMLElement | null;
+  /** Reserve the Why button's spot before picks arrive; false on screens that never have Why (Continue). */
+  readonly askRoom?: boolean;
 }
 
 /** Holds a part's room before it comes; never seen or read. */
 const room = (cls: string, text: string): HTMLElement => h("p", { class: `home-room ${cls}`, "aria-hidden": "true" }, text);
 
 /** The breadcrumb's line, with the coordinator under it, the Why button at its right end, and the clock's line. */
-export function phoneTop({ crumbs, coach, clock, clockSoon, choice, ask }: PhoneTop): HTMLElement {
+export function phoneTop({ crumbs, coach, clock, clockSoon, choice, ask, askRoom = true }: PhoneTop): HTMLElement {
   const by = coach === null ? null : coachLine(coach);
   // Short's cell has one height, so the coordinator is in it.
   const cell = crumbs.classList.contains("crumb-cell");
@@ -62,7 +64,7 @@ export function phoneTop({ crumbs, coach, clock, clockSoon, choice, ask }: Phone
     "div",
     { class: `home-top${clock === null ? "" : " clocked"}` },
     who,
-    ask ?? room("ask-room", "Why"),
+    ask ?? (askRoom ? room("ask-room", "Why") : null),
     clockSoon ? room("home-clock", LONGEST.clock.line) : null,
     clock === null ? null : h("p", { class: "home-clock" }, clock.line),
   );

@@ -1264,7 +1264,7 @@ export class App {
   private readonly screenTrail = new FocusTrail<Overlay, number>();
   private readonly cardTrail = new FocusTrail<"markCard" | "why", Element | null>();
   /** The Why sheet over Home, in the player card's element: Home's picks as they were when it opened, and the one it is about. Read it through whyOpen. */
-  private why: { readonly picks: readonly HomePick[]; readonly at: number; readonly el: HTMLElement } | null = null;
+  private why: { readonly picks: readonly HomePick[]; readonly at: number; readonly foot: boolean; readonly el: HTMLElement } | null = null;
   private whyClosedAt = Number.NEGATIVE_INFINITY;
   /** The clicks that go on after the one on the Why sheet's Close. */
   private readonly whyRun = new ClickRun();
@@ -5646,12 +5646,38 @@ export class App {
     el.focus({ preventScroll: true });
   }
 
+  private buildWhy(g: GameView, picks: readonly HomePick[], at: number, foot: boolean): HTMLElement {
+    return whySheet({
+      picks,
+      at,
+      coach: this.home?.coach(g, g.request) ?? null,
+      onTab: (i) => this.turnWhy(i),
+      onClose: (e) => {
+        this.whyRun?.closed(e);
+        this.closeWhy();
+      },
+      foot,
+    });
+  }
+
+  /** The open Why sheet, rebuilt when the layout crosses between phone and desktop so Close moves between header and foot. */
+  private syncWhy(): App["why"] {
+    let why = this.whyOpen();
+    if (why !== null && why.foot !== this.phone() && this.game !== null) {
+      const hadFocus = document.activeElement === why.el || why.el.contains(document.activeElement);
+      const foot = this.phone();
+      const el = this.buildWhy(this.game, why.picks, why.at, foot);
+      this.why = why = { picks: why.picks, at: why.at, foot, el };
+      this.root.markCard.replaceChildren(el);
+      if (hadFocus) el.focus({ preventScroll: true });
+    }
+    return why;
+  }
+
   private showWhy(g: GameView, picks: readonly HomePick[], at: number): HTMLElement {
-    const el = whySheet({ picks, at, coach: this.home?.coach(g, g.request) ?? null, onTab: (i) => this.turnWhy(i), onClose: (e) => {
-      this.whyRun?.closed(e);
-      this.closeWhy();
-    }, foot: this.phone() });
-    this.why = { picks, at, el };
+    const foot = this.phone();
+    const el = this.buildWhy(g, picks, at, foot);
+    this.why = { picks, at, foot, el };
     this.render();
     this.root.markCard.scrollTop = 0;
     return el;
@@ -6782,7 +6808,7 @@ export class App {
   private backLevel(): BackLevel {
     const top = this.top();
     if (this.fatal !== null || top === undefined) return { level: 0, spare: false };
-    const later = this.stack[0]?.id === "game" ? (this.game?.menu?.screens.length ?? 1) - 1 : 0;
+    const later = this.stack[0]?.id === "game" ? (this.game?.menu?.screens.length ?? 1) - 1 + (this.game?.menu?.home === false ? 1 : 0) : 0;
     const sheet = this.fr.room?.detailUp === true && this.stack.some((o) => o.id === "draft") ? 1 : 0;
     const over = later + sheet + (this.markCard === null ? 0 : 1) + (this.replay == null ? 0 : 1) + (this.whyOpen() === null ? 0 : 1);
     return { level: this.stack.length - (this.stack[0]?.id === "title" ? 1 : 0) + over, spare: ESC_OPENS.has(top.id) && over === 0 };
@@ -8690,6 +8716,7 @@ export class App {
       clockSoon: here !== "try" && s !== null && clockSoon(s),
       choice: here === "home" && g.request !== null && canKick(g.request) ? choiceTitle(s?.down ?? 0) : null,
       ask: this.whyPicks(g).length === 0 ? null : this.askButton(),
+      askRoom: here !== "clock",
     });
   }
 
@@ -9751,7 +9778,7 @@ export class App {
     if (newLog !== null && newLog === oldLog) newLog.scrollTop = logScroll;
     this.sheetMotion(p);
     // The Why sheet's own element stays in place, so a redraw under it moves neither its scroll nor its focus.
-    const why = this.whyOpen();
+    const why = this.syncWhy();
     const cardWas = why === null ? this.markCardHeld() : null;
     if (why === null || !this.root.markCard.contains(why.el)) this.root.markCard.replaceChildren(...(why === null ? this.markCardContent() : [why.el]));
     this.placeOverlays();
@@ -13280,6 +13307,7 @@ export class App {
     const geo = this.phoneChrome();
     if (!open || why === null || geo === null) return;
     const top = (this.stacked() ? this.boardWindow()?.bottom : undefined) ?? geo.bandBottom;
+    this.root.markCard.onscroll = null;
     this.position(this.root.markCard, geo.left, geo.width, top, geo.height - top, "top");
     this.root.markCard.style.height = `${geo.height - top}px`;
     // A heading and tabs that would leave the reasons too little room scroll with them.

@@ -349,19 +349,16 @@ describe("FS-2 and FS-3: the keys players use today", () => {
     expect([r.screen(), r.top(), r.answers().length]).toEqual([HOME, "game", n]);
   });
 
-  it("a held Esc on Home opens the pause menu and leaves it open; a new press closes it. With Home off, as today", async () => {
+  it("a held Esc on Home opens the pause menu and leaves it open; a new press closes it (and PR 105 holds the same with Home off)", async () => {
     for (const on of [true, false]) {
       const r = await quick(41, on);
       await r.until(onOffense);
       r.key("Escape");
       expect(r.top()).toBe("pause");
-      r.key("Escape", true);
-      expect(r.top()).toBe(on ? "pause" : "game");
-      if (!on) continue;
       for (let i = 0; i < 20; i++) r.key("Escape", true);
       expect(r.top()).toBe("pause");
       r.key("Escape");
-      expect([r.top(), r.screen()]).toEqual(["game", HOME]);
+      expect([r.top(), r.screen()]).toEqual(["game", on ? HOME : "offense.playType"]);
     }
   });
 

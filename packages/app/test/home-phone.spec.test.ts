@@ -228,14 +228,23 @@ describe("Home on phones", () => {
     const r = await quick(41);
     await r.until(onOffense);
     const [one, two] = r.picks() as [HomePick, HomePick];
-    const rest = (): string => r.panel().find((e) => e.has("home-line"))?.textContent ?? "";
-    expect(rest()).toContain(one.reason);
-    r.h.call("holdTile", r.tile("2"));
+    const before = r.answers();
+    r.h.panel.replaceChildren(...r.h.call<FakeEl[]>("phoneGamePanel", r.game(), r.game().state));
+    r.h.call("renderNoteLine", r.h.panel);
+    const shown = (): FakeEl | null => r.h.panel.querySelector(".note-line .note-cand.on");
+    expect(shown()?.dataset["note"]).toBe("rest");
+    expect(shown()?.textContent).toContain(one.reason);
+    const tile2 = r.h.panel.querySelector('button[data-key="2"]') as FakeEl;
+    r.h.call("holdTile", tile2);
+    r.h.call("renderNoteLine", r.h.panel);
     const i = String(r.rows().findIndex((x) => x.key === "2"));
-    expect(r.panel().find((e) => e.dataset["note"] === i)?.textContent).toBe(two.reason);
+    expect(shown()?.dataset["note"]).toBe(i);
+    expect(shown()?.textContent).toBe(two.reason);
     r.h.call("releaseTile");
-    expect(rest()).toContain(one.reason);
-    expect(r.answers()).toBe(r.sent.filter((m) => m.t === "answer").length);
+    r.h.call("renderNoteLine", r.h.panel);
+    expect(shown()?.dataset["note"]).toBe("rest");
+    expect(shown()?.textContent).toContain(one.reason);
+    expect(r.answers()).toBe(before);
   });
 
   it("the coordinator's line stays one line: a long name drops the rating, then the line isn't drawn, and it is still read", async () => {
@@ -415,12 +424,14 @@ describe("no tap calls anything by accident", () => {
       between();
       if (!r.h.call<boolean>("tapUp", at("pointerup", t + ms, x2))) r.h.call("rowUp", at("pointerup", t + ms, x2));
     };
+    // A fast swipe that starts and ends on the same tile calls nothing.
     press(60, 160, 120);
     expect(r.answers()).toBe(n);
-    // A slow slide on a held tile is still a hold: lifting there calls it.
+    // A hold whose screen changes before lift calls nothing.
     vi.advanceTimersByTime(1500);
     press(60, 60, 900, () => (r.game().menu = { ...(r.game().menu as MenuState) }));
     expect(r.answers()).toBe(n);
+    // A slow slide that stays on its tile calls it on lift, as today.
     vi.advanceTimersByTime(1500);
     press(60, 100, 900);
     expect(r.answers()).toBe(n + 1);

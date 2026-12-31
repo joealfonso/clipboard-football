@@ -6361,6 +6361,7 @@ html.layout-stacked .why-sheet.loose > .why-top {
   position: static;
 }
 html.layout-stacked .why-sheet .card-head {
+  min-height: 0;
   border: 0;
 }
 html.layout-stacked .why-sheet .name {
