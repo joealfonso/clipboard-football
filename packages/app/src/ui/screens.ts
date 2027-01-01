@@ -328,11 +328,11 @@ export function franchiseRosterScreen(o: { readonly team: string; readonly unit:
 }
 
 /** The franchise player card: previous, next, Move up and Automatic on one of the user's own, Esc. No rating-detail row: franchise cards show no rating ranks (Decision 13). */
-export function franchiseCardScreen(o: { readonly hasPrev: boolean; readonly hasNext: boolean; readonly order?: OrderKeys | null }): ScreenModel {
+export function franchiseCardScreen(o: { readonly hasPrev: boolean; readonly hasNext: boolean; readonly order?: OrderKeys | null; readonly cut?: { readonly off: string | null } | null }): ScreenModel {
   return {
     id: "franchiseCard",
     title: "Player card",
-    rows: [row("Left", "Previous player", "fPrev", o.hasPrev ? {} : { on: false, reason: "first player" }), row("Right", "Next player", "fNext", o.hasNext ? {} : { on: false, reason: "last player" }), ...orderRows(o.order), row("Esc", "Back", "back")],
+    rows: [row("Left", "Previous player", "fPrev", o.hasPrev ? {} : { on: false, reason: "first player" }), row("Right", "Next player", "fNext", o.hasNext ? {} : { on: false, reason: "last player" }), ...orderRows(o.order), ...(o.cut == null ? [] : [row("C", "Cut", "fCut", o.cut.off === null ? {} : { on: false, reason: o.cut.off })]), row("Esc", "Back", "back")],
   };
 }
 
@@ -355,14 +355,17 @@ export type HubRowState = "loading" | "game" | "bye" | "ownFinal" | "inProgress"
  */
 export type HubTrades = { readonly open: true; readonly note: string } | { readonly open: false; readonly reason: string };
 
+/** The hub's Front office row (docs/specs/m6a-screens-build.md), in place of Trades in a franchise with roster moves. */
+export type HubOffice = HubTrades;
+
 /**
  * F7. The hub: Play this game (or Resume the game), Sim this week (worded by state), Roster, League,
  * Trades, Esc Franchise menu. Decisions: Play and Sim (Trades opens a screen). `resumeNote`: the
  * peek's note for Resume (W4), none while it is pending or null. `trades`: the Trades row (slice 4);
  * without it the row is not drawn (the slice 3 hub). `guy`: row 6, your guy (docs/specs/m5-your-guy-design.md),
- * the hub's last free row; not drawn until the training view is in. `hurt`: the Roster row's note (docs/specs/m5-rosters-design.md), none when everyone is healthy.
+ * the hub's last free row; not drawn until the training view is in. `office`: Front office is row 5, not Trades. `hurt`: the Roster row's note (docs/specs/m5-rosters-design.md), none when everyone is healthy.
  */
-export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly restarted?: boolean; readonly trades?: HubTrades; readonly guy?: { readonly label: string; readonly note?: string } | null; readonly hurt?: string | null }): ScreenModel {
+export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: boolean; readonly resumeNote?: string; readonly restarted?: boolean; readonly trades?: HubTrades; readonly office?: HubOffice; readonly guy?: { readonly label: string; readonly note?: string } | null; readonly hurt?: string | null }): ScreenModel {
   const s = o.state;
   const play = ((): ScreenRow => {
     switch (s) {
@@ -411,7 +414,7 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
       sim,
       row("3", "Roster", "hubRoster", o.hurt === undefined || o.hurt === null ? {} : { note: o.hurt }),
       row("4", "League", "hubLeague", { note: "Standings, schedule, leaders" }),
-      ...(o.trades === undefined ? [] : [o.trades.open ? row("5", "Trades", "hubTrades", { note: o.trades.note }) : row("5", "Trades", "hubTrades", { on: false, reason: o.trades.reason })]),
+      ...(o.office !== undefined ? [o.office.open ? row("5", "Front office", "hubOffice", { note: o.office.note }) : row("5", "Front office", "hubOffice", { on: false, reason: o.office.reason })] : o.trades === undefined ? [] : [o.trades.open ? row("5", "Trades", "hubTrades", { note: o.trades.note }) : row("5", "Trades", "hubTrades", { on: false, reason: o.trades.reason })]),
       ...(o.guy === undefined || o.guy === null ? [] : [row("6", o.guy.label, "hubGuy", o.guy.note === undefined ? {} : { note: o.guy.note })]),
       row("Esc", "Franchise menu", "franchiseMenu"),
     ],
@@ -422,9 +425,10 @@ export function hubScreen(o: { readonly state: HubRowState; readonly playoffs: b
  * F10. Trade: Partner (P), the focused roster (Enter adds or removes the highlighted player), the
  * other roster (Tab), Unit (U, the focused roster's), Propose (Space), Esc. Six choices; one decision,
  * Propose (building an offer changes nothing until it). `proposeOff`: why Propose is off, or null.
- * `toggleOff`: why Enter does nothing on the focused roster (no players in its unit), or null.
+ * `toggleOff`: why Enter does nothing on the focused roster (no players in its unit), or null. `cuts`:
+ * Who goes (C), in a franchise with roster moves only (docs/specs/m6a-screens-build.md 4.7): the seventh choice.
  */
-export function tradeScreen(o: { readonly partner: string | null; readonly unit: string; readonly proposeOff: string | null; readonly toggleOff?: string | null }): ScreenModel {
+export function tradeScreen(o: { readonly partner: string | null; readonly unit: string; readonly proposeOff: string | null; readonly toggleOff?: string | null; readonly cuts?: { readonly off: string | null; readonly note?: string } }): ScreenModel {
   const off = (reason: string | null | undefined): Partial<ScreenRow> => (reason === null || reason === undefined ? {} : { on: false, reason: reason.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase()) });
   return {
     id: "trade",
@@ -434,6 +438,7 @@ export function tradeScreen(o: { readonly partner: string | null; readonly unit:
       row("Enter", "Add or remove", "tradeToggle", off(o.toggleOff)),
       row("Tab", "Other side", "tradeSide"),
       row("U", "Unit", "tradeUnit", { note: o.unit }),
+      ...(o.cuts === undefined ? [] : [row("C", "Who goes?", "tradeCuts", o.cuts.off === null ? (o.cuts.note === undefined ? {} : { note: o.cuts.note }) : { on: false, reason: o.cuts.off })]),
       row("Space", "Propose", "tradePropose", { note: "If they accept, the trade is made.", ...off(o.proposeOff) }),
       row("Esc", "Back", "back"),
     ],
