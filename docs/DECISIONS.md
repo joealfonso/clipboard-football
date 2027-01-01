@@ -3495,6 +3495,15 @@ Entries for docs/specs/m3-recommendations.md. All designed. The worker can answe
 - Engine run 17, 2026-12-25 (post hoc; a holdout run, made with the path fix in place): run in full, output not committed, so data/engine/validation.json and docs/ENGINE_REPORT.md still hold run 16 and the run table above stops at 16. The next engine run is 18. It was meant to be pins only, metrics matching run 16, and it did not match: nflverse re-released its play-by-play files (2016-2020 on 2026-11-28, 2021-2025 on 2026-12-17, by their Last-Modified dates) and the run downloaded them fresh. The code before the fix, run on the same downloads without validation, gives the same five generated files byte for byte, so the data moved the numbers, not the fix. baseline.scrimmage.json, baseline.penalties.json and matchup.centered.json changed; 37 of 118 holdout and 56 of 114 in-sample metrics moved (largest 0.015 yards), no status changed, 0 gated failures.
 - Consequence: no copy of the older files was found on Joseph's PC or Mac, so no engine run can reproduce run 16 exactly. The next change to code the engine validation's hash covers has to adopt the revised data (new engine tables, then a new game calibration). Keep a dated copy of the downloads when that happens.
 
+## One tap does one thing on a phone (2026-12-27)
+
+- Bug: rows act on pointer up and the screen changes, then the browser sends the touch's click to whatever is now under the finger. Tapping "Your team" on New franchise also picked a team.
+- Decision: one guard for the whole page (`TapGuard` in packages/app/src/ui/click.ts, wired in `App.wirePresses`). A touch or pen press that already acted, or that began on another screen, has its click and double click dropped in the window's capture phase. Mouse clicks and clicks no pointer made (`detail` 0) pass. No timers. Spec: docs/specs/m4-one-tap-one-action.md.
+- Why one place: every list and button with a plain click listener had the same exposure, and a new one is covered without its author knowing. The pointer type is remembered from pointer down, since a click's own isn't reliable in every browser.
+- Also: a touch's compatibility mouse events hover nothing, and open or close nothing. The existing check (`hoverAllowed`) now covers the four listeners that missed it: `mouseleave` on the field, the player card and the board (it closed the card right after Previous, Next or a swipe), and the draft board's `mouseenter`. That `mouseleave` was also what closed the card on a tap outside it, so that is now deliberate (`App.wireMarkCard`): a touch or pen tap that starts outside the card, the field and the board closes it, and what was tapped still acts. Otherwise Skip only queued behind the play the card holds.
+- Consequence: a control that acts on the press or the release must call `tapGuard.spend()` (`App.opensOnPress` does).
+- What would change it: a phone where the click arrives before the pointer up, or lists that act on pointer up themselves.
+
 ## Player cards: portrait, stat table, ratings grid
 
 - Date: 2026-12-27 (Joseph)
