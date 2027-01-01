@@ -21,6 +21,9 @@ vi.setConfig({ testTimeout: 900_000, hookTimeout: 900_000 });
 
 const data = loadFranchise();
 const prepared = prepareFranchise({ ok: true, data, franchiseDataHash: "3".repeat(64) }, "1".repeat(64), "2".repeat(64));
+/** The same data under another code hash: the next version of the app. */
+const nextBuild = prepareFranchise({ ok: true, data, franchiseDataHash: "3".repeat(64) }, "1".repeat(64), "9".repeat(64));
+const RESTARTED = "Your game couldn't be resumed in this version. It starts again from kickoff.";
 const SALT = 5;
 
 const store = new Map<string, string>();
@@ -42,12 +45,12 @@ type Season = { view: SeasonView; play: Play | null; week: { results: Map<string
 type Game = { franchise?: string; request: DecisionRequest | null; state: { score: { home: number; away: number }; playCount: number; phase: string } | null; matchup: { seed: number; leagueSeed: number }; events: unknown[] } | null;
 
 /** The App over the fake DOM with a real FranchiseSession behind its client; drawing, animation and timers are no-ops. */
-function gameApp() {
+function gameApp(build = prepared) {
   const g = simGame(1, "away");
   const hh = appHarness({ matchup: g.matchup, human: g.human, settings: {} });
   const queue: { id?: number; req: FranchiseRequest }[] = [];
   const sent: ToWorker[] = [];
-  const fs = new FranchiseSession(prepared, (m: FromWorker) => hh.call("onWorker", structuredClone(m)));
+  const fs = new FranchiseSession(build, (m: FromWorker) => hh.call("onWorker", structuredClone(m)));
   Object.assign(hh.app, {
     game: null,
     stack: [{ id: "title" }],
@@ -127,6 +130,9 @@ function toHub(a: A): void {
   a.key("1");
   expect(a.top().id).toBe("draftRecap");
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -142,6 +148,9 @@ async function play(a: A, max = Infinity): Promise<number> {
 }
 
 // ---------------------------------------------------------------- the worker's side
+
+/** Long enough to read Finish it for me's question: a quicker second press is ignored (touch.rowGuardMs). */
+const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 350));
 
 describe("F13 worker: the userGame reply's seed and drive, and the franchise box score", () => {
   it("seed is the game's seed (the handed-in result's), drive is the open drive or null, and box answers for the game in progress and the one just finished", () => {
@@ -208,15 +217,15 @@ describe("F13 worker: the userGame reply's seed and drive, and the franchise box
 // ---------------------------------------------------------------- the screen models
 
 describe("F13 screen models: Pregame, Final and the Esc menu in a franchise", () => {
-  it("Pregame: Start, Your roster, Their roster, Esc (4 choices); resuming adds Quit this game (5); never Coach the other team or New matchup", () => {
+  it("Pregame: Start, Your roster, Their roster, Esc (4 choices); resuming adds Finish it for me (5); never Coach the other team or New matchup", () => {
     const fresh = S.pregameScreen({ resume: false, ready: true });
     expect(fresh.rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Start", "2 Your roster", "3 Their roster", "Esc Back"]);
     const loading = S.pregameScreen({ resume: false, ready: false });
     expect(loading.rows[0]).toMatchObject({ on: false, reason: "loading the teams" });
     const resume = S.pregameScreen({ resume: true, ready: true, resumeNote: "Comets 7, Herons 10, 2nd 14:53" });
-    expect(resume.rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Resume the game", "2 Your roster", "3 Their roster", "4 Quit this game", "Esc Back"]);
+    expect(resume.rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Resume the game", "2 Your roster", "3 Their roster", "4 Finish it for me", "Esc Back"]);
     expect(resume.rows[0]?.note).toBe("Comets 7, Herons 10, 2nd 14:53");
-    expect(resume.rows[3]?.note).toBe(S.QUIT_GAME_NOTE);
+    expect(resume.rows[3]?.note).toBe(S.FINISH_GAME_NOTE);
     expect(S.pregameScreen({ resume: true, ready: true, starting: true }).rows.filter((r) => r.on).map((r) => r.label)).toEqual(["Your roster", "Their roster", "Back"]);
     for (const m of [fresh, loading, resume]) {
       expect(m.rows.length).toBeLessThanOrEqual(7);
@@ -320,7 +329,7 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     expect(a.fr().season.view.openWeek).toBe(2);
   });
 
-  it("Quit to the hub keeps the game (Resume the game, Sim off); a reload resumes it where it stood and, with the same calls, it ends as the uninterrupted game did", async () => {
+  it("Quit to the hub keeps the game (Resume the game, Sim goes on from there); a reload resumes it where it stood and, with the same calls, it ends as the uninterrupted game did", async () => {
     const a = gameApp();
     toHub(a);
     a.key("1");
@@ -339,7 +348,7 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     const rows = a.model().rows;
     expect(rows[0]?.label).toBe("Resume the game");
     expect(rows[0]?.note).toMatch(/\d+, .+ \d+, .+ \d+:\d\d$/);
-    expect(rows[1]).toMatchObject({ on: false, reason: "finish or quit your game first" });
+    expect(rows[1]).toMatchObject({ on: true, label: "Sim the rest of the week", note: "your game goes on from where you stopped" });
     // A reload: a new App and worker load the stored record (F2 Continue).
     const b = gameApp();
     const save = structuredClone(a.fr().record.save);
@@ -349,7 +358,7 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     expect(b.top().id).toBe("hub");
     expect(b.model().rows[0]?.label).toBe("Resume the game");
     b.key("1");
-    expect(b.model().rows.map((r) => r.label)).toEqual(["Resume the game", "Your roster", "Their roster", "Quit this game", "Back"]);
+    expect(b.model().rows.map((r) => r.label)).toEqual(["Resume the game", "Your roster", "Their roster", "Finish it for me", "Back"]);
     b.key("1");
     await b.settle();
     expect(b.top().id).toBe("game");
@@ -365,37 +374,42 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     expect(result.score).toEqual(uninterrupted.score);
   });
 
-  it("Quit this game: the first press says what it means, the second drops it and sims it from kickoff; Play stays off for it (no re-roll, even after a reload)", async () => {
+  it("Finish it for me: the first press says what it means, the second plays it on from where he stopped; Play stays off for it (no re-roll, even after a reload)", async () => {
     const a = gameApp();
     toHub(a);
-    const before = structuredClone(a.fr().record.save);
     const mine = a.fr().season.view.userGame?.gameId as string;
     a.key("1");
     a.key("1");
     await a.settle();
     await play(a, 10);
+    const before = structuredClone(a.fr().record.save);
     a.hh.call("openOverlay", { id: "pause" });
     a.key("7");
     a.key("1");
     expect(a.top().id).toBe("pregame");
     a.key("4");
-    expect(a.app["status"]).toBe(S.QUIT_GAME_ASK);
-    expect(a.reqs("abandonUserGame")).toHaveLength(0);
+    expect(a.app["status"]).toBe(S.FINISH_GAME_ASK);
+    expect(a.reqs("simGame")).toHaveLength(0);
+    await pause();
     a.key("4");
-    expect(a.reqs("abandonUserGame")).toHaveLength(1);
+    expect(a.reqs("simGame")).toHaveLength(1);
+    expect(a.reqs("abandonUserGame")).toHaveLength(0);
     expect(a.top().id).toBe("hub");
-    expect(a.app["status"]).toMatch(/^You quit the game\. Simmed from kickoff: .+ \d+, .+ \d+\.$/);
+    expect(a.app["status"]).toMatch(/^Your coach finished the game: .+ \d+, .+ \d+\.$/);
     const saved = a.fr().record.save;
     expect(saved.userGameInProgress ?? null).toBeNull();
-    // The quit game is final, simmed from kickoff: the same result as simming it before it was ever started.
+    // It is final from where he stopped: Sim ahead's End of the game gives the same result from that save.
     let reply: FromWorker | null = null;
     const ref = new FranchiseSession(prepared, (m) => (reply = structuredClone(m)));
     ref.handle({ op: "load", save: before });
-    ref.handle({ op: "simGame", gameId: mine });
-    const r = reply as FromWorker | null;
-    if (r === null || r.t !== "franchise" || r.res.op !== "sim") throw new Error("sim");
-    const fresh = r.res.played[0] as SeasonResult;
-    expect(saved.season.results.find((x) => x.gameId === mine)?.digest).toBe(fresh.digest);
+    ref.handle({ op: "startUserGame" });
+    const now = (): Extract<FranchiseReply, { op: "userGame" }> => {
+      const r = reply as FromWorker | null;
+      if (r === null || r.t !== "franchise" || r.res.op !== "userGame") throw new Error("userGame");
+      return r.res;
+    };
+    for (let q = now().request; q !== null; q = now().request) ref.handle({ op: "autoAnswerUserGame", seq: q.seq, stretch: true });
+    expect(saved.season.results.find((x) => x.gameId === mine)?.digest).toBe(now().result?.digest);
     // Play is off for it; only the sim played it. Pressing 1 starts nothing.
     const rows = a.model().rows;
     expect(rows[0]).toMatchObject({ label: "Play this game", on: false, reason: "your game is final" });
@@ -457,5 +471,159 @@ describe("F13 in the App: Pregame, the game, Quit to the hub, a reload, Final an
     expect(a.top().id).toBe("weekResults");
     expect(w.done).toBe(true);
     expect(a.reqs("simGame").length).toBeGreaterThan(1);
+  });
+});
+
+// ---------------------------------------------------------------- a build change (H4)
+
+describe("a game in progress opened under another build: the app says it starts again from kickoff", () => {
+  let base: FranchiseState;
+  let midGame: FranchiseState;
+
+  /** A reload: a new App and worker, the stored record checked for the title's note ("note") as at boot, then Continue. */
+  function reload(save: FranchiseState, build = prepared): A {
+    const b = gameApp(build);
+    b.hh.call("storeFranchise", structuredClone(save));
+    (b.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "load", save: structuredClone(save) }, "note");
+    b.pump();
+    franchiseContinue(b);
+    return b;
+  }
+
+  /** The main menu's Franchise row, then Continue. */
+  function franchiseContinue(b: A): void {
+    b.key("3");
+    expect(b.top().id).toBe("franchise");
+    b.key("1");
+    expect(b.top().id).toBe("hub");
+  }
+
+  /** From the hub: Pregame, then Start (or Resume the game). */
+  async function start(b: A): Promise<void> {
+    b.key("1");
+    expect(b.top().id).toBe("pregame");
+    b.key("1");
+    await b.settle();
+    expect(b.top().id).toBe("game");
+  }
+
+  beforeAll(async () => {
+    const a = gameApp();
+    toHub(a);
+    base = structuredClone(a.fr().record.save);
+    await start(a);
+    await play(a, 15);
+    midGame = structuredClone(a.fr().record.save);
+    expect(midGame.userGameInProgress?.log).toHaveLength(15);
+  });
+
+  it("shows the line when the game starts, once: after a reload of the restarted game it resumes without it", async () => {
+    const b = reload(midGame, nextBuild);
+    await start(b);
+    expect(b.game()?.state?.playCount ?? 0).toBe(0);
+    expect(b.app["status"]).toBe(RESTARTED);
+    b.app["status"] = "";
+    await play(b, 5);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+    const c = reload(b.fr().record.save, nextBuild);
+    await start(c);
+    expect(c.app["status"]).not.toBe(RESTARTED);
+  });
+
+  it("still shows it after Save and exit and Continue in the same page, before the game was started again", async () => {
+    const b = reload(midGame, nextBuild);
+    (b.app as unknown as { frSend: (r: FranchiseRequest, i: string) => void }).frSend({ op: "save" }, "seasonExitSave");
+    b.pump();
+    expect(b.top().id).toBe("title");
+    franchiseContinue(b);
+    await start(b);
+    expect(b.app["status"]).toBe(RESTARTED);
+  });
+
+  it("doesn't show it for a game that resumes under the same build", async () => {
+    const b = reload(midGame);
+    await start(b);
+    expect(b.game()?.events.length).toBeGreaterThan(0);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+  });
+
+  it("doesn't show it under another build when no game was started", async () => {
+    const b = reload(base, nextBuild);
+    await start(b);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+  });
+
+  /** The restarted game started, a few answers given, then back to the hub: only now can it be finished for him. */
+  async function answerSome(b: A): Promise<void> {
+    await start(b);
+    await play(b, 5);
+    b.hh.call("leaveFranchiseGame");
+    b.pump();
+    expect(b.top().id).toBe("hub");
+  }
+
+  it("doesn't carry it to the next game when the restarted one is finished for him", async () => {
+    const b = reload(midGame, nextBuild);
+    await answerSome(b);
+    b.key("1");
+    b.key("4");
+    await pause();
+    b.key("4");
+    expect(b.reqs("simGame")).toHaveLength(1);
+    // The rest of the week, and any bye after it, until the next game of his.
+    for (let n = 0; n < 4 && b.fr().season.view.userGame === null; n++) {
+      b.key("2");
+      b.key(" ");
+      expect(b.top().id).toBe("hub");
+    }
+    await start(b);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+  });
+
+  it("doesn't carry it to the next game when the hub's row finished the restarted one", async () => {
+    const b = reload(midGame, nextBuild);
+    await answerSome(b);
+    for (let n = 0; n < 5 && (n === 0 || b.fr().season.view.userGame === null); n++) {
+      b.key("2");
+      b.key(" ");
+      expect(b.top().id).toBe("hub");
+    }
+    await start(b);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+  });
+
+  it("doesn't carry it to a new franchise made in its place", async () => {
+    const b = reload(midGame, nextBuild);
+    b.hh.call("leaveSeason");
+    toHub(b);
+    await start(b);
+    expect(b.app["status"]).not.toBe(RESTARTED);
+  });
+
+  /** The app's side of Load a backup (backupFlow.ts), past its file picker. */
+  type Host = { ask: (r: FranchiseRequest) => Promise<FranchiseReply>; loaded: (record: unknown, res: FranchiseReply, message: string) => void; keep: (record: unknown, unsaved: boolean) => void };
+  const host = (b: A): Host => (b.app as unknown as { backup: { host: Host } }).backup.host;
+
+  it("a loaded backup answers for itself: no line for one that resumes, the line for one from another build", async () => {
+    const held = midGame.userGameInProgress as NonNullable<FranchiseState["userGameInProgress"]>;
+    const kept: FranchiseState = { ...midGame, userGameInProgress: { ...held, build: { ...held.build, codeHash: "9".repeat(64) } } };
+    for (const [save, shows] of [[kept, false], [midGame, true]] as const) {
+      const b = reload(midGame, nextBuild);
+      const asked = host(b).ask({ op: "load", save: structuredClone(save) });
+      b.pump();
+      const res = await asked;
+      expect(res).toMatchObject({ op: "opened", userGame: shows ? "restarted" : "kept" });
+      host(b).loaded({ writtenAt: "2026-12-01T00:00:00.000Z", save }, res, "Loaded.");
+      b.pump();
+      await start(b);
+      expect(b.app["status"] === RESTARTED).toBe(shows);
+    }
+  });
+
+  it("doesn't carry it to another tab's save", () => {
+    const b = reload(midGame, nextBuild);
+    expect(b.fr()["gameRestarted"]).toBe(true);
+    host(b).keep({ writtenAt: "2026-12-01T00:00:00.000Z", save: base }, false);
+    expect(b.fr()["gameRestarted"]).toBe(false);
   });
 });

@@ -11,16 +11,22 @@
 // dropped), and the load result says so.
 
 import { jerseyNumberAllowed } from "../../../shared/src/engine";
-import type { CreateFranchiseOptions, FranchiseBuild, FranchiseData, FranchiseLoad, FranchiseLoadWarning, FranchiseResult, FranchiseState, PoolPlayer } from "../../../shared/src/franchise";
+import type { CreateFranchiseOptions, FranchiseBuild, FranchiseData, FranchiseLoad, FranchiseLoadWarning, FranchiseResult, FranchiseState, PlayerInjury, PoolPlayer } from "../../../shared/src/franchise";
 import { checkDraft } from "./draft";
 import { err, ok } from "./errors";
+import { movesOn } from "./fill";
+import { mostGames } from "./injuries";
 import { createFranchise } from "./league";
+import { rosterDataProblem } from "./loop";
+import { movesProblem } from "./moves";
 import { currentUserGame, sameBuild } from "./play";
 import { withPlayoffField } from "./playoffs";
 import { scheduleCovers } from "./schedule";
 import { openWeek } from "./season";
+import { seasonStatsProblem } from "./season-stats";
 import { standings } from "./standings";
 import { draftedBy, outOfLimits } from "./trade";
+import { trainingMismatch, trainingProblem } from "./training";
 
 /** A new franchise that records the build it was created under. */
 export function createFranchiseSave(data: FranchiseData, options: CreateFranchiseOptions, build: FranchiseBuild): FranchiseResult<FranchiseState> {
@@ -32,7 +38,7 @@ export function createFranchiseSave(data: FranchiseData, options: CreateFranchis
 // data or rules, and refuse a save that fails one (badSave): ids resolve, rosters, picks, numbers
 // and results agree, and the playoff games form a bracket from the stored games themselves.
 // Rule-dependent checks re-derive what this build's data and rules would give (the bracket's
-// pairings and hosts, position limits, jersey-number ranges, the schedule's shape). A franchise must
+// pairings and hosts, position limits, roster size with moves on, jersey-number ranges, the schedule's shape, training's points, cap and choices). A franchise must
 // load under a later build (H4), so those refuse only when the save was written under this build;
 // under another build each mismatch comes back as a warning in the load result.
 
@@ -49,7 +55,7 @@ function rosterShapeProblem(state: FranchiseState): string | null {
       continue;
     }
     const owned = state.draft.slots.filter((s) => s === t.id).length;
-    if (ids.length !== owned) return `${t.id} has ${ids.length} players, it drafted ${owned}`;
+    if (!movesOn(state) && ids.length !== owned) return `${t.id} has ${ids.length} players, it drafted ${owned}`;
     const worn = new Set<number>();
     for (const id of ids) {
       const n = state.numbers[id];
@@ -162,6 +168,11 @@ function ruleMismatches(state: FranchiseState, data: FranchiseData): FranchiseLo
   }
   const bracket = bracketMismatch(state, data);
   if (bracket !== null) out.push({ check: "playoffBracket", reason: bracket });
+  const training = trainingMismatch(state, data);
+  if (training !== null) out.push({ check: "training", reason: training });
+  // "Out for the season" is stored as every game this build's season can hold, so a shorter season in a later build is a mismatch, not damage.
+  const long = state.injuries?.find((i) => i.gamesOut > mostGames(data));
+  if (long !== undefined) out.push({ check: "injuries", reason: `${long.playerId} is out ${long.gamesOut} games, more than the ${mostGames(data)} a season holds` });
   if (state.phase !== "draft") {
     const index = new Map(state.players.map((p) => [p.id, p]));
     const rules = data.game.engine.rules;
@@ -169,11 +180,79 @@ function ruleMismatches(state: FranchiseState, data: FranchiseData): FranchiseLo
       const ids = state.rosters[t.id] ?? [];
       const outside = outOfLimits(ids.map((id) => index.get(id) as PoolPlayer), data);
       if (outside !== null) out.push({ check: "positionLimits", reason: `${t.id} has ${outside.count} ${outside.position}, the limits are ${outside.min} to ${outside.max}` });
+      if (movesOn(state) && (t.id === state.settings.userTeam ? ids.length > data.roster.rosterSize : ids.length !== data.roster.rosterSize)) out.push({ check: "rosterSize", reason: `${t.id} has ${ids.length} players, a roster holds ${data.roster.rosterSize}` });
       const wrong = ids.find((id) => !jerseyNumberAllowed(rules, (index.get(id) as PoolPlayer).position, state.numbers[id] as number));
       if (wrong !== undefined) out.push({ check: "jerseyNumbers", reason: `${wrong} (${(index.get(wrong) as PoolPlayer).position}) wears ${String(state.numbers[wrong])}` });
     }
   }
   return out;
+}
+
+/** One player's joining (n 1) or leaving (n -1) a team, by trade, signing or cut. `week` is the first week it holds for, null when it was made with no regular-season week open. */
+interface TeamChange {
+  readonly season: number;
+  readonly week: number | null;
+  readonly teamId: string;
+  readonly n: 1 | -1;
+}
+
+/** Every player's changes of team since the draft. */
+function teamChanges(state: FranchiseState): Map<string, TeamChange[]> {
+  const out = new Map<string, TeamChange[]>();
+  const add = (playerId: string, change: TeamChange): void => {
+    const his = out.get(playerId);
+    if (his === undefined) out.set(playerId, [change]);
+    else his.push(change);
+  };
+  const { userTeam } = state.settings;
+  for (const { seasonIndex: season, week, partner, give, get } of state.trades) {
+    for (const [ids, from, to] of [[give, userTeam, partner], [get, partner, userTeam]] as const) {
+      for (const id of ids) {
+        add(id, { season, week, teamId: from, n: -1 });
+        add(id, { season, week, teamId: to, n: 1 });
+      }
+    }
+  }
+  for (const { season, week, teamId, playerId, kind } of state.moves ?? []) add(playerId, { season, week, teamId, n: kind === "sign" ? 1 : -1 });
+  return out;
+}
+
+/**
+ * Whether a player was on one of these teams for a week's games. Trades and moves are two logs, and
+ * two entries of one week don't say which came first, so each team's joinings and leavings up to that
+ * week are added up instead, as movesProblem does: 1 is on it. An entry with no week was made when the
+ * regular season's games were all final, so it holds for the playoffs only.
+ */
+function wasOn(state: FranchiseState, drafted: string | undefined, changes: readonly TeamChange[], injury: PlayerInjury, teams: readonly string[]): boolean {
+  const { index, playoffs } = state.season;
+  const inPlayoffs = playoffs.results.some((r) => r.gameId === injury.gameId);
+  const holds = changes.filter((c) => c.season < index || (c.week === null ? inPlayoffs : c.week <= injury.week));
+  return teams.some((t) => holds.filter((c) => c.teamId === t).reduce((n, c) => n + c.n, drafted === t ? 1 : 0) === 1);
+}
+
+/** M5: the first stored injury that can't have happened, or null: an unknown player, a position that is never hurt, a game not final or not his team's at the time, no game missed, or the same injury twice. */
+function injuryProblem(state: FranchiseState): string | null {
+  const injuries = state.injuries ?? [];
+  if (injuries.length === 0) return null;
+  const final = new Map([...state.season.results, ...state.season.playoffs.results].map((r) => [r.gameId, r]));
+  const drafted = new Map(state.draft.picks.map((p) => [p.playerId, state.draft.slots[p.overallPick - 1]]));
+  const positions = new Map(state.players.map((p) => [p.id, p.position]));
+  const seen = new Set<string>();
+  const moved = teamChanges(state);
+  for (const i of injuries) {
+    const position = positions.get(i.playerId);
+    if (position === undefined) return `an injury is stored for unknown player ${i.playerId}`;
+    if (position === "K" || position === "P") return `${i.playerId}, a ${position}, has an injury`;
+    const game = final.get(i.gameId);
+    if (game === undefined) return `${i.playerId} was hurt in ${i.gameId}, which is not final`;
+    if (i.week !== game.week) return `${i.playerId} was hurt in week ${i.week}, ${i.gameId} is in week ${game.week}`;
+    if (!(Number.isInteger(i.gamesOut) && i.gamesOut >= 1)) return `${i.playerId} is out ${i.gamesOut} games`;
+    if (!wasOn(state, drafted.get(i.playerId), moved.get(i.playerId) ?? [], i, [game.home, game.away])) return `${i.playerId} was hurt in ${i.gameId}, which his team did not play`;
+    const key = `${i.playerId} ${i.gameId}`;
+    if (seen.has(key)) return `${i.playerId}'s injury in ${i.gameId} is stored twice`;
+    seen.add(key);
+  }
+  return null;
 }
 
 /** The first way the parts of a parsed save fail to hang together, or null. */
@@ -182,6 +261,8 @@ function inconsistency(state: FranchiseState): string | null {
   if (teamIds.size !== state.teams.length) return "two teams share an id";
   if (!teamIds.has(state.settings.userTeam)) return `the user's team ${state.settings.userTeam} is not in the league`;
   if (state.settings.draftSlot !== null && state.settings.draftSlot > state.teams.length) return `draft slot ${state.settings.draftSlot} is past the last team`;
+
+  if (state.settings.office?.opinions === true && !movesOn(state)) return "opinions are on and roster moves, which they need, are off";
 
   const playerIds = new Set(state.players.map((p) => p.id));
   if (playerIds.size !== state.players.length) return "two players share an id";
@@ -200,6 +281,30 @@ function inconsistency(state: FranchiseState): string | null {
   }
   for (const id of Object.keys(state.numbers)) if (!rostered.has(id)) return `${id} has a number and no team`;
 
+  // M5: an order may still list a player traded away, so only his id and position are checked.
+  if (state.depth !== undefined) {
+    const positions = new Map(state.players.map((p) => [p.id, p.position]));
+    for (const [position, ids] of Object.entries(state.depth)) {
+      const listed = new Set<string>();
+      for (const id of ids) {
+        const plays = positions.get(id);
+        if (plays === undefined) return `the ${position} depth order holds unknown player ${id}`;
+        if (plays !== position) return `the ${position} depth order holds ${id}, a ${plays}`;
+        if (listed.has(id)) return `the ${position} depth order lists ${id} twice`;
+        listed.add(id);
+      }
+    }
+  }
+
+  if (state.stamina !== undefined) for (const id of Object.keys(state.stamina)) if (!playerIds.has(id)) return `stamina is stored for unknown player ${id}`;
+  if (state.settings.roster?.rotation === true) {
+    const without = state.players.find((p) => state.stamina?.[p.id] === undefined);
+    if (without !== undefined) return `rotation is on and ${without.id} has no stamina`;
+  }
+
+  const injured = injuryProblem(state);
+  if (injured !== null) return injured;
+
   const { slots, picks, targets } = state.draft;
   if (slots.some((t) => !teamIds.has(t))) return "a draft slot belongs to no team";
   if (picks.length > slots.length) return "more picks than draft slots";
@@ -212,8 +317,9 @@ function inconsistency(state: FranchiseState): string | null {
     if (picked.has(p.playerId)) return `${p.playerId} was picked twice`;
     picked.add(p.playerId);
   }
-  // Trades move players between rosters, so the rostered players are exactly the picked ones.
-  if (picked.size !== rostered.size || [...picked].some((id) => !rostered.has(id))) return "the rosters do not hold exactly the drafted players";
+  // Trades move players between rosters, so the rostered players are exactly the picked ones. With
+  // roster moves on the ledger below says who is where instead (movesProblem).
+  if (!movesOn(state) && (picked.size !== rostered.size || [...picked].some((id) => !rostered.has(id)))) return "the rosters do not hold exactly the drafted players";
   for (const id of targets) if (!playerIds.has(id)) return `target ${id} is not a pool player`;
   const done = picks.length === slots.length;
   if ((state.phase === "draft") === done) return `phase ${state.phase} with ${picks.length} of ${slots.length} picks made`;
@@ -238,7 +344,7 @@ function inconsistency(state: FranchiseState): string | null {
     if (!teamIds.has(t.partner)) return "a trade names a team not in the league";
     for (const id of [...t.give, ...t.get]) if (!playerIds.has(id)) return `a trade names unknown player ${id}`;
   }
-  return null;
+  return movesProblem(state);
 }
 
 /**
@@ -261,8 +367,10 @@ export function stampBuild(state: FranchiseState, data: FranchiseData, build: Fr
  * the open week or round; written under another build it restarts from kickoff (H4).
  */
 export function restoreFranchise(state: FranchiseState, data: FranchiseData, build: FranchiseBuild): FranchiseResult<FranchiseLoad> {
-  const bad = inconsistency(state) ?? rosterShapeProblem(state) ?? seasonShapeProblem(state);
+  const bad = inconsistency(state) ?? rosterShapeProblem(state) ?? seasonShapeProblem(state) ?? seasonStatsProblem(state) ?? trainingProblem(state);
   if (bad !== null) return err({ code: "badSave", reason: bad });
+  const missing = rosterDataProblem(state, data);
+  if (missing !== null) return err(missing);
   const draft = checkDraft(state, data);
   if (!draft.ok) return draft;
   const st = standings(state, data);

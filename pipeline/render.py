@@ -148,6 +148,8 @@ def render_header(report: Report) -> list[str]:
         "",
         *render_licenses(),
         *render_situation_fields(),
+        *render_win_probability_fields(),
+        *render_row_order(),
     ]
 
 
@@ -227,6 +229,46 @@ def render_situation_fields() -> list[str]:
         "`posteam` on 1, so `posteam` is the receiving team; 159 rows name no spot. Known game: 2023_01_DET_KC, the opening "
         "kickoff \"7-H.Butker kicks 65 yards from KC 35 to end zone, Touchback.\" has `posteam` "
         "DET (receiving) and `defteam` KC (kicking).",
+        "",
+    ]
+
+
+def render_win_probability_fields() -> list[str]:
+    """M3 win probability (pipeline/game/wp.py): the columns the fit reads, checked before use. The counts
+    were measured on the cached 2016-2025 play-by-play on 2026-12-19 and are written here by hand."""
+    return [
+        "## Fields behind the win probability fit",
+        "",
+        "M3 win probability (pipeline/game/wp.py, docs/specs/m3-win-probability.md) reads regular-season scrimmage snaps "
+        "(`play_type` run, pass, qb_kneel, qb_spike, punt or field_goal, no tries): `down`, `ydstogo`, `yardline_100`, "
+        "`game_seconds_remaining`, `qtr`, `score_differential` (the possessing team's lead before the snap), "
+        "`posteam_timeouts_remaining`, `defteam_timeouts_remaining`, `posteam`, `home_team`, `location`, `result` "
+        "(the final home score minus the away score, the target) and nflfastR's `wp` (a reference line in docs/WP_REPORT.md, "
+        "never a target). Checked on the cached 2016-2025 files on 19 December 2026: over 364,752 such snaps, one row "
+        "(2019) has a null `down` and is dropped; every other column is non-null on every row.",
+        "",
+        "Overtime encoding, checked in the same files: overtime rows have `qtr` 5, and their `game_seconds_remaining` "
+        "equals `quarter_seconds_remaining`, the seconds left in the overtime period (at most 900 in 2016, 600 from 2017, "
+        "when regular-season overtime went to 10 minutes). Timeouts left in overtime are at most 2. `location` is Home or "
+        "Neutral; 3 to 7 games a season are at a neutral site. The fit gives neutral-site rows, and every 2020 row, a home "
+        "feature of 0.",
+        "",
+    ]
+
+
+def render_row_order() -> list[str]:
+    """AI coach clock sense (pipeline/game/clock_sense.py): which column orders the rows. Counted on
+    the cached 2016-2023 play-by-play on 2026-12-25 and written here by hand."""
+    return [
+        "## Row order in play-by-play",
+        "",
+        "`order_sequence` puts a game's rows in order; `play_id` does not always. Counted on the cached 2016-2023 "
+        "regular seasons on 25 December 2026: 4,257 rows have a lower `order_sequence` than a row with a lower "
+        "`play_id`, 3,836 of them timeouts (3,604 in 2022-2023) and 323 of them scrimmage snaps. Example: "
+        "2018_12_SEA_CAR play 4050, a kneel with 43 s left in the 4th quarter, has a `play_id` after the end of the "
+        "game and `order_sequence` 3965. `order_sequence` is non-null on every row. The clock sense counts "
+        "(pipeline/game/clock_sense.py, docs/CLOCK_REPORT.md) sort by it, then move timeouts into clock order; the "
+        "older game pipeline (pipeline/game/load.py) sorts by `play_id` and does only the second step.",
         "",
     ]
 

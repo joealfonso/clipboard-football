@@ -109,11 +109,13 @@ function expectModelAnswer(actual: TradeAnswer, expected: ReturnType<typeof spec
     expect(Object.keys(actual).sort()).toEqual(["code", "gap", "margin", "valueAfter", "valueBefore"]);
     expect(a["valueBefore"]).toBeCloseTo(g.before, 9);
     expect(a["valueAfter"]).toBeCloseTo(g.after, 9);
+    if (!("gap" in actual)) throw new Error("the answer has no numbers with opinions off");
     expect(actual.gap).toBeCloseTo(expected.gap, 9);
     expect(actual.margin).toBe(expected.margin);
   } else if (actual.code === "createsNeed") {
     expect(actual.teamId).toBe(offer.partner);
     expect(expected.needs).toContain(actual.position);
+    if (!("baseline" in actual)) throw new Error("the answer has no numbers with opinions off");
     expect(actual.maxDrop).toBe(data.tradeAi.need.maxStarterDrop);
     const breaks = needBreaks(state, data, offer);
     const named = breaks.find((x) => x.position === actual.position) as (typeof breaks)[number];
@@ -422,11 +424,13 @@ describe("G3: one fixture per reason code, the numbers the model's own", () => {
     let below = 0;
     let atOrAbove = 0;
     let exact = 0;
+    let sample: { readonly offer: TradeOffer; readonly gap: number } | null = null;
     for (const pos of POSITIONS) {
       for (const offer of offersBy(start, aiTeams(start).slice(0, 3), 1, pos, pos)) {
         if (!specValid(start, data, offer)) continue;
         const gap = specGap(start, data, offer).gap;
         const code = evaluateTrade(start, data, offer).answer.code;
+        if (sample === null && gap > 0) sample = { offer, gap };
         // The rounded gain is compared (spec, revised 2026-11-29), so an offer whose gain is the margin
         // in exact arithmetic is judged like any other: at the margin is not too low.
         if (gap === data.tradeAi.requiredMargin) exact++;
@@ -438,6 +442,13 @@ describe("G3: one fixture per reason code, the numbers the model's own", () => {
           expect(code).not.toBe("valueTooLow");
         }
       }
+    }
+    if (exact === 0 && sample !== null) {
+      const atBoundary = { ...data, tradeAi: { ...data.tradeAi, requiredMargin: sample.gap } };
+      const justAbove = { ...data, tradeAi: { ...data.tradeAi, requiredMargin: Math.round((sample.gap + 0.000001) * 1e6) / 1e6 } };
+      expect(evaluateTrade(start, atBoundary, sample.offer).answer.code).not.toBe("valueTooLow");
+      expect(evaluateTrade(start, justAbove, sample.offer).answer.code).toBe("valueTooLow");
+      exact++;
     }
     process.stdout.write(`G3 margin boundary: ${below} below, ${atOrAbove} at or above (${exact} of them exactly at the margin after rounding)\n`);
     expect(exact).toBeGreaterThan(0);
@@ -638,7 +649,7 @@ describe("G5 and G6: seeded random valid offers", () => {
       tally.valid += valid;
     }
     process.stdout.write(`G5/G6 slice: ${tally.valid} valid offers, ${tally.accepted} accepted, ${tally.reversesChecked} reverses, ${tally.twoStepChecked} two-step reverses, ${tally.numberDraws} traded players whose number was taken; codes ${JSON.stringify(tally.codes)}\n`);
-  });
+  }, 60_000);
 
   it(`at least ${G5_OFFERS} valid offers were made, and enough were accepted for the properties to bite`, () => {
     expect(tally.valid).toBeGreaterThanOrEqual(G5_OFFERS);

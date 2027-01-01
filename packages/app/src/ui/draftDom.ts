@@ -4,7 +4,7 @@
 // the worker's replies and returns elements; none decides anything or keeps state. Colors come from
 // tokens (teamInk), sizes and motion from styles.css.
 
-import type { AvailablePlayer, DraftPickEntry, DraftView, FranchiseTeam, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
+import type { AvailablePlayer, DraftPickEntry, DraftView, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
 import { bar, h, swatch } from "./dom";
 import {
   BASE,
@@ -13,9 +13,13 @@ import {
   RATING_ABBR,
   avg,
   linesUpIn,
+  playerTier,
+  positionNeeds,
   positionTitle,
   rankOf,
   ratingLabel,
+  rosterImpactLine,
+  rosterProgress,
   rowName,
   shortName,
   slotStrip,
@@ -26,16 +30,21 @@ import {
   type RecapRow,
 } from "./draftRoom";
 import { ordinal, teamSlot } from "./franchiseMenu";
-import { darkTier, teamInk } from "./tokens";
+import { darkTier, slotOf, teamInk, type TeamInk } from "./tokens";
+
+/** A franchise team's own colors, whoever it plays (lists, drafts, trades, its own screens). */
+export function ownInk(id: TeamId, nickname: string): TeamInk {
+  return teamInk(slotOf(nickname, teamSlot(id)));
+}
 
 /** A team's fill from its id (Decision 12). */
-export function fillOf(id: TeamId): string {
-  return teamInk(teamSlot(id)).fill;
+export function fillOf(id: TeamId, nickname: string): string {
+  return ownInk(id, nickname).fill;
 }
 
 /** A flat team block or plate: the team's fill, the tier's inset ring, text in the slot's outline color. */
-export function teamPlate(id: TeamId, cls: string, ...children: (HTMLElement | string | null)[]): HTMLElement {
-  const ink = teamInk(teamSlot(id));
+export function teamPlate(id: TeamId, nickname: string, cls: string, ...children: (HTMLElement | string | null)[]): HTMLElement {
+  const ink = ownInk(id, nickname);
   const el = h("div", { class: `${cls}${darkTier(ink.fill) ? " dark" : ""}` }, ...children);
   el.style.setProperty("--team-fill", ink.fill);
   el.style.color = ink.ring;
@@ -49,7 +58,7 @@ export function draftBug(b: BugText, nickname: (id: TeamId) => string): HTMLElem
   const plate =
     b.team === null
       ? h("div", { class: "cell dbug-plate empty" }, h("span", { class: "dbug-name" }, "Draft"))
-      : teamPlate(b.team, "cell dbug-plate", h("span", { class: "dbug-name" }, nickname(b.team)), h("span", { class: "plate-sub" }, b.you ? you() : null, h("span", { class: "dbug-small strong" }, "ON THE CLOCK")));
+      : teamPlate(b.team, nickname(b.team), "cell dbug-plate", h("span", { class: "dbug-name" }, nickname(b.team)), h("span", { class: "plate-sub" }, b.you ? you() : null, h("span", { class: "dbug-small strong" }, "ON THE CLOCK")));
   return h(
     "div",
     { class: "draft-bug", role: "img", "aria-label": `Round ${b.round}, pick ${b.pick} ${b.of}, ${b.team === null ? "" : `${nickname(b.team)} on the clock`}${b.you ? " (you)" : ""}. ${b.next}${b.nextSmall === "" ? "" : `, ${b.nextSmall}`}.` },
@@ -66,29 +75,56 @@ export function ticker(entries: readonly DraftPickEntry[], userTeam: TeamId, nic
   return h(
     "p",
     { class: "draft-ticker", "aria-label": "Latest picks" },
-    ...entries.map((e) => h("span", { class: "tick" }, `${e.overallPick} `, swatch(fillOf(e.teamId)), ` ${nickname(e.teamId)} `, e.teamId === userTeam ? you() : null, ` ${e.position} ${shortName(e.name)} ${e.overall}`)),
+    ...entries.map((e) => h("span", { class: "tick" }, `${e.overallPick} `, swatch(fillOf(e.teamId, nickname(e.teamId))), ` ${nickname(e.teamId)} `, e.teamId === userTeam ? you() : null, ` ${e.position} ${shortName(e.name)} ${e.overall}`)),
   );
 }
 
-/** One tracker row: position, count of target, the slot strip (A4), the starters' average. */
+/** One tracker row: position, starter/backup counts, the slot strip (A4), the starters' average. */
 function trackerRow(s: PositionSummary, filtered: boolean, onClick: () => void): HTMLElement {
   const strip = slotStrip(s);
+  const needs = positionNeeds(s);
   const cells = h("span", { class: "slot-strip", "aria-hidden": "true" });
   strip.cells.forEach((c, i) => {
-    cells.append(c.overall === null ? h("span", { class: c.starting ? "slot open start" : "slot open" }) : h("span", { class: "slot num" }, String(c.overall)));
+    cells.append(
+      c.overall === null
+        ? h("span", { class: c.starting ? "slot open start" : "slot open" })
+        : h("span", { class: c.starting ? "slot num start" : "slot num backup" }, String(c.overall)),
+    );
     if (i === s.min - 1 && s.min < strip.cells.length) cells.append(h("span", { class: "slot-divider" }));
   });
   for (const x of strip.extra) cells.append(h("span", { class: "slot num extra" }, `+${x}`));
-  const tr = h("tr", { class: filtered ? "on" : "", "aria-label": trackerRowName(s) }, h("th", { scope: "row", class: "pos" }, s.position), h("td", { class: "mono" }, `${s.count}/${s.target}`), h("td", { class: "strip-cell" }, cells), h("td", { class: "mono" }, s.startersAverage === null ? "" : s.startersAverage.toFixed(1)));
+  const cls = [filtered ? "on" : "", needs.startersOpen > 0 ? "need-start" : needs.backupsOpen === 0 ? "pos-done" : "need-backup"].filter(Boolean).join(" ");
+  const countEl =
+    needs.backupsTotal > 0
+      ? h(
+          "td",
+          { class: "mono tracker-counts", title: `Starters ${needs.startersFilled}/${needs.startersTotal}, Backups ${needs.backupsFilled}/${needs.backupsTotal}` },
+          h("span", { class: needs.startersOpen > 0 ? "st-ct open" : "st-ct" }, `${needs.startersFilled}/${needs.startersTotal}`),
+          h("span", { class: "bk-ct" }, ` ${needs.backupsFilled}/${needs.backupsTotal}`),
+        )
+      : h(
+          "td",
+          { class: "mono tracker-counts", title: `Starters ${needs.startersFilled}/${needs.startersTotal}` },
+          h("span", { class: needs.startersOpen > 0 ? "st-ct open" : "st-ct" }, `${needs.startersFilled}/${needs.startersTotal}`),
+        );
+  const tr = h(
+    "tr",
+    { class: cls, "aria-label": trackerRowName(s) },
+    h("th", { scope: "row", class: "pos" }, s.position),
+    countEl,
+    h("td", { class: "strip-cell" }, cells),
+    h("td", { class: "mono tracker-ovr" }, s.startersAverage === null ? "—" : s.startersAverage.toFixed(1)),
+  );
   tr.addEventListener("click", onClick);
   return tr;
 }
 
-/** The tracker (draft.tracker): your team's averages with ranks, picks, starters open, then the 11 position rows. Read only. */
+/** The tracker (draft.tracker): your team's averages with ranks, starter/backup progress, then the 11 position rows. Read only. */
 export function tracker(o: { readonly summary: TeamSummary; readonly view: DraftView; readonly nickname: string; readonly teams: number; readonly tab: string; readonly compact: boolean; readonly onPosition: (p: Position) => void }): HTMLElement {
   const { summary: s, view } = o;
   const a = s.averages;
   const r = s.ranks;
+  const prog = rosterProgress(s);
   const table = h("table", { class: "tracker-table", "aria-label": "Your roster by position" });
   POSITION_GROUPS.forEach((g, gi) => {
     const body = h("tbody", { class: gi > 0 ? "unit-gap" : "" });
@@ -99,19 +135,71 @@ export function tracker(o: { readonly summary: TeamSummary; readonly view: Draft
   const avgLabel = `Team average, the average of your projected starters: ${a.team === null ? "none yet" : a.team.toFixed(1)}${r.team === null ? "" : `, ${rankOf(r.team, o.teams)}`}`;
   const avgParts = (cls: string): (HTMLElement | null)[] =>
     a.team === null ? [h("span", { class: "note" }, "No average yet")] : [h("span", { class: cls }, a.team.toFixed(1)), r.team === null ? null : h("span", { class: "note" }, rankOf(r.team, o.teams))];
-  const unit = (label: string, v: number | null, rank: number | null): HTMLElement => h("span", {}, v === null ? `${label} none yet` : `${label} ${v.toFixed(1)}${rank === null ? "" : ` ${ordinal(rank)}`}`);
+  const unit = (label: string, v: number | null, rank: number | null): HTMLElement => h("span", {}, v === null ? `${label} —` : `${label} ${v.toFixed(1)}${rank === null ? "" : ` ${ordinal(rank)}`}`);
   const units = h("p", { class: "note tracker-units" }, unit("Off", a.offense, r.offense), unit("Def", a.defense, r.defense), unit("ST", a.specialTeams, r.specialTeams));
   const head = o.compact
     ? [h("p", { class: "tracker-head-line", "aria-label": `${o.nickname}. ${avgLabel}` }, h("span", { class: "tracker-name" }, o.nickname), ...avgParts("big-num mid")), units]
     : [h("p", { class: "section-label" }, "Your team"), h("p", { class: "tracker-name" }, o.nickname), h("p", { class: "tracker-head-line tracker-avg", "aria-label": avgLabel }, ...avgParts("big-num")), units];
+  const phaseSummary = h(
+    "p",
+    { class: "note tracker-progress" },
+    `${view.userPicksMade} of ${view.userPicksTotal} picks · `,
+    h("span", { class: prog.startersOpen > 0 ? "phase-active" : "phase-done" }, `St ${prog.startersFilled}/${prog.startersTotal}`),
+    " · ",
+    h("span", { class: prog.startersOpen === 0 && prog.backupsOpen > 0 ? "phase-active" : "" }, `Bk ${prog.backupsFilled}/${prog.backupsTotal}`),
+  );
+  const openLine = prog.startersOpen === 0 && prog.backupsOpen > 0
+    ? h("p", { class: "note tracker-open" }, `All starters filled · Backups open: ${prog.backupsOpen}`)
+    : h("p", { class: "note tracker-open" }, startersOpenText(view.user));
+  const colsHead = h(
+    "div",
+    { class: "tracker-cols-head small", "aria-hidden": "true" },
+    h("span", { class: "th-pos" }, "Pos"),
+    h("span", { class: "th-cnt" }, "St · Bk"),
+    h("span", { class: "th-slots" }, "Starters | Backups"),
+    h("span", { class: "th-ovr" }, "OVR"),
+  );
   return h(
     "section",
     { class: "draft-tracker", "aria-label": "Your team" },
     ...head,
-    h("p", { class: "note" }, `${view.userPicksMade} of ${view.userPicksTotal} picks`),
-    h("p", { class: "note" }, startersOpenText(view.user)),
+    phaseSummary,
+    openLine,
     h("hr", { class: "hairline" }),
+    colsHead,
     table,
+  );
+}
+
+/** Compact Team OVR & Starter/Backup needs bar for narrow/short windows and phones, with a toggle for the full tracker drawer. */
+export function needsSummaryBar(o: {
+  readonly summary: TeamSummary;
+  readonly teams: number;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}): HTMLElement {
+  const { summary: s, teams, open, onToggle } = o;
+  const a = s.averages;
+  const r = s.ranks;
+  const prog = rosterProgress(s);
+  const ovrText = a.team === null ? "OVR —" : `OVR ${a.team.toFixed(1)}${r.team === null ? "" : ` (${ordinal(r.team)})`}`;
+  const btn = h(
+    "button",
+    { class: "legend-key needs-toggle", type: "button", "data-act": "needs", "aria-expanded": open ? "true" : "false", "aria-label": open ? "Hide team needs" : "Show team needs and roster" },
+    h("span", { class: "chip-label" }, open ? "Hide needs" : "Needs"),
+  );
+  btn.addEventListener("click", onToggle);
+  return h(
+    "div",
+    { class: "draft-needs-bar", "aria-label": `Your team: ${ovrText}, starters ${prog.startersFilled} of ${prog.startersTotal}, backups ${prog.backupsFilled} of ${prog.backupsTotal}, of ${teams} teams` },
+    h(
+      "div",
+      { class: "needs-bar-metrics small" },
+      h("span", { class: "needs-ovr" }, ovrText),
+      h("span", { class: "needs-units" }, `Off ${avg(a.offense, "—")} · Def ${avg(a.defense, "—")} · ST ${avg(a.specialTeams, "—")}`),
+      h("span", { class: "needs-counts" }, `Starters ${prog.startersFilled}/${prog.startersTotal} · Backups ${prog.backupsFilled}/${prog.backupsTotal}`),
+    ),
+    btn,
   );
 }
 
@@ -162,6 +250,11 @@ export function boardTable(o: {
   const body = h("tbody", {});
   const rows = o.rows.map((p, i) => {
     const target = o.targets.has(p.id);
+    const useClass = !p.legal ? "use use-off" : `use use-${p.use}`;
+    const ovrCell =
+      p.overall >= 90
+        ? h("td", { class: "num ovr-elite" }, h("span", { class: "elite-star", "aria-hidden": "true" }, "★"), String(p.overall))
+        : h("td", { class: "num" }, String(p.overall));
     const tr = h(
       "tr",
       { id: `board-${p.id}`, class: p.legal ? "" : "off", role: "row", "aria-label": rowName(p, target) },
@@ -170,9 +263,9 @@ export function boardTable(o: {
       h("td", { class: "mark" }, target ? targetMark() : null),
       h("td", { class: "name" }, shortName(p.name)),
       o.showPos ? h("td", { class: "pos" }, p.position) : null,
-      h("td", { class: "num" }, String(p.overall)),
+      ovrCell,
       ...o.columns.map((c) => h("td", { class: "num" }, String((p.ratings as Readonly<Record<string, number>>)[c] ?? p.skills[c] ?? ""))),
-      h("td", { class: "use" }, useText(p)),
+      h("td", { class: useClass }, useText(p)),
     );
     tr.addEventListener("mouseenter", () => o.onRow(i));
     tr.addEventListener("pointermove", (e) => o.onMove(i, e as PointerEvent));
@@ -186,23 +279,34 @@ export function boardTable(o: {
 }
 
 /** The detail pane (draft.detail): the player card's content on the stage. No league rating ranks (Decision 13). */
-export function detailPane(o: { readonly p: AvailablePlayer; readonly view: DraftView; readonly target: boolean; readonly skills: readonly string[]; readonly personnel: Parameters<typeof linesUpIn>[2] | null }): HTMLElement {
+export function detailPane(o: {
+  readonly p: AvailablePlayer;
+  readonly view: DraftView;
+  readonly target: boolean;
+  readonly skills: readonly string[];
+  readonly personnel: Parameters<typeof linesUpIn>[2] | null;
+  readonly posSummary?: PositionSummary | undefined;
+}): HTMLElement {
   const p = o.p;
   const left = o.view.user.positions[p.position].available;
   const ratings = p.ratings as Readonly<Record<string, number>>;
   const lines = o.personnel === null ? null : linesUpIn(p.position, p.depthRank, o.personnel);
+  const tier = playerTier(p.overall);
+  const impact = o.posSummary === undefined ? null : rosterImpactLine(p, o.posSummary);
+  const ratedBar = (k: string, v: number): HTMLElement => bar(v >= 90 ? `${ratingLabel(k)} ★` : ratingLabel(k), v, v / 100);
   return h(
     "section",
     { class: "draft-detail", "aria-label": `${p.name}, ${positionTitle(p.position).toLowerCase()}` },
     h("p", { class: "section-label" }, positionTitle(p.position)),
     h("h2", { class: "detail-name" }, p.name),
     o.target ? targetMark() : null,
-    h("p", { class: "detail-ovr" }, h("span", { class: "big-num" }, String(p.overall)), " ", h("span", { class: "note" }, "Overall")),
+    h("p", { class: "detail-ovr" }, h("span", { class: "big-num" }, String(p.overall)), " ", h("span", { class: "note" }, `Overall · ${tier}`)),
     h("p", { class: "note" }, `${ordinal(p.positionRank)} of ${left} ${p.position} left`),
-    ...BASE.map((k) => bar(ratingLabel(k), ratings[k] ?? 0, (ratings[k] ?? 0) / 100)),
+    ...BASE.map((k) => ratedBar(k, ratings[k] ?? 0)),
     h("hr", { class: "hairline" }),
-    ...o.skills.map((k) => bar(ratingLabel(k), p.skills[k] ?? 0, (p.skills[k] ?? 0) / 100)),
+    ...o.skills.map((k) => ratedBar(k, p.skills[k] ?? 0)),
     h("p", { class: "note" }, `Would be your ${ordinal(p.depthRank)} ${p.position}.`),
+    impact === null ? null : h("p", { class: "note detail-fit" }, impact),
     lines === null ? null : h("p", { class: "note" }, lines),
   );
 }
@@ -216,7 +320,7 @@ export function feedTable(picks: readonly DraftPickEntry[], o: { readonly userTe
         "tr",
         { class: e.teamId === o.userTeam ? "mine" : "" },
         h("td", { class: "num" }, String(e.overallPick)),
-        h("td", { class: "team" }, swatch(fillOf(e.teamId)), ` ${o.nickname(e.teamId)}`, e.teamId === o.userTeam ? you() : null),
+        h("td", { class: "team" }, swatch(fillOf(e.teamId, o.nickname(e.teamId))), ` ${o.nickname(e.teamId)}`, e.teamId === o.userTeam ? you() : null),
         h("td", { class: "pos" }, e.position),
         h("td", { class: "name" }, e.name, o.targets.has(e.playerId) ? targetMark() : null),
         h("td", { class: "num" }, String(e.overall)),
@@ -261,7 +365,7 @@ export function compareTable(order: readonly TeamSummary[], o: { readonly sel: n
       "tr",
       { id: `cmp-${s.teamId}`, class: `${i === o.sel ? "sel" : ""}${mine ? " mine" : ""}`, "aria-selected": i === o.sel ? "true" : "false" },
       h("td", { class: "num" }, String(i + 1)),
-      h("td", { class: "team" }, swatch(fillOf(s.teamId)), ` ${o.nickname(s.teamId)}`, mine ? you() : null),
+      h("td", { class: "team" }, swatch(fillOf(s.teamId, o.nickname(s.teamId))), ` ${o.nickname(s.teamId)}`, mine ? you() : null),
       h("td", { class: "num" }, String(s.playerCount)),
       cell(s.averages.team),
       ...units.map((u) => cell(s.averages[u])),
@@ -293,9 +397,22 @@ export function recapTable(rows: readonly RecapRow[], teams: number): HTMLElemen
   );
 }
 
-/** F9's table: Pos, Depth, #, Name, OVR, SPD, STR, AGI, AWR, Skills (dropped when narrow or at large text by CSS classes). */
-export function rosterTable(lines: readonly { readonly p: PlayerView; readonly depth: string; readonly skills: string }[], o: { readonly sel: number; readonly label: string; readonly onRow: (i: number) => void }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
-  const head = h("tr", {}, ...[["Pos", ""], ["Depth", ""], ["#", "num"], ["Name", ""], ["OVR", "num"], ["SPD", "num base"], ["STR", "num base"], ["AGI", "num base"], ["AWR", "num base"], ["Skills", "skills"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
+/** One roster line. `snaps`: the Snaps cell (M5), its column drawn only with `RosterTableOptions.snaps`; `yours`: the position is in the user's order, said on this line. */
+export interface RosterLine {
+  readonly p: PlayerView;
+  readonly depth: string;
+  readonly skills: string;
+  readonly snaps?: string;
+  readonly yours?: boolean;
+}
+
+/**
+ * F9's table: Pos, Depth, #, Name, OVR, Snaps (M5), SPD, STR, AGI, AWR, Skills (dropped when narrow or
+ * at large text by CSS classes; on a phone denseTable.ts drops what doesn't fit, Depth, Name,
+ * OVR and Snaps last).
+ */
+export function rosterTable(lines: readonly RosterLine[], o: { readonly snaps?: boolean; readonly sel: number; readonly label: string; readonly onRow: (i: number, e?: MouseEvent) => void; readonly guy?: string }): { readonly table: HTMLElement; readonly rows: readonly HTMLElement[] } {
+  const head = h("tr", {}, ...[["Pos", ""], ["Depth", ""], ["#", "num"], ["Name", ""], ["OVR", "num"], ...(o.snaps === true ? [["Snaps", "num"]] : []), ["SPD", "num base"], ["STR", "num base"], ["AGI", "num base"], ["AWR", "num base"], ["Skills", "skills"]].map(([c, cls]) => h("th", { scope: "col", class: cls as string }, c as string)));
   const body = h("tbody", {});
   const rows = lines.map((l, i) => {
     const r = l.p.ratings as Readonly<Record<string, number>>;
@@ -303,29 +420,17 @@ export function rosterTable(lines: readonly { readonly p: PlayerView; readonly d
       "tr",
       { id: `fr-${l.p.id}`, class: i === o.sel ? "sel" : "", "aria-selected": i === o.sel ? "true" : "false" },
       h("td", {}, l.p.position),
-      h("td", {}, l.depth),
-      h("td", { class: "num" }, l.p.number === null ? "" : String(l.p.number)),
-      h("td", { class: "name" }, shortName(l.p.name)),
+      h("td", { class: "depth" }, l.depth, l.yours === true ? h("span", { class: "guy-tag" }, " Your order") : null),
+      h("td", { class: "num jersey" }, l.p.number === null ? "" : String(l.p.number)),
+      h("td", { class: "name" }, shortName(l.p.name), l.p.id === o.guy ? h("span", { class: "guy-tag" }, " Your guy") : null),
       h("td", { class: "num" }, String(l.p.overall)),
+      o.snaps === true ? h("td", { class: "num" }, l.snaps ?? "") : null,
       ...BASE.map((k) => h("td", { class: "num base" }, String(r[k] ?? ""))),
       h("td", { class: "skills" }, l.skills),
     );
-    tr.addEventListener("click", () => o.onRow(i));
+    tr.addEventListener("click", (e) => o.onRow(i, e));
     body.append(tr);
     return tr;
   });
-  return { table: h("table", { class: "franchise-roster dense roster", "aria-label": o.label }, h("thead", {}, head), body), rows };
-}
-
-/** The franchise player card (card.panel's content): name, number, position, team, overall, every rating's bar with its value. No rating-rank line (Decision 13). */
-export function franchiseCard(p: PlayerView, team: FranchiseTeam | undefined, skills: readonly string[]): HTMLElement {
-  const r = p.ratings as Readonly<Record<string, number>>;
-  return h(
-    "div",
-    { class: "card franchise-card" },
-    team === undefined ? h("div", { class: "card-head" }, h("span", { class: "name" }, p.name)) : teamPlate(team.id, "card-head team-band", h("span", { class: "name" }, p.name), p.number === null ? null : h("span", { class: "mono num" }, `#${p.number}`), h("span", { class: "pos" }, p.position), h("span", { class: "team-word" }, team.nickname)),
-    h("p", {}, h("span", { class: "big-num" }, String(p.overall)), " ", h("span", { class: "note" }, "Overall")),
-    ...BASE.map((k) => bar(ratingLabel(k), r[k] ?? 0, (r[k] ?? 0) / 100)),
-    ...skills.map((k) => bar(ratingLabel(k), p.skills[k] ?? 0, (p.skills[k] ?? 0) / 100)),
-  );
+  return { table: h("table", { class: `franchise-roster dense roster${o.snaps === true ? " roster-snaps" : ""}`, "aria-label": o.label }, h("thead", {}, head), body), rows };
 }

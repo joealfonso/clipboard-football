@@ -12,7 +12,7 @@ import pytest
 from pipeline.caller.config import REPO
 from pipeline.game import actuals
 from pipeline.game import decisions as dec
-from pipeline.game import team_codes
+from pipeline.game import team_codes, team_colors, team_places
 
 CFG = json.loads((REPO / "data/game/config.json").read_text())
 
@@ -152,6 +152,41 @@ def test_the_codes_file_check_fails_on_a_missing_or_shared_code(tmp_path):
     assert team_codes.check_file(tmp_path / "shared.json", NAMES, None)
 
 
+COLORS = REPO / "data/teams/colors.json"
+# docs/specs/m2-team-colors.md, section 1: the nicknames of each slot, 0 (orange) to 7 (azure).
+COLOR_SLOTS = [
+    ["Lanterns", "Embers", "Foxes", "Prospectors", "Drovers"],
+    ["Comets", "Lumberjacks", "Rattlers", "Outriders", "Thunderbirds"],
+    ["Herons", "Mariners", "Anchors", "Pilots"],
+    ["Otters", "Lynx", "Quarrymen", "Avalanche", "Masons"],
+    ["Smelters", "Grizzlies", "Badgerhounds", "Mustangs"],
+    ["Sentinels", "Stags", "Coyotes", "Owls"],
+    ["Loons", "Cranes", "Cyclones", "Wranglers"],
+    ["Kingfishers", "Gales", "Stingrays", "Pelicans", "Ospreys"],
+]
+
+
+def test_team_colors_are_the_specs_slots_one_per_team():
+    # Team colors spec, TC1.
+    assert team_colors.check_file(COLORS, NAMES) == []
+    assert json.loads(COLORS.read_text())["colors"] == {n: slot for slot, names in enumerate(COLOR_SLOTS) for n in names}
+    assert team_colors.form_problems({"Lanterns": 0, "Ospreys": 7}, ["Lanterns", "Ospreys"]) == []
+
+
+@pytest.mark.parametrize("name, slot", [("Herons", None), ("Nobodies", 3), ("Herons", 8), ("Herons", -1), ("Herons", 1.5),
+                                        ("Herons", 2.0), ("Herons", "2"), ("Herons", True)])
+def test_the_colors_file_check_names_a_missing_or_unknown_team_and_a_bad_slot(tmp_path, name, slot):
+    data = json.loads(COLORS.read_text())
+    if slot is None:
+        del data["colors"][name]
+    else:
+        data["colors"][name] = slot
+    (tmp_path / "colors.json").write_text(json.dumps(data))
+    problems = team_colors.check_file(tmp_path / "colors.json", NAMES)
+    assert len(problems) == 1
+    assert name in problems[0]
+
+
 def test_team_codes_are_not_real_nfl_abbreviations(tmp_path):
     # The real abbreviations are local only (real_names.ABBREVIATIONS); CI skips this test. A local
     # list without ABBREVIATIONS fails it, so the code check can't be skipped by accident.
@@ -166,6 +201,43 @@ def test_team_codes_are_not_real_nfl_abbreviations(tmp_path):
     codes["codes"]["Lanterns"] = real.upper()
     (tmp_path / "codes.json").write_text(json.dumps(codes))
     assert team_codes.check_file(tmp_path / "codes.json", NAMES, real_names.ABBREVIATIONS)
+
+
+PLACES = REPO / "data/teams/places.json"
+
+
+def test_team_places_are_unique_non_empty_one_per_team(tmp_path):
+    places = json.loads(PLACES.read_text())["places"]
+    nicknames = [t["nickname"] for t in json.loads(NAMES.read_text())["teams"]]
+    assert team_places.check_file(PLACES, NAMES, None) == []
+    assert sorted(places) == sorted(nicknames)
+    assert len(places) == len({p.strip().lower() for p in places.values()})
+    assert team_places.form_problems({"Lanterns": ""}, ["Lanterns"])
+    assert team_places.form_problems({"Lanterns": "Boston", "Lynx": "boston"}, ["Lanterns", "Lynx"])
+    assert team_places.form_problems({"Lanterns": "Boston"}, ["Lanterns", "Lynx"])
+    assert team_places.form_problems({"Lanterns": "Boston", "Lynx": "Detroit"}, ["Lanterns"])
+    missing = json.loads(PLACES.read_text())
+    del missing["places"][nicknames[0]]
+    (tmp_path / "missing.json").write_text(json.dumps(missing))
+    assert team_places.check_file(tmp_path / "missing.json", NAMES, None)
+    shared = json.loads(PLACES.read_text())
+    shared["places"][nicknames[1]] = shared["places"][nicknames[0]]
+    (tmp_path / "shared.json").write_text(json.dumps(shared))
+    assert team_places.check_file(tmp_path / "shared.json", NAMES, None)
+
+
+def test_team_places_allow_real_cities_and_reject_real_nfl_nicknames(tmp_path):
+    real_names = pytest.importorskip("pipeline.game.real_names")
+    assert team_places.check_file(PLACES, NAMES, real_names.NICKNAMES) == []
+    plural = sorted(n for n in real_names.NICKNAMES if n.isalpha() and n.endswith("s"))[0]
+    city = sorted(real_names.CITIES)[0]
+    assert team_places.real_collisions({"Lanterns": city.title()}, real_names.NICKNAMES) == []
+    assert team_places.real_collisions({"Lanterns": plural.title()}, real_names.NICKNAMES)
+    assert team_places.real_collisions({"Lanterns": plural.title()[:-1]}, real_names.NICKNAMES)
+    bad = json.loads(PLACES.read_text())
+    bad["places"]["Lanterns"] = plural.title()
+    (tmp_path / "places.json").write_text(json.dumps(bad))
+    assert team_places.check_file(tmp_path / "places.json", NAMES, real_names.NICKNAMES)
 
 
 def test_kickoff_fouls_count_only_as_the_designed_kickoff_fouls():

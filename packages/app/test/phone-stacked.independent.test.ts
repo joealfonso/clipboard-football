@@ -1298,13 +1298,13 @@ describe("PH24: a tap on a mark opens the player card, pauses, and never covers 
     expect(t.paused()).toBe(1);
   });
 
-  it("the card's footer has Previous, Next and Back, each a 48 px button; Next and Previous page through the marks on the field, wrapping", () => {
+  it("the card's footer has Previous, Next and Close (docs/specs/m2-close-and-back.md), each a 48 px button; Next and Previous page through the marks on the field, wrapping", () => {
     const t = tapping(390, 660);
     t.markY(300);
     t.tap(100, 300);
     const foot = t.r.hh.call<FakeEl>("cardFooter");
     const [prev, next, back] = foot.querySelectorAll("button");
-    expect(foot.querySelectorAll("button").map((b) => b.textContent)).toEqual(["Previous", "Next", "Back"]);
+    expect(foot.querySelectorAll("button").map((b) => b.textContent)).toEqual(["Previous", "Next", "Close"]);
     next?.fire("click", { detail: 1 });
     expect(t.r.app["markCard"]).toBe("m2");
     next?.fire("click", { detail: 1 });
@@ -1756,7 +1756,8 @@ describe("gap ruling 7, R3 note line and the held off tile", () => {
     o.r.hh.call("renderNoteLine", box);
     const shown = nl.all().filter((e) => e.has("on")).map((e) => e.textContent);
     expect(shown).toHaveLength(1);
-    expect(shown[0]).toContain(o.description);
+    // An off Kick tile states the 4th down rule itself, so its note leaves that sentence out (ruled 2026-12-26).
+    expect(shown[0]).toContain(o.description.replace(/ Only on 4th down[^.]*\./, ""));
     if (o.reason !== "") expect(shown[0]).not.toContain(o.reason);
     // And no candidate of the line carries any off reason.
     if (o.reason !== "") for (const c of nl.querySelectorAll(".note-cand")) expect(c.textContent).not.toContain(o.reason);

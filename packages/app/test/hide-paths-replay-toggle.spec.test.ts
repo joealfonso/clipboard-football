@@ -794,9 +794,10 @@ describe("AC 14: persistence in this browser, not in the save or in Settings", (
     expect(pressed(m)).toBe("false");
   });
 
-  it("Settings is still six rows plus Back, with no Paths row, and the Settings object has no paths field", () => {
+  // Five since docs/specs/m2-auto-defense.md: animation speed and auto-advance moved to Game pace.
+  it("Settings is still its rows plus Back (five), with no Paths row, and the Settings object has no paths field", () => {
     const sc = settingsScreen({ textSize: 100, reducedMotion: "system", markLabels: "all", systemReduced: false });
-    expect(sc.rows).toHaveLength(7);
+    expect(sc.rows).toHaveLength(6);
     expect(sc.rows.map((r) => r.label)).not.toContain("Paths");
     expect(sc.rows.map((r) => r.label).join(" ")).not.toMatch(/path/i);
     expect(sc.rows[sc.rows.length - 1]?.key).toBe("Esc");

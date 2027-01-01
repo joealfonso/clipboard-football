@@ -394,7 +394,7 @@ describe("FUN30: the desktop Last play block, one form", () => {
 
 // ---- FUN31: type, from the stylesheet
 
-describe("FUN31: .result-short resolves to display 600, 22 px times the text scale, caps, chalk", () => {
+describe("FUN31: .result-short resolves to display 600, 22 px times the text scale, sentence case, chalk", () => {
   const env: Env = { width: 1280, height: 720 };
   const familyOf = (e: El, p: Env): string => substitute(e, declaredValue(e, "font-family", p) as string, p).replace(/[()]/g, "").replace(/\s+/g, " ").trim();
   /** The node's ancestry as the cascade's chain, under `html` carrying the text scale and any layout classes. */
@@ -430,12 +430,12 @@ describe("FUN31: .result-short resolves to display 600, 22 px times the text sca
       expect(fontSizePx(e, env)).toBeCloseTo(px, 6);
     });
 
-    it(`${name}: display face, weight 600, line height 1.1, uppercase, 0.02em, chalk`, () => {
+    it(`${name}: display face, weight 600, line height 1.1, sentence case, 0.02em, chalk`, () => {
       const e = chainOf(node, htmlClasses, 100, top);
       expect(familyOf(e, env)).toBe(FONT_DISPLAY.replace(/\s+/g, " ").trim());
       expect(declaredValue(e, "font-weight", env)).toBe("600");
       expect(Number(declaredValue(e, "line-height", env))).toBeCloseTo(1.1, 9);
-      expect(declaredValue(e, "text-transform", env)).toBe("uppercase");
+      expect(declaredValue(e, "text-transform", env) ?? "none").toBe("none");
       expect(declaredValue(e, "letter-spacing", env)).toBe("0.02em");
       expect(substitute(e, declaredValue(e, "color", env) as string, env).replace(/[()]/g, "").toLowerCase()).toBe(COLOR.chalk.toLowerCase());
     });

@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { TOUCH_CONTROLS } from "../src/ui/app";
+import { CONTROL_KEYS, TOUCH_CONTROLS } from "../src/ui/app";
 import { dropOrder, fitDenseTable } from "../src/ui/denseTable";
 import { faceoffBand, fitFaceoffBand, fitNameSize, lineScoreTable, nameCode, PHONE_FACEOFF } from "../src/ui/faceoff";
 import { boardBox, clipInk, diagramBox, diagramFit } from "../src/ui/clipboard";
@@ -301,14 +301,18 @@ describe("chunk 5 CSS: phones only, the house rules", () => {
 });
 
 describe("Controls' touch table", () => {
-  it("R20 c's ten lines, word for word, in the player's words (no strip, mark or tile), no em dash", () => {
+  it("R20 c's ten lines and Take over (docs/specs/m2-auto-defense.md), word for word, in the player's words (no strip, mark or tile), no em dash", () => {
     expect(TOUCH_CONTROLS).toEqual([
       ["Pick a row", "Tap it"],
       ["Preview a call", "Hold its row to see it on the field. Lift to call it, slide off to cancel"],
-      ["Go back", "Tap Back, or use your phone's back gesture or button"],
+      // Added by docs/specs/m3-calling-screen-playbook-and-routes.md, step 7.
+      ["Why", "Tap Why on the calling screen for the coordinator's reasons"],
+      // Worded by docs/specs/m2-close-and-back.md.
+      ["Go back", "Tap Close or Back, or use your phone's back gesture or button"],
       ["Pause", "Tap Menu at the top right"],
       ["Last play, details, replay", "Tap the Last play lines, or the Last play button at the top right"],
       ["Skip a play or change its speed", "Tap Skip or Speed at the bottom while the play runs"],
+      ["Take the defense back", "Tap Take over while their drive plays out"],
       ["Player card", "Tap a player on the field. Previous and Next, or a swipe on the card, page it"],
       ["Replay", "Play, step or jump with the buttons; drag or tap the bar; Paths at the top draws each player's path"],
       ["Game log", "Scroll it with a finger"],
@@ -349,15 +353,17 @@ describe("the App's chunk 5 screens", () => {
     return wrap;
   };
 
-  it("the box score's tabs are a wrapping strip on a phone: Back on its own line, the shown tab marked; a column of rows on desktop", () => {
+  it("the box score's tabs are a wrapping strip on a phone: Close in place of Back, the shown tab marked; a column of rows on desktop", () => {
     const r = phoneApp(390, 660);
     r.app["stack"] = [{ id: "game" }, { id: "box", tab: "Kicking" }];
     const rows = content(r).querySelector(".rows") as FakeEl;
     expect(rows.has("tab-strip")).toBe(true);
     const buttons = rows.querySelectorAll(".row");
-    expect(buttons).toHaveLength(6);
+    // docs/specs/m2-close-and-back.md: the five tabs, and no Back row.
+    expect(buttons).toHaveLength(5);
     expect(buttons.filter((b) => b.has("shown-tab")).map((b) => b.textContent)).toEqual([expect.stringContaining("Kicking")]);
-    expect(buttons.filter((b) => b.has("back-row")).map((b) => b.textContent)).toEqual([expect.stringContaining("Back")]);
+    expect(buttons.some((b) => b.textContent.includes("Back"))).toBe(false);
+    expect(content(r).querySelectorAll(".close-btn")).toHaveLength(1);
     const d = phoneApp(1280, 720);
     d.app["stack"] = [{ id: "game" }, { id: "box", tab: "Kicking" }];
     expect((content(d).querySelector(".rows") as FakeEl).has("tab-strip")).toBe(false);
@@ -385,6 +391,21 @@ describe("the App's chunk 5 screens", () => {
     expect(keys.hh.call<FakeEl[]>("screenBody", { id: "controls" }).map((e) => e.tagName)).toEqual(["table"]);
     const desk = phoneApp(1280, 720, "touch");
     expect(desk.hh.call<FakeEl[]>("screenBody", { id: "controls" }).map((e) => e.tagName)).toEqual(["table"]);
+  });
+
+  it("Controls lists the replay keys, P for Paths included, at the end of the key table in every form (replay toggle spec, criterion 19)", () => {
+    expect(CONTROL_KEYS.slice(-4).map(([k]) => k)).toEqual(["R", ", .", "< >", "P"]);
+    expect(CONTROL_KEYS.find(([k]) => k === "P")?.[1]).toMatch(/^Paths:/);
+    for (const [k, v] of CONTROL_KEYS) expect(`${k} ${v}`).not.toMatch(/\u2014/);
+    for (const [w, ht, mode] of [[390, 660, "touch"], [390, 660, "keys"], [1280, 720, "keys"]] as const) {
+      const r = phoneApp(w, ht, mode);
+      r.app["stack"] = [{ id: "controls" }];
+      const tables = r.hh.call<FakeEl[]>("screenBody", { id: "controls" }).filter((e) => e.tagName === "table");
+      const keys = tables[tables.length - 1] as FakeEl;
+      expect(keys.elements).toHaveLength(CONTROL_KEYS.length);
+      expect(keys.elements[keys.elements.length - 1]?.textContent).toContain("P");
+      expect(keys.elements[keys.elements.length - 1]?.textContent).toContain("Paths");
+    }
   });
 
   it("an open Controls screen follows an input mode flip (after the press), and only when its form changes", () => {

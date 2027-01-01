@@ -41,8 +41,8 @@ export const H_SEED = 7601;
 export const H_USER: TeamId = "T05";
 /** The user's chosen round 1 slot: a chosen slot is stored and must survive the save. */
 export const H_SLOT = 7;
-/** H5: the save after a full season, at most 2 MB (designed budget). Read as 2,000,000 bytes, the stricter reading. */
-export const H5_MAX_BYTES = 2_000_000;
+/** H5: the save after a full season, at most 5 MB (designed budget, raised from 2 MB by Joseph 2026-12-20). Read as 5,000,000 bytes, the stricter reading. */
+export const H5_MAX_BYTES = 5_000_000;
 /** Answers given to the user's game before it is saved in progress. */
 export const H_PARTIAL_ANSWERS = 40;
 /** Board places marked as targets: the top three, and twenty near the bottom, more than the user's ~12 auto-picks by pick 400 can take, so some stay undrafted. */

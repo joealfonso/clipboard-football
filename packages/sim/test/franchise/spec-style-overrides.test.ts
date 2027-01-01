@@ -14,6 +14,8 @@ describe("B15: a style's own evaluation range and slotNeed", () => {
   const parse = (edit: (ai: Json) => void): FranchiseData => {
     const raw = structuredClone(rawFiles());
     edit(raw.draftAi as Json);
+    // M6 B: office.json lists every draft style, so the fixture's own style goes there too.
+    ((raw.office as Json)["styles"] as Json)["own"] = {};
     return parseFranchiseData(raw, gameData());
   };
   const style = (ai: Json, own: Json): void => void ((ai["styles"] as Json)["own"] = { weight: 1, ...own });

@@ -1,7 +1,7 @@
 // Spec checks for F13, Pregame and Final in a franchise (docs/specs/m4-franchise-screens.md
 // revision 2: the screen table's F13 row, F7 row 1, Decision 14, settled O7, C1), beside
-// franchise-game.test.ts (whose App harness this file copies). Gaps filled: a quit game is simmed
-// from kickoff (the same result as simming it unplayed), Resume's note is the peek's, the quick-play
+// franchise-game.test.ts (whose App harness this file copies). Gaps filled: a game he hands over is
+// finished from where he stopped (Decision 14 as changed 2026-12-25), Resume's note is the peek's, the quick-play
 // save untouched, the caps with decision counts, one gold mark, Esc on Pregame starts nothing.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -126,6 +126,9 @@ function toHub(a: A): void {
   a.key("1");
   expect(a.top().id).toBe("draftRecap");
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -161,15 +164,29 @@ function ask(fs: FranchiseSession, last: { m: FromWorker | null }, req: Franchis
   return m.res;
 }
 
+/** Sim ahead's End of the game from this save: his game's result. */
+function endOfGame(save: FranchiseState, id: string): SeasonResult {
+  const last: { m: FromWorker | null } = { m: null };
+  const fs = new FranchiseSession(prepared, (m) => (last.m = structuredClone(m)));
+  ask(fs, last, { op: "load", save: structuredClone(save) });
+  let r = ask(fs, last, { op: "startUserGame" });
+  while (r.op === "userGame" && r.request !== null) r = ask(fs, last, { op: "autoAnswerUserGame", seq: r.request.seq, stretch: true });
+  if (r.op !== "userGame" || r.result?.gameId !== id) throw new Error("no result");
+  return r.result;
+}
+
+/** Long enough to read Finish it for me's question: a quicker second press is ignored (touch.rowGuardMs). */
+const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 350));
+
 describe("F13 screen table: choices and decisions", () => {
-  it("Pregame 4 choices with 1 decision (Start); on resume 5 choices with 2 decisions (Resume, Quit this game); Final 2 with none", () => {
+  it("Pregame 4 choices with 1 decision (Start); on resume 5 choices with 2 decisions (Resume, Finish it for me); Final 2 with none", () => {
     const fresh = S.pregameScreen({ resume: false, ready: true });
     const resume = S.pregameScreen({ resume: true, ready: true, resumeNote: "x" });
     const decisions = (m: S.ScreenModel): string[] => m.rows.filter((r) => r.key !== "Esc" && !/roster/i.test(r.label)).map((r) => r.label);
     expect(fresh.rows).toHaveLength(4);
     expect(decisions(fresh)).toEqual(["Start"]);
     expect(resume.rows).toHaveLength(5);
-    expect(decisions(resume)).toEqual(["Resume the game", "Quit this game"]);
+    expect(decisions(resume)).toEqual(["Resume the game", "Finish it for me"]);
     const fin = S.endScreen({ franchise: true });
     expect(fin.rows).toHaveLength(2);
     for (const m of [fresh, resume, fin]) {
@@ -218,7 +235,7 @@ describe("F13 in the App: gaps", () => {
     expect(a.model().rows[0]).toMatchObject({ label: "Resume the game", note });
   });
 
-  it("Decision 14: a game quit midway is simmed from kickoff: its result equals simming the unplayed game, never a continuation of the stopped one", async () => {
+  it("Decision 14 (changed 2026-12-25): a game he hands over goes on from where he stopped, never from kickoff", async () => {
     const a = gameApp();
     toHub(a);
     const before = structuredClone(a.fr().record.save);
@@ -228,12 +245,14 @@ describe("F13 in the App: gaps", () => {
     await a.settle();
     await play(a, 25);
     const stood = a.game()?.state?.score;
+    const left = structuredClone(a.fr().record.save);
     a.hh.call("openOverlay", { id: "pause" });
     a.key("7");
     a.key("1");
     a.key("4");
+    await pause();
     a.key("4");
-    expect(a.reqs("abandonUserGame")).toHaveLength(1);
+    expect(a.reqs("abandonUserGame")).toHaveLength(0);
     expect(a.top().id).toBe("hub");
     a.key("2");
     await a.settle();
@@ -247,9 +266,10 @@ describe("F13 in the App: gaps", () => {
     const r = ask(fs, last, { op: "simGame", gameId: mine });
     if (r.op !== "sim") throw new Error("sim");
     const fresh = r.played.find((x) => x.gameId === mine) as SeasonResult;
-    expect(simmed?.digest).toBe(fresh.digest);
-    expect(simmed?.score).toEqual(fresh.score);
-    expect(stood).toBeDefined();
+    expect(simmed?.digest).not.toBe(fresh.digest);
+    expect(simmed?.digest).toBe(endOfGame(left, mine).digest);
+    expect(simmed?.score.home).toBeGreaterThanOrEqual(stood?.home as number);
+    expect(simmed?.score.away).toBeGreaterThanOrEqual(stood?.away as number);
   });
 
   it("the franchise game never writes the quick-play save or its time (the harness's persist throws; localStorage's quick-save time is untouched)", async () => {
@@ -282,10 +302,9 @@ function reload(a: A): A {
 }
 
 describe("re-check: quit after a reload, restart, the F11 hold under Settings, the bracket's champion, Final's Esc", () => {
-  it("Decision 14 after a reload: quit there, the game is simmed from kickoff, Play is off and stays off after another reload", async () => {
+  it("Decision 14 after a reload: finished for him there, from where he stopped, Play is off and stays off after another reload", async () => {
     const a = gameApp();
     toHub(a);
-    const before = structuredClone(a.fr().record.save);
     const mine = a.fr().season.view.userGame?.gameId as string;
     a.key("1");
     a.key("1");
@@ -293,23 +312,19 @@ describe("re-check: quit after a reload, restart, the F11 hold under Settings, t
     await play(a, 10);
     a.hh.call("openOverlay", { id: "pause" });
     a.key("7");
+    const left = structuredClone(a.fr().record.save);
     const b = reload(a);
     b.key("1");
     expect(b.top().id).toBe("pregame");
     b.key("4");
+    await pause();
     b.key("4");
     await b.settle();
     expect(b.top().id).toBe("hub");
     expect(b.model().rows[0]).toMatchObject({ on: false, reason: "your game is final" });
     const stored = b.fr().record.save;
     expect(stored.userGameInProgress ?? null).toBeNull();
-    // From kickoff: the result equals simming the game from the save before it was started.
-    const last: { m: FromWorker | null } = { m: null };
-    const fs = new FranchiseSession(prepared, (m) => (last.m = structuredClone(m)));
-    ask(fs, last, { op: "load", save: before });
-    const r = ask(fs, last, { op: "simGame", gameId: mine });
-    if (r.op !== "sim") throw new Error("sim");
-    expect(stored.season.results.find((x) => x.gameId === mine)?.digest).toBe(r.played.find((x) => x.gameId === mine)?.digest);
+    expect(stored.season.results.find((x) => x.gameId === mine)?.digest).toBe(endOfGame(left, mine).digest);
     const c = reload(b);
     expect(c.model().rows[0]).toMatchObject({ on: false, reason: "your game is final" });
     c.key("1");

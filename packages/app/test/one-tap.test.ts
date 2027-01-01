@@ -101,7 +101,7 @@ describe("a touch's compatibility mouse events hover nothing (Decision 6)", () =
     a.win.dispatch(a.root.markCard, "pointerup", { pointerType: "touch", clientX: 100, clientY: 20 });
     leave();
     expect(a.card()).toBe("two");
-    a.button("Back").fire("click", { detail: 1 });
+    a.button("Close").fire("click", { detail: 1 });
     expect(a.card()).toBeNull();
   });
 

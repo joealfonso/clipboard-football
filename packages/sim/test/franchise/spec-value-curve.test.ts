@@ -15,12 +15,12 @@ import type { Position } from "./spec-support";
 // A curve with a flat start, a steep middle and a near-flat top, so a wrong segment shows up.
 const BENT = [[0, 0], [40, 8], [60, 48], [99, 50]] as const;
 // The shipped K and P curve, copied from data/franchise/draft-ai.json and checked against it below.
-const SHIPPED = [[0, 0], [70, 26], [89, 38], [90, 46], [99, 49]] as const;
+const SHIPPED = [[0, 0], [70, 38], [89, 51], [90, 58], [99, 61]] as const;
 
 describe("the curve is straight lines between its points", () => {
   // Hand values. BENT: 20 is halfway along 0..40 (0 to 8), 50 halfway along 40..60 (8 to 48), 55 three
-  // quarters, 80 is 20/39 of the way along 60..99 (48 to 50). SHIPPED: 35 is half of 0..70 (13),
-  // 80 is 10/19 along 70..89 (26 + 12 x 10/19), 93 is a third along 90..99 (46 + 1).
+  // quarters, 80 is 20/39 of the way along 60..99 (48 to 50). SHIPPED: 35 is half of 0..70 (19),
+  // 80 is 10/19 along 70..89 (38 + 13 x 10/19), 93 is a third along 90..99 (58 + 1).
   const cases: [readonly (readonly [number, number])[], number, number][] = [
     [BENT, 0, 0],
     [BENT, 20, 4],
@@ -30,13 +30,13 @@ describe("the curve is straight lines between its points", () => {
     [BENT, 60, 48],
     [BENT, 80, 48 + 40 / 39],
     [BENT, 99, 50],
-    [SHIPPED, 35, 13],
-    [SHIPPED, 70, 26],
-    [SHIPPED, 80, 26 + 120 / 19],
-    [SHIPPED, 89, 38],
-    [SHIPPED, 90, 46],
-    [SHIPPED, 93, 47],
-    [SHIPPED, 99, 49],
+    [SHIPPED, 35, 19],
+    [SHIPPED, 70, 38],
+    [SHIPPED, 80, 38 + 130 / 19],
+    [SHIPPED, 89, 51],
+    [SHIPPED, 90, 58],
+    [SHIPPED, 93, 59],
+    [SHIPPED, 99, 61],
   ];
   it.each(cases)("curve %j at %i is %d", (points, overall, want) => {
     expect(specCurve(points, overall)).toBeCloseTo(want, 10);

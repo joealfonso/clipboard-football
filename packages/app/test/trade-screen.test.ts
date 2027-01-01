@@ -4,7 +4,7 @@
 // (the worker's side, in Node), with FR18's trade log.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { FranchiseState, TeamSummary, TradeAnswer, TradeOffer } from "@clipboard-football/shared";
+import type { FranchiseState, OpinionTradePreview, TeamSummary, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
 import { loadFranchise } from "../../../scripts/franchise/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
 import type { FranchiseReply, FranchiseRequest, FromWorker, LeagueFacts, SeasonView, ToWorker } from "../src/engine/protocol";
@@ -14,6 +14,7 @@ import { parseMotion } from "../src/ui/templates";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as T from "../src/ui/trade";
+import { declaredValue, el, htmlFor, lengthPx } from "./css-cascade";
 import { FakeEl, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
 
@@ -76,7 +77,7 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
     expect(T.tradeClosedReason(closed("deadlinePassed"), "regularSeason", AFTER)).toBe(`trading closed after week ${AFTER}`);
     expect(T.tradeClosedReason(closed("postseason"), "playoffs", AFTER)).toBe("closed for the playoffs");
     expect(T.tradeClosedReason(closed("postseason"), "complete", AFTER)).toBe("the season is complete");
-    expect(T.tradeClosedReason({ code: "gameInProgress", gameId: "g" }, "regularSeason", AFTER)).toBe("finish or quit your game first");
+    expect(T.tradeClosedReason({ code: "gameInProgress", gameId: "g" }, "regularSeason", AFTER)).toBe("finish your game first");
     expect(T.tradeOpenNote(9)).toBe("Open until after week 9");
     expect(T.tradeHeaderLine({ tradeClosed: null, phase: "regularSeason", afterWeek: 9 })).toBe("Trading closes after week 9");
     expect(T.tradeHeaderLine({ tradeClosed: closed("postseason"), phase: "playoffs", afterWeek: 9 })).toBe("Closed for the playoffs.");
@@ -161,10 +162,10 @@ describe("trade.ts: the window's words, the offer and the answer sentences", () 
   });
 });
 
-describe("motion.json version 9: the trade meter's scale", () => {
+describe("motion.json (the trade block came at version 9; 10 added the speed steps): the trade meter's scale", () => {
   it("trade.meterMax is 20, required, and refused missing, not a number, 0 or less", () => {
     const raw = JSON.parse(readFileSync(join(import.meta.dirname, "../../../data/ui/motion.json"), "utf8")) as Record<string, unknown>;
-    expect(raw["version"]).toBe(9);
+    expect(raw["version"]).toBe(10);
     expect(parseMotion(raw).trade.meterMax).toBe(20);
     const without = { ...raw };
     delete without["trade"];
@@ -179,7 +180,7 @@ describe("screen models: the hub's Trades row and F10 under the caps", () => {
       S.hubScreen({ state, playoffs: false, trades: { open: true, note: T.tradeOpenNote(AFTER) } }),
       S.hubScreen({ state, playoffs: true, trades: { open: false, reason: "closed for the playoffs" } }),
     ]);
-    const trades = [null, "Add players from each roster.", "Finish this week's games first.", `Trading closed after week ${AFTER}.`, "Closed for the playoffs.", "The season is complete.", "Finish or quit your game first."].map((off) => S.tradeScreen({ partner: "Comets", unit: "Offense", proposeOff: off }));
+    const trades = [null, "Add players from each roster.", "Finish this week's games first.", `Trading closed after week ${AFTER}.`, "Closed for the playoffs.", "The season is complete.", "Finish your game first."].map((off) => S.tradeScreen({ partner: "Comets", unit: "Offense", proposeOff: off }));
     const models = [...hubs, ...trades, S.tradePartnerScreen({ empty: false }), S.tradePartnerScreen({ empty: true })];
     const saves = new Set(["hubPlay", "hubSim", "tradePropose"]);
     for (const m of models) {
@@ -261,6 +262,9 @@ function toHub(a: ReturnType<typeof seasonApp>): void {
   a.key("1");
   expect(a.top().id).toBe("draftRecap");
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -338,7 +342,8 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
 
   it("F7: Trades is row 5, open until after the deadline week; 5 opens the screen with the partner list first", () => {
     const rows = a.model().rows;
-    expect(rows.map((r) => r.key)).toEqual(["1", "2", "3", "4", "5", "Esc"]);
+    // Row 6 is your guy (docs/specs/m5-your-guy-design.md, Screens 2).
+    expect(rows.map((r) => r.key)).toEqual(["1", "2", "3", "4", "5", "6", "Esc"]);
     expect(rows[4]).toMatchObject({ label: "Trades", on: true, note: `Open until after week ${AFTER}` });
     const before = a.reqs("teamSummary").length;
     a.key("5");
@@ -399,7 +404,7 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
     expect(text).toContain("Change in roster value");
     expect(text).toContain(T.gapText(preview.values?.user.gap as number));
     // Revision 3: the partner's side is a word (FR27).
-    expect(text).toContain(T.partnerWord(preview.values?.partner.gap as number));
+    expect(text).toContain(T.partnerWord(preview.values?.partner?.gap as number));
     expect(text).not.toMatch(/say no|accept\./);
     expect(text).toMatch(/After the trade, you: /);
     expect(text).toMatch(/After the trade, they: /);
@@ -411,7 +416,7 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
     expect(t.offer.get).toEqual(no.get);
     expect(a.frameText()).not.toMatch(/After the trade, you: /);
     const offers = readLog()?.trades?.filter((e) => e.event === "offer") ?? [];
-    expect(offers.at(-1)).toMatchObject({ answer: "valueTooLow", partner: no.partner, give: 1, get: 1, userGap: preview.values?.user.gap, partnerGap: preview.values?.partner.gap, meterWord: T.partnerWord(preview.values?.partner.gap as number) });
+    expect(offers.at(-1)).toMatchObject({ answer: "valueTooLow", partner: no.partner, give: 1, get: 1, userGap: preview.values?.user.gap, partnerGap: preview.values?.partner?.gap, meterWord: T.partnerWord(preview.values?.partner?.gap as number) });
     // Changing the offer: the answer goes, the change is FR18's next step after the no.
     highlight(a, t, "user", no.give[0] as string);
     a.key("Enter");
@@ -455,7 +460,7 @@ describe("the App: the hub's Trades row, the partner list, an offer, a no and a 
       [{ code: "windowClosed", reason: "deadlinePassed", openWeek: AFTER + 1, afterWeek: AFTER }, "regularSeason", `trading closed after week ${AFTER}`],
       [{ code: "windowClosed", reason: "postseason", openWeek: null, afterWeek: AFTER }, "playoffs", "closed for the playoffs"],
       [{ code: "windowClosed", reason: "postseason", openWeek: null, afterWeek: AFTER }, "complete", "the season is complete"],
-      [{ code: "gameInProgress", gameId: "g" }, "regularSeason", "finish or quit your game first"],
+      [{ code: "gameInProgress", gameId: "g" }, "regularSeason", "finish your game first"],
     ];
     for (const [closed, phase, words] of cases) {
       s.view = { ...open, tradeClosed: closed, phase };
@@ -517,6 +522,7 @@ describe("the Propose lock and the answer always handled (review fix round)", ()
     const sums = a.reqs("teamSummary").length;
     const leagues = a.reqs("leagueSummaries").length;
     a.pump();
+    expect(a.hh.app["status"]).toBe("");
     expect(a.reqs("save").length).toBe(saves + 1);
     expect(a.reqs("teamSummary").slice(sums).map((r) => (r as { teamId: string }).teamId).sort()).toEqual([user, yes.partner].sort());
     expect(a.reqs("leagueSummaries").length).toBe(leagues + 1);
@@ -651,5 +657,288 @@ describe("F10: the selected line is revealed on a cursor key and the first reply
     a.pump();
     expect(due.length).toBeGreaterThan(0);
     expect(due.every((d) => !d)).toBe(true);
+  });
+});
+
+describe("a preview with opinions on, whose partner's value is null", () => {
+  it("has no meter, and the logged offer has the user's gap only", () => {
+    store.clear();
+    const a = seasonApp();
+    toHub(a);
+    const w = session();
+    w.ask({ op: "load", save: structuredClone(a.fr().record.save) });
+    a.key("5");
+    const no = findOffer(w.ask, (a.fr()["stored"] as { team: { id: string } }).team.id, "valueTooLow") as TradeOffer;
+    const t = build(a, no);
+    const shown = t.preview as TradePreview & { readonly values: NonNullable<TradePreview["values"]> };
+    const hidden: OpinionTradePreview = { ...shown, values: { user: shown.values.user, partner: null } };
+    expect(T.meterValues(shown)).not.toBeNull();
+    expect(T.meterValues(hidden)).toBeNull();
+    t.preview = hidden;
+    expect(a.frameText()).not.toBe("");
+    a.key(" ");
+    expect(a.reqs("proposeTrade")).toHaveLength(1);
+    const logged = readLog()?.trades?.filter((e) => e.event === "offer").at(-1);
+    expect(logged).toMatchObject({ partner: no.partner, userGap: shown.values.user.gap });
+    expect(logged).not.toHaveProperty("partnerGap");
+    expect(logged).not.toHaveProperty("meterWord");
+  });
+});
+
+describe("F10: a picked row stays put while the offer above it changes", () => {
+  /** On F10 with a partner chosen by the keyboard. */
+  function onTrade(): ReturnType<typeof seasonApp> {
+    store.clear();
+    const a = seasonApp();
+    toHub(a);
+    a.key("5");
+    a.key("Enter");
+    expect(a.top().id).toBe("trade");
+    return a;
+  }
+
+  const HEAD = 100;
+  const ROW = 44;
+  const LEGEND = 100;
+  /** Renders for real into a menu 600 px tall whose offer grows by `grow` per player and again with the preview. */
+  function live(grow: number) {
+    const a = onTrade();
+    const t = a.top()["t"] as Front & { hold?: unknown };
+    const menu = (a.app as unknown as { root: { menu: FakeEl } }).root.menu;
+    menu.clientHeight = 600;
+    const lay = (): void => {
+      const frame = menu.elements[0] as FakeEl;
+      const n = t.offer.give.length + t.offer.get.length;
+      const above = HEAD + n * grow + (t.preview == null ? 0 : grow);
+      const place = (e: FakeEl, y: () => number, height: number): void =>
+        void Object.assign(e, { offsetHeight: height, getBoundingClientRect: () => ({ left: 0, right: 0, width: 0, top: y(), bottom: y() + height, height }) });
+      frame.querySelectorAll(".trade-scroll").forEach((s) =>
+        s.querySelectorAll("tbody tr").forEach((r, i) => {
+          place(r, () => above + i * ROW - menu.scrollTop, ROW);
+          // The list has no scroll of its own.
+          Object.assign(r, { offsetTop: i * ROW });
+          s.clientHeight = 1e6;
+        }),
+      );
+      const legend = frame.querySelector(".key-legend") as FakeEl;
+      legend.style["position"] = "sticky";
+      place(legend, () => 500, LEGEND);
+    };
+    const render = (): void => {
+      a.hh.call("captureTradeScroll");
+      menu.replaceChildren(a.hh.call<FakeEl>("menuFrame"));
+      lay();
+      a.hh.call("revealHighlight");
+      a.hh.call("placeTradeScroll");
+      a.hh.call("revealTradeLine");
+    };
+    Object.assign(a.app, { render });
+    render();
+    const row = (i: number): FakeEl => menu.querySelectorAll(".trade-scroll")[0]?.querySelectorAll("tbody tr")[i] as FakeEl;
+    const topOf = (i: number): number => row(i).getBoundingClientRect().top;
+    const click = (i: number, at = 0): void => row(i).fire("click", { clientX: 50, clientY: topOf(i) + 10, timeStamp: at });
+    return { a, t, menu, row, topOf, click };
+  }
+
+  it("a pick holds its row through its own redraw and the preview's, and a later data reply's", () => {
+    const s = live(60);
+    const was = s.topOf(4);
+    s.click(4);
+    expect(s.t.offer.give).toHaveLength(1);
+    expect(s.topOf(4)).toBe(was);
+    s.a.pump();
+    expect(s.t.preview).toBeTruthy();
+    expect(s.topOf(4)).toBe(was);
+    expect(s.menu.scrollTop).toBe(120);
+  });
+
+  it("never under the pinned legend: a row the legend half covered comes clear of it", () => {
+    const s = live(60);
+    // Row 9 runs from 496 to 540 and the legend starts at 500.
+    s.click(9);
+    s.a.pump();
+    expect(s.topOf(9) + ROW).toBeLessThanOrEqual(500);
+    expect(s.topOf(9) + ROW).toBeGreaterThan(498);
+  });
+
+  it("a scroll by the player ends the hold: the preview's reply leaves the page where he put it", () => {
+    const s = live(60);
+    s.click(4);
+    s.menu.scrollTop = 900;
+    s.a.pump();
+    expect(s.t.preview).toBeTruthy();
+    expect(s.menu.scrollTop).toBe(900);
+    expect(s.t.hold).toBeUndefined();
+  });
+
+  it("a cursor key, the other side and the unit end the hold", () => {
+    for (const k of ["ArrowDown", "Enter", "Tab", "u"]) {
+      const s = live(60);
+      s.click(4);
+      s.a.pump();
+      expect(s.t.hold).toBeDefined();
+      (s.a.app as unknown as { onKey: (e: unknown) => void }).onKey({ key: k, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
+      expect(s.t.hold, k).toBeUndefined();
+    }
+  });
+
+  it("the second click of a double click lands on the same player even where his row could not be held", () => {
+    const s = live(60);
+    const id = s.row(2).getAttribute("id");
+    const y = s.topOf(2) + 10;
+    s.click(2, 1000);
+    expect(s.t.offer.give).toHaveLength(1);
+    // Another row is under the same point 200 ms later: he is the one taken out, and no one is added.
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1200 });
+    expect(s.t.offer.give).toEqual([]);
+    expect(s.row(2).getAttribute("id")).toBe(id);
+    // A click later, or somewhere else, is its own pick.
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 2000 });
+    s.row(4).fire("click", { clientX: 50, clientY: y + 44, timeStamp: 2100 });
+    expect(s.t.offer.give).toHaveLength(2);
+  });
+
+  it("a scroll by the player between two quick clicks ends the double click guard, in the page or the roster's own list; the app's own scroll does not", () => {
+    for (const where of ["page", "list"] as const) {
+      const s = live(60);
+      const y = s.topOf(2) + 10;
+      const [a, b] = [s.row(2), s.row(3)].map((r) => (r.getAttribute("id") as string).replace("tr-user-", ""));
+      s.click(2, 1000);
+      if (where === "page") s.menu.scrollTop += ROW;
+      else (s.menu.querySelector(".trade-scroll") as FakeEl).scrollTop += ROW;
+      s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1180 });
+      expect(s.t.offer.give, where).toEqual([a, b]);
+    }
+    // The hold's own scroll (60 px, for the grown offer) sits between these two clicks.
+    const s = live(60);
+    const y = s.topOf(2) + 10;
+    s.click(2, 1000);
+    expect(s.menu.scrollTop).toBe(60);
+    s.row(3).fire("click", { clientX: 50, clientY: y, timeStamp: 1180 });
+    expect(s.t.offer.give).toEqual([]);
+  });
+
+  it("the legend's Add or remove after a hand scroll still reveals its line when the preview replies", () => {
+    const s = live(60);
+    s.click(4);
+    s.a.pump();
+    s.menu.scrollTop = 900;
+    s.a.hh.call("pick", "Enter");
+    s.click(3, 5000);
+    s.a.pump();
+    s.menu.scrollTop = 900;
+    s.a.hh.call("pick", "Enter");
+    // The redraw's own reveal is behind us; the reply's is still owed.
+    expect(s.t.hold).toBeUndefined();
+    expect((s.a.app as unknown as { tradeAwaitReply: boolean }).tradeAwaitReply).toBe(true);
+    s.a.pump();
+    expect(s.topOf(3)).toBeGreaterThanOrEqual(0);
+    expect(s.topOf(3) + ROW).toBeLessThanOrEqual(500);
+  });
+
+  it("on a phone the answer to Propose ends the hold: the replies after it leave the page on the answer", () => {
+    const s = live(60);
+    s.click(4);
+    s.a.pump();
+    expect(s.t.hold).toBeDefined();
+    Object.assign(s.a.app, { tradeAnswerDue: true });
+    s.a.hh.call("revealTradeAnswer");
+    expect(s.t.hold).toBeUndefined();
+  });
+
+  describe("on a phone the status shows without scrolling to the roster's end", () => {
+    const words = (s: ReturnType<typeof live>): FakeEl => s.menu.querySelector(".status") as FakeEl;
+    /** The screen on a phone at a text size, the status written into each redraw as renderMenu does. */
+    function phone(textSize: number, stacked = true) {
+      const s = live(60);
+      Reflect.deleteProperty(s.a.app, "renderStatus");
+      const app = s.a.app as unknown as { render: () => void; renderStatus: () => void; settings: Record<string, unknown> };
+      const base = app.render;
+      Object.assign(s.a.app, {
+        phone: () => true,
+        stacked: () => stacked,
+        settings: { ...app.settings, textSize },
+        render: () => {
+          base();
+          app.renderStatus();
+        },
+      });
+      app.render();
+      return s;
+    }
+
+    it("a fourth pick says why, first in the keys' bar, and it is the one live region", () => {
+      for (const [size, stacked] of [[100, true], [125, true], [100, false], [125, false]] as const) {
+        const s = phone(size, stacked);
+        const bar = (): FakeEl => s.menu.querySelector(".key-legend") as FakeEl;
+        expect(bar().elements[0]).toBe(words(s));
+        for (const i of [1, 2, 3, 4]) {
+          s.click(i, i * 1000);
+          s.a.pump();
+        }
+        expect(s.t.offer.give).toHaveLength(3);
+        expect(words(s).textContent).toBe("At most 3 players a side.");
+        expect(bar().elements[0]).toBe(words(s));
+        expect(s.menu.all().filter((e) => e.getAttribute("role") === "status")).toHaveLength(1);
+      }
+    });
+
+    it("at 150% text and up, upright and sideways, where the bar follows the roster, the status is the screen's own and pins alone", () => {
+      const css = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8");
+      for (const [size, scale, stacked] of [[150, "1.5", true], [200, "2", true], [150, "1.5", false], [200, "2", false]] as const) {
+        const s = phone(size, stacked);
+        const frame = s.menu.querySelector(".trade-frame") as FakeEl;
+        expect(frame.has("lineups")).toBe(true);
+        expect(words(s).parentElement).toBe(frame);
+        const at = css.indexOf(`html.layout-stacked[style*="--text-scale: ${scale}"] .menu-frame.trade-frame.lineups > .status:not(:empty)`);
+        expect(at).toBeGreaterThan(0);
+        const rule = css.slice(css.indexOf("{", at), css.indexOf("}", at));
+        for (const d of ["position: sticky;", "bottom: 0;", "background: var(--bg);"]) expect(rule).toContain(d);
+      }
+    });
+
+    it("a picked row at the bottom comes clear of the status that pins alone", () => {
+      const s = phone(150);
+      const LINE = 48;
+      const base = (s.a.app as unknown as { render: () => void }).render;
+      // The legend follows the roster here; the status, with words, covers the window's last 48 px.
+      const lay = (): void => {
+        (s.menu.querySelector(".key-legend") as FakeEl).style["position"] = "static";
+        const st = words(s);
+        st.style["position"] = "sticky";
+        Object.assign(st, { offsetHeight: LINE, getBoundingClientRect: () => ({ left: 0, right: 0, width: 0, top: 600 - LINE, bottom: 600, height: LINE }) });
+      };
+      const reveal = (s.a.app as unknown as { revealTradeLine: () => void }).revealTradeLine;
+      Object.assign(s.a.app, {
+        render: base,
+        revealTradeLine: () => {
+          lay();
+          reveal.call(s.a.app);
+        },
+      });
+      s.click(10);
+      s.a.pump();
+      expect(s.topOf(10) + ROW).toBeLessThanOrEqual(600 - LINE);
+      expect(s.topOf(10) + ROW).toBeGreaterThan(600 - LINE - 2);
+    });
+
+    it("the bar holds the line's height with no words, so the keys never move; an older franchise's too", () => {
+      const env = { width: 390, height: 844 };
+      for (const extra of [[], ["lineups"]]) {
+        const menu = el("div", ["main-menu"], el("body", [], htmlFor("stacked", 100, ["input-touch"])));
+        const bar = el("div", ["draft-legend", "key-legend"], el("div", ["menu-frame", "dashboard", "trade-frame", ...extra], menu));
+        expect(declaredValue(bar, "position", env)).toBe("sticky");
+        const line = el("p", ["status"], bar, undefined, { role: "status" });
+        expect(lengthPx(line, "min-height", env)).toBe(21);
+        expect(declaredValue(line, "color", env)).toBe("var(--chalk)");
+      }
+    });
+
+    it("on a desktop window the status stays between the rosters and the keys", () => {
+      const s = live(60);
+      const kids = (s.menu.querySelector(".trade-frame") as FakeEl).elements.map((e) => e.classes);
+      expect(kids.findIndex((k) => k.includes("status"))).toBe(kids.findIndex((k) => k.includes("trade-sheet")) + 1);
+      expect(kids.findIndex((k) => k.includes("key-legend"))).toBe(kids.length - 1);
+    });
   });
 });

@@ -208,7 +208,8 @@ describe("screen models: the caps (FR1) for slice 3", () => {
     expect(S.hubScreen({ state: "game", playoffs: false }).rows.map((r) => r.label)).toEqual(["Play this game", "Sim this week", "Roster", "League", "Franchise menu"]);
     expect(S.hubScreen({ state: "ownFinal", playoffs: false }).rows[1]?.label).toBe("Sim the rest of the week");
     expect(S.hubScreen({ state: "bye", playoffs: false }).rows[0]?.reason).toBe("no game this week");
-    expect(S.hubScreen({ state: "inProgress", playoffs: false }).rows[1]?.reason).toBe("finish or quit your game first");
+    expect(S.hubScreen({ state: "inProgress", playoffs: false }).rows[1]).toMatchObject({ on: true, label: "Sim the rest of the week", note: "your game goes on from where you stopped" });
+    expect(S.hubScreen({ state: "inProgress", playoffs: true }).rows[1]?.label).toBe("Sim the rest of the round");
     expect(S.hubScreen({ state: "out", playoffs: true }).rows[1]?.label).toBe("Sim the round");
     expect(S.hubScreen({ state: "complete", playoffs: false }).rows.slice(0, 2).every((r) => !r.on && r.reason === "the season is complete")).toBe(true);
     // Slice 3 has no Trades row.
@@ -286,11 +287,14 @@ describe("the App: recap, hub, week results, league, champion", () => {
     toRecap(a);
     expect(a.model().rows.map((r) => `${r.key} ${r.label}`)).toEqual(["1 Start the season", "2 Roster", "3 League", "Esc Franchise menu"]);
     a.key("1");
+    // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+    expect(a.top().id).toBe("pickGuy");
+    a.key("Escape");
     expect(a.top().id).toBe("hub");
     expect(a.reqs("seasonView").length).toBeGreaterThan(0);
     const rows = a.model().rows;
     // Slice 4: the Trades row, open until the deadline (W1).
-    expect(rows.map((r) => r.label)).toEqual(["Play this game", "Sim this week", "Roster", "League", "Trades", "Franchise menu"]);
+    expect(rows.map((r) => r.label)).toEqual(["Play this game", "Sim this week", "Roster", "League", "Trades", "Pick your guy", "Franchise menu"]);
     expect(rows[4]?.note).toBe(`Open until after week ${(a.fr()["season"] as { view: SeasonView }).view.afterWeek}`);
     expect(rows[1]?.on).toBe(true);
     // F13 built: Play this game is on in week 1, and the hub opens on its first row that is on.
@@ -302,7 +306,7 @@ describe("the App: recap, hub, week results, league, champion", () => {
     expect(text).toMatch(/If the season ended today: /);
     a.key("Escape");
     expect(a.top().id).toBe("franchiseMenu");
-    expect(a.model().rows.map((r) => r.label)).toEqual(["Settings", "Controls", "Save and exit to main menu", "Back"]);
+    expect(a.model().rows.map((r) => r.label)).toEqual(["Settings", "Controls", "Save and exit to main menu", "Back up to a file", "Back"]);
     expect(a.model().lines).toEqual(["Seed 2026."]);
     a.key("Escape");
     expect(a.top().id).toBe("hub");
@@ -317,6 +321,9 @@ describe("the App: recap, hub, week results, league, champion", () => {
     const a = seasonApp();
     toRecap(a);
     a.key("1");
+    // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+    expect(a.top().id).toBe("pickGuy");
+    a.key("Escape");
     const season = (): { view: SeasonView } => a.fr()["season"] as { view: SeasonView };
     const v = season().view;
     const user = v.userGame?.gameId;
@@ -351,6 +358,9 @@ describe("the App: recap, hub, week results, league, champion", () => {
     const a = seasonApp();
     toRecap(a);
     a.key("1");
+    // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+    expect(a.top().id).toBe("pickGuy");
+    a.key("Escape");
     // Press Sim without answering the worker: the first simGame is out, the rest wait.
     a.hh.call("onKey", { key: "2", repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => undefined });
     expect(a.top().id).toBe("weekResults");
@@ -369,6 +379,9 @@ describe("the App: recap, hub, week results, league, champion", () => {
     const a = seasonApp();
     toRecap(a);
     a.key("1");
+    // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+    expect(a.top().id).toBe("pickGuy");
+    a.key("Escape");
     a.key("4");
     expect(a.top().id).toBe("league");
     expect(a.top()["tab"]).toBe(0);
@@ -408,6 +421,9 @@ describe("the App: recap, hub, week results, league, champion", () => {
     const a = seasonApp();
     toRecap(a);
     a.key("1");
+    // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+    expect(a.top().id).toBe("pickGuy");
+    a.key("Escape");
     for (let n = 0; n < 40 && a.top().id === "hub"; n++) {
       const sim = a.model().rows.find((r) => r.action === "hubSim");
       if (sim === undefined || !sim.on) break;

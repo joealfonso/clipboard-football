@@ -94,5 +94,57 @@
         "]"
       ]
     }
+  },
+  {
+    "file": "test/live/live-m3.heavy.test.ts",
+    "name": "the in-sample replay against the pre-registered tolerances 3.5 tail and variance outcomes are not clustered near the mean: the binned distance is within the tolerance",
+    "reason": "Live sim spike milestone 3: binnedTv 0.0617 against the pre-registered 0.03 after one mechanism attempt (the second level stagger) and one re-tune; every other in-sample gate passes",
+    "since": "2026-12-19",
+    "decision": "docs/DECISIONS.md, \"Milestone 3: binnedTv miss accepted, Joseph 2026-12-19, after one mechanism attempt\"",
+    "expect": {
+      "message": "binnedTv: predicted 0.06166041410799889 actual 0 gap 0.06166041410799889 tolerance 0.03 (miss): expected 'miss' to be 'pass' // Object.is equality",
+      "actualLines": [
+        "miss"
+      ]
+    }
+  },
+  {
+    "file": "test/recommend/scored.heavy.test.ts",
+    "name": "the scored run G2 passes",
+    "reason": "G2 is +4.13 points a game against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md), rerun with quarterbacks' deep balls in the game; its first scored run was +3.15. Nothing was tuned (G8). Joseph, 2026-12-26: leave the advice as is; 2026-12-27, of +4.13: accept it",
+    "since": "2026-12-26",
+    "decision": "docs/DECISIONS.md, \"The recommender's first scored run\"",
+    "expect": {
+      "message": "The recommendation bot's margin minus the average bot's is +4.13 (standard error 0.44) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
+      "actualLines": [
+        "false"
+      ]
+    }
+  },
+  {
+    "file": "test/recommend/styled.heavy.test.ts",
+    "name": "the styles' measurements H3 passes",
+    "reason": "H3: with coach styles on, the share of games decided by 22 or more newly misses its tolerance by 0.42 points (docs/RECOMMEND_REPORT.md). Accepted by Joseph, 2026-12-26. Tolerances unchanged",
+    "since": "2026-12-26",
+    "decision": "docs/DECISIONS.md, \"AI teams that call through their coordinators (milestone H)\"",
+    "expect": {
+      "message": "Newly failing: absMargin.share.22+ (10.81 off, 10.36 on, actual 13.78, tolerance 3) over 10000 in-sample games.: expected false to be true // Object.is equality",
+      "actualLines": [
+        "false"
+      ]
+    }
+  },
+  {
+    "file": "test/recommend/styled.heavy.test.ts",
+    "name": "milestone G's check with styles on G2 passes with styles on",
+    "reason": "H7: with coach styles on, following the advice is worth +3.84 points a game against a ceiling of +3.00 (docs/RECOMMEND_REPORT.md), rerun with quarterbacks' deep balls in the game; it was +3.40. Nothing was tuned (G8). Joseph accepted it, 2026-12-27",
+    "since": "2026-12-26",
+    "decision": "docs/DECISIONS.md, \"AI teams that call through their coordinators (milestone H)\"",
+    "expect": {
+      "message": "The recommendation bot's margin minus the average bot's is +3.84 (standard error 0.44) points a game over 2000 paired games. The band is -1.00 to +3.00, over 2000 games.: expected false to be true // Object.is equality",
+      "actualLines": [
+        "false"
+      ]
+    }
   }
 ]

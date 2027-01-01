@@ -36,6 +36,8 @@ export const COLOR = {
   signal: "#FFCB3D",
   /** Text on gold and on signal. */
   ink: "#22272B",
+  /** The win probability chart's area, both sides of the 50 line (DESIGN.md Win probability chart): chalk at 0.10, never a team color. */
+  wpArea: "rgba(245, 242, 232, 0.10)",
   /** Well: the darkest, recessed surface, for the biggest numbers (score boxes, the VS disc, the "You" tag). */
   scoreBox: "#06080D",
   /** Line of scrimmage core, on the field and the board (DESIGN.md Field): white like the paint, always cased in outlineDark. */
@@ -144,7 +146,7 @@ export const FONT_DISPLAY = '"Barlow Condensed", "Inter", system-ui, sans-serif'
 import { contrast, rgbOf } from "./overlay";
 
 /**
- * Team color slots (DESIGN.md Team colors): each team takes slot `league index mod 8`. Fills,
+ * Team color slots (DESIGN.md Team colors): each team takes its nickname's slot (slotOf). Fills,
  * parallel ring (outline) colors and end zone colors. Dark-tier fills take a color.line ring,
  * light-tier fills a color.outlineDark ring.
  */
@@ -163,10 +165,15 @@ export const TEAM_TRIM: readonly string[] = ["#CBBFAC", "#C0C2C7", "#B8C4D6", "#
  * fill and end zone color has the lower relative luminance, so every slot reads on the sheet.
  */
 export const TEAM_MARKER: readonly string[] = ["#B85A1E", "#C62F2F", "#3263D2", "#5E6B78", "#1D1E22", "#7A4EBA", "#7656B0", "#1F6FA8"];
+/** color.roadWhite: the road team's white when the two teams' colors clash (docs/specs/m2-team-colors.md), its
+    jersey, pants and team blocks. Always ringed in TEAM_ROAD_INK. A team color, so it sits here and not in COLOR. */
+export const ROAD_WHITE = "#F4F4F0";
+/** The road kit's ink on white: TEAM_MARKER, darker for orange (small text at 4.5:1) and silver (against silver at home). */
+export const TEAM_ROAD_INK: readonly string[] = ["#A85018", "#C62F2F", "#3263D2", "#4A5560", "#1D1E22", "#7A4EBA", "#7656B0", "#1F6FA8"];
 export type SwatchFamily = "orange" | "red" | "blue" | "neutral" | "purple";
-/** The hue family of each slot: a matchup never pairs two from one family. No green: it would vanish on grass. */
+/** The hue family of each slot: two of one hue clash (clashes; neutral is not a hue). No green: it would vanish on grass. */
 export const SWATCH_FAMILY: readonly SwatchFamily[] = ["orange", "red", "blue", "neutral", "neutral", "purple", "purple", "blue"];
-/** The smallest luminance ratio between a matchup's two fills (designed: holds in grayscale). */
+/** The smallest luminance ratio between two fills that don't clash (designed: holds in grayscale). */
 export const SWATCH_MIN_RATIO = 1.4;
 
 const slot = (index: number): number => ((index % SWATCHES.length) + SWATCHES.length) % SWATCHES.length;
@@ -229,32 +236,76 @@ export function teamInk(slotIndex: number): TeamInk {
   return { fill, ring, endZone: TEAM_END_ZONE[k] as string, trim, mark, pants: pantsOf(fill, trim, mark) };
 }
 
-/**
- * The two slots of one matchup: away takes its own slot; home takes the first slot from its own
- * onward that is in a different family from away and at least SWATCH_MIN_RATIO from it.
- */
-export function matchupSlots(awayIndex: number, homeIndex: number): { readonly away: number; readonly home: number } {
-  const a = slot(awayIndex);
-  const away = SWATCHES[a] as string;
-  for (let k = 0; k < SWATCHES.length; k++) {
-    const h = slot(homeIndex + k);
-    const home = SWATCHES[h] as string;
-    if (SWATCH_FAMILY[h] !== SWATCH_FAMILY[a] && contrast(rgbOf(home), rgbOf(away)) >= SWATCH_MIN_RATIO) return { away: a, home: h };
-  }
-  // Unreachable with the set above (layout.test checks all 64 pairs); keeps the home slot.
-  return { away: a, home: slot(homeIndex) };
+/** data/teams/colors.json as the worker sent it (UiData.teamColors): nickname to slot. */
+let teamColors: Readonly<Record<string, number>> = {};
+
+/** Sets the slots slotOf reads, once per `ready`; none given: every team takes its league index. */
+export function setTeamColors(colors: Readonly<Record<string, number>> | undefined): void {
+  teamColors = colors ?? {};
 }
 
-/** The two fills of one matchup (matchupSlots). */
-export function matchupSwatches(awayIndex: number, homeIndex: number): { readonly away: string; readonly home: string } {
-  const s = matchupSlots(awayIndex, homeIndex);
-  return { away: SWATCHES[s.away] as string, home: SWATCHES[s.home] as string };
+/** A team's color slot: its nickname's, or `index mod 8` for a name data/teams/colors.json doesn't have. */
+export function slotOf(nickname: string, index: number): number {
+  return Object.hasOwn(teamColors, nickname) ? (teamColors[nickname] as number) : slot(index);
 }
 
-/** Every field color of one matchup: marks, paths and end zones use the two slots it resolves. */
-export function matchupInk(awayIndex: number, homeIndex: number): { readonly away: TeamInk; readonly home: TeamInk } {
-  const s = matchupSlots(awayIndex, homeIndex);
-  return { away: teamInk(s.away), home: teamInk(s.home) };
+/** data/teams/places.json as the worker sent it (UiData.teamPlaces): nickname to display location (real US city). */
+let teamPlaces: Readonly<Record<string, string>> = {};
+
+/** Sets the places placeOf reads, once per `ready`; none given: every team keeps its names.json place. */
+export function setTeamPlaces(places: Readonly<Record<string, string>> | undefined): void {
+  teamPlaces = places ?? {};
+}
+
+/** A team's display location: its real US city from data/teams/places.json, or `fallback` when absent. */
+export function placeOf(nickname: string, fallback: string): string {
+  return Object.hasOwn(teamPlaces, nickname) ? (teamPlaces[nickname] as string) : fallback;
+}
+
+/** Whether the road team wears white at this home team: one slot, one hue (neutral is not a hue), or too close in luminance. */
+export function clashes(awaySlot: number, homeSlot: number): boolean {
+  const { away: a, home: b } = matchupSlots(awaySlot, homeSlot);
+  const hue = SWATCH_FAMILY[a] !== "neutral" && SWATCH_FAMILY[a] === SWATCH_FAMILY[b];
+  return a === b || hue || contrast(rgbOf(SWATCHES[a] as string), rgbOf(SWATCHES[b] as string)) < SWATCH_MIN_RATIO;
+}
+
+/** The two slots of one matchup, each the team's own, wrapped at 8. */
+export function matchupSlots(awaySlot: number, homeSlot: number): { readonly away: number; readonly home: number } {
+  return { away: slot(awaySlot), home: slot(homeSlot) };
+}
+
+/** The road kit (docs/specs/m2-team-colors.md, section 4): white with the team's own dark on lettering, outline and helmet; its own end zone. */
+function roadInk(slotIndex: number): TeamInk {
+  const ink = TEAM_ROAD_INK[slot(slotIndex)] as string;
+  return { ...teamInk(slotIndex), fill: ROAD_WHITE, ring: ink, trim: ink, mark: ROAD_WHITE, pants: ROAD_WHITE };
+}
+
+/** Whether a fill is the road kit's white: its block takes a ring in the road ink (CSS `.road`). */
+export function isRoad(fill: string): boolean {
+  return fill === ROAD_WHITE;
+}
+
+/** The inset ring of a team block on the canvas: the road ink on white, else the tier's. */
+export function chipRing(fill: string, ink: string | null | undefined): string {
+  if (isRoad(fill)) return ink ?? CHIP_RING.light;
+  return darkTier(fill) ? CHIP_RING.dark : CHIP_RING.light;
+}
+
+/** What each team wears in one game: its own colors, but the road team's white when the two clash. */
+export function matchupInk(awaySlot: number, homeSlot: number): { readonly away: TeamInk; readonly home: TeamInk } {
+  return { away: clashes(awaySlot, homeSlot) ? roadInk(awaySlot) : teamInk(awaySlot), home: teamInk(homeSlot) };
+}
+
+/** The two fills of matchupInk, for swatches, with the away team's road ink when its fill is white. */
+export interface MatchupSwatches {
+  readonly away: string;
+  readonly home: string;
+  readonly roadInk?: string;
+}
+
+export function matchupSwatches(awaySlot: number, homeSlot: number): MatchupSwatches {
+  const { away, home } = matchupInk(awaySlot, homeSlot);
+  return { away: away.fill, home: home.fill, ...(isRoad(away.fill) ? { roadInk: away.ring } : {}) };
 }
 
 /**
@@ -262,10 +313,11 @@ export function matchupInk(awayIndex: number, homeIndex: number): { readonly awa
  * tier (both ring in color.outlineDark), the one with the lower fill luminance takes color.line as
  * its field ring, for its players, paths, zone edges and tethers, and plays in its clash kit: its
  * trim is its fill for that game (kit-and-builds.md, rule 6). Nothing that sets text on a team block
- * reads this: banners, chips, the plate, the bug and the face-off keep matchupInk.
+ * reads this: banners, chips, the plate, the bug and the face-off keep matchupInk. A road kit's ring is
+ * never color.outlineDark, so a clash game never comes here.
  */
-export function fieldInk(awayIndex: number, homeIndex: number): { readonly away: TeamInk; readonly home: TeamInk } {
-  const ink = matchupInk(awayIndex, homeIndex);
+export function fieldInk(awaySlot: number, homeSlot: number): { readonly away: TeamInk; readonly home: TeamInk } {
+  const ink = matchupInk(awaySlot, homeSlot);
   if (ink.away.ring !== COLOR.outlineDark || ink.home.ring !== COLOR.outlineDark) return ink;
   const black = rgbOf("#000000");
   const darker = contrast(rgbOf(ink.away.fill), black) < contrast(rgbOf(ink.home.fill), black) ? "away" : "home";

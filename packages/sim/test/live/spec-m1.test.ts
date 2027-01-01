@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  createWorld, decisiveEvent, INTENT_ACTIONS, LiveError, renderWhy, runLiveInsideRun,
+  createWorld, decisiveEvent, INTENT_ACTIONS, LiveError, renderWhy, runLiveInsideRun, toldEnding,
   type Controller, type ControllerSource, type Intent, type LiveEvent, type LiveInput, type LiveRecord, type LiveRun, type PlayerView,
 } from "../../src/live/index";
 import { Rng } from "../../src/rng";
@@ -106,7 +106,8 @@ describe("Locked 3 and Display: the fixed tick and the record", () => {
         expect(Number.isInteger(e.tick) && e.tick >= 0 && e.tick <= r.ticks).toBe(true);
       }
       expect(rec(r).ticks.flatMap((t) => t.events)).toEqual([...r.events]);
-      expect(r.events.some((e) => e.type === "tackle" || e.type === "touchdown" || e.type === "safety" || e.type === "outOfBounds" || e.type === "tickCap")).toBe(true);
+      // Milestone 3 adds the fumble at tackle contact, which also ends a play (spec, Fumble).
+      expect(r.events.some((e) => e.type === "tackle" || e.type === "touchdown" || e.type === "safety" || e.type === "outOfBounds" || e.type === "tickCap" || e.type === "fumble")).toBe(true);
     }
   });
 });
@@ -382,7 +383,10 @@ describe("The why line comes only from events (Locked 6)", () => {
       const r = run(fixedInput(k, 17000), undefined, data, false);
       const e = decisiveEvent(data.why, r.events);
       const names2 = r.players.filter((p) => r.why.includes(p.name)).map((p) => p.id);
-      const allowed = new Set([e?.carrier, e?.other].filter((x): x is string => x !== null && x !== undefined));
+      // Milestone 3: an event also carries the blocker in it, and the play's ending (a score, fumble
+      // or out of bounds) is told after the decisive event when it is not that event (why.json tell).
+      const end = toldEnding(data.why, r.events, e);
+      const allowed = new Set([e?.carrier, e?.other, e?.blocker, end?.carrier, end?.other, end?.blocker].filter((x): x is string => x !== null && x !== undefined));
       // A name shared by two players counts for either.
       for (const id of names2) {
         const nm = r.players.find((p) => p.id === id)?.name;

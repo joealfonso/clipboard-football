@@ -10,7 +10,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PlayEvent } from "../../packages/app/src/engine/types";
 import { firstCut, isReturn, kr1, kr2, kr3, kr4, kr5, kr6, kr7Direction, kr9, partsOf, returnUnitSameToCatch, T, tlOf, withReturnFouler, withReturnTeamRecovery } from "../../packages/app/test/kickoff-return.checks";
-import { playGame } from "../../packages/app/test/support";
+import { playRecordedGame as playGame } from "../../packages/app/test/support";
 
 const RETURNS = Number(process.env["KICKOFF_RETURNS"] ?? 1000);
 const MAX_GAMES = 5000;

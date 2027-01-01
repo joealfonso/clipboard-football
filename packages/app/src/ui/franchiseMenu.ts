@@ -5,6 +5,7 @@
 
 import type { Bracket, DraftView, FranchisePhase, FranchiseTeam, Standings, TeamId } from "@clipboard-football/shared";
 import type { LeagueFacts, SeasonView } from "../engine/protocol";
+import { placeOf } from "./tokens";
 
 /** The franchise's facts the menu reads from a stored record, before the worker has checked it. */
 export interface StoredFranchise {
@@ -74,11 +75,11 @@ export function fullFranchiseNote(f: StoredFranchise, phase: FranchisePhase, fac
   }
 }
 
-/** F2c's body line: what replacing loses ("Week 5, 3-1. This can't be undone."). */
+/** F2c's body line: what replacing loses ("Week 5, 3-1. Only a backup file can bring it back."). */
 export function replaceBody(note: string, nickname: string): string {
   const prefix = `${nickname}, `;
   const where = note.startsWith(prefix) ? note.slice(prefix.length) : "";
-  return where === "" ? "This can't be undone." : `${where.charAt(0).toUpperCase()}${where.slice(1)}. This can't be undone.`;
+  return where === "" ? "Only a backup file can bring it back." : `${where.charAt(0).toUpperCase()}${where.slice(1)}. Only a backup file can bring it back.`;
 }
 
 /** 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st. */
@@ -108,14 +109,14 @@ export function conferenceName(league: LeagueFacts | null, id: string): string {
   return league?.conferences.find((c) => c.id === id)?.name ?? id;
 }
 
-/** "Cobalt Bay Herons, Founders Conference, North". */
+/** "Boston Lanterns, Founders Conference, North". */
 export function teamLine(t: FranchiseTeam, league: LeagueFacts | null): string {
-  return `${t.place} ${t.nickname}, ${conferenceName(league, t.conference)}, ${t.division}`;
+  return `${placeOf(t.nickname, t.place)} ${t.nickname}, ${conferenceName(league, t.conference)}, ${t.division}`;
 }
 
 /**
- * A team's color slot (Decision 12): the number in its id ("T07" is 7), for teamInk. The id is the
- * sim's teamId, "T" and the league index.
+ * A team's league index: the number in its id ("T07" is 7), the fallback slotOf takes for a team whose
+ * nickname has no color. The id is the sim's teamId, "T" and the league index.
  */
 export function teamSlot(id: TeamId): number {
   const n = Number.parseInt(id.replace(/^\D+/, ""), 10);
@@ -158,7 +159,8 @@ export function jumpToLetter(teams: readonly FranchiseTeam[], from: number, lett
   const l = letter.toLowerCase();
   for (let k = 1; k <= teams.length; k++) {
     const i = (from + k) % teams.length;
-    if (teams[i]?.place.toLowerCase().startsWith(l) === true) return i;
+    const t = teams[i];
+    if (t !== undefined && placeOf(t.nickname, t.place).toLowerCase().startsWith(l)) return i;
   }
   return from;
 }

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "designed": true,
+  "preRegistered": "2026-12-26",
+  "spec": "docs/specs/m5-qb-star-play.md (Passes when, Q2 to Q5)",
+  "note": "Pre-registered before any deep ball code or run, beside data/game/m2-standout-tolerances.json, which stays frozen and still sets the threshold and the league bounds (its f1) for every kind together. A bound here is never moved after the first run; a miss is fixed by the multiplier, on tuning seeds.",
+  "kind": { "id": "deepBall", "role": "passer", "positions": ["QB"], "ratings": ["accuracy", "throwPower"], "boosts": { "family": "pass", "class": "c20", "leaves": ["deepPass"] } },
+  "minRelativeEffect": 0.1,
+  "starPlaysPerGame": { "min": 0.7, "max": 1.2 },
+  "bigCatchMaxFall": 0.05,
+  "definitions": {
+    "minRelativeEffect": "Q3. As the frozen file's f2: 40,000 deep passes per arm at a fixed seed on league-average (65) teams, the QB at 90 in both ratings against 65; the rate of the boosted class.",
+    "starPlaysPerGame": "Q4. AI-drafted leagues, franchise seeds 1 to 20, a full regular season each, standouts on, training off: final standouts credited to a starting QB whose accuracy or throwPower is 90 or more, over the games he started.",
+    "bigCatchMaxFall": "Q5. The same games against the same seeds with the deepBall kind left out: bigCatch standouts may fall by at most this share."
+  },
+  "tuningFirstSeed": 100001
+}

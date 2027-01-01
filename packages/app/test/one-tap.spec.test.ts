@@ -349,17 +349,17 @@ function fieldGame() {
   a.root.canvas.rect = { left: 0, top: 0, width: 390, height: 500, right: 390, bottom: 500 };
   a.hh.call("wireMarkCard");
   const card = (): unknown => a.hh.app["markCard"];
-  const foot = (label: "Previous" | "Next" | "Back"): FakeEl => a.root.markCard.querySelectorAll(".bar-btn").find((b) => b.textContent === label) as FakeEl;
+  const foot = (label: "Previous" | "Next" | "Close"): FakeEl => a.root.markCard.querySelectorAll(".bar-btn").find((b) => b.textContent === label) as FakeEl;
   return { ...a, card, foot, next };
 }
 
 describe("criterion 3: the player card from a field tap", () => {
   for (const kind of TAPS) {
-    it(`${kind}: the tap on a mark opens the card and does nothing else; the next tap on Back closes it`, () => {
+    it(`${kind}: the tap on a mark opens the card and does nothing else; the next tap on Close closes it`, () => {
       const a = fieldGame();
-      a.tap(a.root.canvas, () => a.foot("Back"), kind);
+      a.tap(a.root.canvas, () => a.foot("Close"), kind);
       expect(a.card()).toBe("one");
-      a.tap(a.foot("Back"), undefined, kind);
+      a.tap(a.foot("Close"), undefined, kind);
       expect(a.card()).toBe(null);
     });
 
@@ -377,12 +377,12 @@ describe("criterion 3: the player card from a field tap", () => {
   it("a swipe that pages the card does so once: a click that follows it is eaten", () => {
     const a = fieldGame();
     a.tap(a.root.canvas);
-    const back = a.foot("Back");
-    a.under(back);
-    a.send(back, "pointerdown", { pointerType: "touch", clientX: 300, clientY: 20 });
-    a.send(back, "pointerup", { pointerType: "touch", clientX: 100, clientY: 20 });
+    const close = a.foot("Close");
+    a.under(close);
+    a.send(close, "pointerdown", { pointerType: "touch", clientX: 300, clientY: 20 });
+    a.send(close, "pointerup", { pointerType: "touch", clientX: 100, clientY: 20 });
     expect(a.card()).toBe("two");
-    a.click(a.foot("Back"));
+    a.click(a.foot("Close"));
     expect(a.card()).toBe("two");
   });
 

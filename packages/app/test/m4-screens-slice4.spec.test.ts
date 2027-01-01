@@ -139,6 +139,9 @@ function toHub(a: ReturnType<typeof seasonApp>): void {
   a.key("1");
   expect(a.top().id).toBe("draftRecap");
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -335,7 +338,7 @@ describe("F10 and the rules around it", () => {
     // Comets: they gain."' and the partner's side is "one word from the sign of values.partner.gap
     // rounded to one decimal: "They gain" above 0.0, "They lose" below, "No change" at 0.0. No number".
     const ug = Math.round((preview.values?.user.gap as number) * 10) / 10;
-    const pg = Math.round((preview.values?.partner.gap as number) * 10) / 10;
+    const pg = Math.round((preview.values?.partner?.gap as number) * 10) / 10;
     expect(ug, "this offer's own change is not 0.0").not.toBe(0);
     const word = pg > 0 ? "they gain" : pg < 0 ? "they lose" : "no change";
     expect(meter?.getAttribute("aria-label")).toBe(`Change in roster value. You: ${ug < 0 ? "minus" : "plus"} ${Math.abs(ug).toFixed(1)}. ${nick}: ${word}.`);
@@ -497,7 +500,7 @@ describe("FR20: the meter's two numbers are each team's own whole-roster change"
         const get = [theirs[(i * 5 + 1) % theirs.length], theirs[(i * 13 + 2) % theirs.length]].map((p) => p?.id as string);
         for (const offer of [{ partner: t.teamId, give: give.slice(0, 1), get: get.slice(0, 1) }, { partner: t.teamId, give, get }]) {
           const v = reply(ask({ op: "evaluateTrade", offer }), "trade").preview.values;
-          if (v === null) continue;
+          if (v === null || v.partner === null) continue;
           tried++;
           if (Math.abs(v.user.gap + v.partner.gap) > 0.05) found = { offer, user: v.user.gap, partner: v.partner.gap };
         }
@@ -538,6 +541,7 @@ describe("re-check: the Propose lock, off legend keys, the meter's designed scal
     expect(a.hh.app["status"]).toBe("Waiting for the answer...");
     a.pump();
     expect(a.frameText()).toMatch(/say no\./);
+    expect(a.hh.app["status"]).toBe("");
   });
 
   it("DESIGN.md Rows, Off: an off legend key (Propose on an empty offer) has no outline at rest; dashed only with keyboard focus", () => {
@@ -572,7 +576,7 @@ describe("re-check: the Propose lock, off legend keys, the meter's designed scal
       return a.hh.call<FakeEl>("menuFrame").querySelectorAll(".meter-fill").map((e) => e.style["width"] ?? "");
     };
     expect(Math.abs(v?.user.gap ?? 0), "this offer moves the user's value").toBeGreaterThanOrEqual(0.05);
-    const big = Math.max(Math.abs(v?.user.gap ?? 0), Math.abs(v?.partner.gap ?? 0)) * 4;
+    const big = Math.max(Math.abs(v?.user.gap ?? 0), Math.abs(v?.partner?.gap ?? 0)) * 4;
     const wide = fills(big);
     const narrow = fills(big * 2);
     expect(wide).toEqual([`${Math.round((Math.abs(v?.user.gap ?? 0) / big) * 100)}%`]);

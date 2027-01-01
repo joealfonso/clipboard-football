@@ -1,9 +1,24 @@
 {
-  "about": "CI's heavy shards: each runs on its own runner, one file at a time, and test-heavy checks the merged result. Balanced by the per-file times of run 47569014083 (minutes): franchise 32.5; plausible-tackler 26.4 + step5c 3.4 + qb-throw-pace 2.0; routes-pace 21.9 + home-field 5.7 + player-reactions 3.8; m2 11.8 + kickoff-return 2.5 + tackler-timeline 1.0 + calibration 0.7 + timeline-perf 0.5. The shard marked rest also runs every heavy file not named here. See docs/DECISIONS.md, \"Heavy tests in shards on CI\".",
+  "about": "CI's heavy shards: each runs on its own runner, one file at a time, and test-heavy checks the merged result. Split into six domain-aligned shards so both full runs (push to main/m1/m2) and path-filtered PR runs stay balanced and fast: (1) franchise pool/draft (~35-39m), (2) franchise season/soak/M5 (~15-20m), (3) tackler/step5c/qb-throw-pace (~34m), (4) routes/home-field/player-reactions (~39m), (5) recommend (~15m), (6) rest: m2/motion/calibration/live plus any new heavy file (~20-25m). See scripts/test/select-heavy-shards.mjs.",
   "shards": [
     {
       "name": "franchise",
       "files": ["test/franchise/franchise.heavy.test.ts"]
+    },
+    {
+      "name": "franchise-season",
+      "files": [
+        "test/franchise/i-soak.heavy.test.ts",
+        "test/franchise/m5-save-size.heavy.test.ts",
+        "test/franchise/spec-m5-injuries.heavy.test.ts",
+        "test/franchise/spec-m5-rotation.heavy.test.ts",
+        "test/franchise/spec-playoffs.heavy.test.ts",
+        "test/franchise/spec-save.heavy.test.ts",
+        "test/franchise/spec-schedule-standings.heavy.test.ts",
+        "test/franchise/spec-season-weeks.heavy.test.ts",
+        "test/franchise/spec-trades.heavy.test.ts",
+        "test/franchise/training.heavy.test.ts"
+      ]
     },
     {
       "name": "tackler",
@@ -22,6 +37,20 @@
       ]
     },
     {
+      "name": "recommend",
+      "files": [
+        "test/recommend/home.heavy.test.ts",
+        "test/recommend/kick-parity.heavy.test.ts",
+        "test/recommend/neutral.heavy.test.ts",
+        "test/recommend/recommend.heavy.test.ts",
+        "test/recommend/scored.heavy.test.ts",
+        "test/recommend/spec-sweeps.heavy.test.ts",
+        "test/recommend/styled.heavy.test.ts",
+        "test/recommend/value-parity.heavy.test.ts",
+        "test/recommend/worker.heavy.test.ts"
+      ]
+    },
+    {
       "name": "rest",
       "rest": true,
       "files": [
@@ -29,7 +58,10 @@
         "test/game/kickoff-return.heavy.test.ts",
         "test/game/tackler-timeline.heavy.test.ts",
         "test/game/calibration.heavy.test.ts",
-        "test/game/timeline-perf.heavy.test.ts"
+        "test/game/timeline-perf.heavy.test.ts",
+        "test/game/motion-playtest.heavy.test.ts",
+        "test/game/sideline-run.heavy.test.ts",
+        "test/live/live-m3.heavy.test.ts"
       ]
     }
   ]

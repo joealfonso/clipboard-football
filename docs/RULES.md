@@ -234,6 +234,25 @@ Not part of the rule set file: the deadline lives in data/franchise/trade-ai.jso
 | Closed while a week is under way | No trade while a week has a final game and not all, or while the user's game is in progress. | none | 2026-11-29 | designed |
 | Equal swaps of 1 to 3 players, rosters inside min and max | `maxPerSide` 3 | none (open question 4's default) | 2026-11-29 | designed |
 
+## Passer rating (M4 season stats)
+
+Not part of the rule set file: applied by packages/sim/src/franchise/leaders.ts to the season totals, and by nothing that plays a game. Leaders shows it; the player card doesn't. Checked on 2026-12-26 (the lead's check) against the 2024 NFL Record & Fact Book, https://static.www.nfl.com/image/upload/league/apps/league-site/media-guides/2024/2024_Record_and_Fact_Book_incl_Supplemental.pdf .
+
+| Rule | In the game | Source | Checked | Status |
+| --- | --- | --- | --- | --- |
+| Formula | For completions C, attempts A, yards Y, touchdowns T and interceptions I: a = (C/A - 0.3) x 5, b = (Y/A - 3) x 0.25, c = (T/A) x 20, d = 2.375 - (I/A) x 25, each held between 0 and 2.375. Rating = (a + b + c + d) / 6 x 100, to one decimal (a half rounds up, designed). The source's example, 343 of 502 for 4,643 yards, 45 touchdowns and 6 interceptions, is 122.5. | Fact Book, page 314 | 2026-12-26 | confirmed |
+| Attempts to qualify, full season | 224 | Fact Book, page 276 | 2026-12-26 | confirmed for the 2023 season only |
+| Attempts to qualify, part of a season | 224 x the team's counted games / 17, rounded up: 14 after one game | none | 2026-12-26 | designed |
+
+## Games started (M4 season stats)
+
+Not part of the rule set file: applied by packages/sim/src/franchise/season-stats.ts to a final game's record. Checked on 2026-12-27.
+
+| Rule | In the game | Source | Checked | Status |
+|---|---|---|---|---|
+| Kickers, punters and long snappers aren't measured by games started. | They get no start. | NFL-NFLPA Collective Bargaining Agreement (March 15, 2020), Article 38, Section 4(d), page 209: starters' pay is averaged over players "who started eight or more games at the playing position", "except with respect to kickers, punters, and long snappers", who are counted by games on the 48-player roster. https://nflpaweb.blob.core.windows.net/website/PDFs/CBA/March-15-2020-NFL-NFLPA-Collective-Bargaining-Agreement-Final-Executed-Copy.pdf . The league's list of regular starters by position (eight games started or more) has QB to S and no kicker or punter: 2024 NFL Record & Fact Book, page 309, https://static.www.nfl.com/image/upload/league/apps/league-site/media-guides/2024/2024_Record_and_Fact_Book_incl_Supplemental.pdf . | 2026-12-27 | confirmed |
+| Who starts: the 11 men on the field for a team's first offensive snap and the 11 for its first defensive snap. | The first run or pass snap of each side. Kicks, kneels, spikes and plays a flag stopped before the snap are passed over. | None found. The two sources above use "started" without defining it. The league's Guide for Statisticians (nflgsis.com) could not be opened from here. | 2026-12-27 | designed |
+
 ## Franchise roster and sources (M4)
 
 Not part of the rule set file: the roster size lives in data/franchise/roster.json (`rosterSize`) and is applied by the draft (packages/sim/src/franchise/draft.ts) and the trade checks. Copied from docs/specs/m4-franchise-core.md, Source 5, read by the spec author on 2026-11-23 through a summarizing fetch tool. The engineer's re-read on 2026-12-01 failed: www.nfl.com and operations.nfl.com did not answer from the build machine (no HTTP response through the network proxy), so this `confirmed` rests on the 2026-11-23 reading.
@@ -544,3 +563,7 @@ The NFL comparison figure in the franchise soak report (SD of team win percentag
 | `penalties.unnecessaryRoughness.tenSecondRunoff` | `false` | Ten-second run-off when committed by the offense with time in after the two-minute warning (Rule 4, Section 7, Article 1). Unnecessary roughness during the down: 15 yards; an automatic first down if by the defense. By the defense, from the previous spot or the dead-ball spot, whichever is better for the offense. | Rule 12, Section 2, Article 8, Penalty; Rule 8, Section 6, Article 1, Exc. (d); Rule 14, Section 3, Article 6 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
 | `penalties.unnecessaryRoughness.committedBy` | `"either"` | Which side can commit it. Unnecessary roughness during the down: 15 yards; an automatic first down if by the defense. By the defense, from the previous spot or the dead-ball spot, whichever is better for the offense. | Rule 12, Section 2, Article 8, Penalty; Rule 8, Section 6, Article 1, Exc. (d); Rule 14, Section 3, Article 6 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
 | `penalties.unnecessaryRoughness.endZoneSpot` | `null` | Special spot for a foul in the end zone (none unless set). Unnecessary roughness during the down: 15 yards; an automatic first down if by the defense. By the defense, from the previous spot or the dead-ball spot, whichever is better for the offense. | Rule 12, Section 2, Article 8, Penalty; Rule 8, Section 6, Article 1, Exc. (d); Rule 14, Section 3, Article 6 | https://operations.nfl.com/rules-officiating/2026-nfl-rulebook | 2026 | 2026-11-11 | confirmed |
+
+## A sack is also a tackle (M4 season stats)
+
+Not part of the rule set file: applied by packages/sim/src/loop/player-box.ts. Checked on 2026-12-27. The evidence is the league's scoring as nflverse records it, not the text of a scoring rule: in play-by-play for the 2021 to 2023 regular seasons, all 3,457 sacks with one sacker named also give him a tackle on the same play, including the 242 where the fumble was lost.

@@ -30,7 +30,7 @@ const RUN_END_ARRAYS = ["unhandledErrors", "suiteErrors", "notRun", "failures"];
 const REASONS = ["passed", "failed", "interrupted"];
 
 function parseArgs(argv) {
-  const args = { outDir: undefined, root: undefined, dirs: [] };
+  const args = { outDir: undefined, root: undefined, shards: undefined, dirs: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -40,6 +40,7 @@ function parseArgs(argv) {
     };
     if (a === "--out-dir") args.outDir = value();
     else if (a === "--root") args.root = value();
+    else if (a === "--shards") args.shards = value();
     else if (a.startsWith("--")) throw new Error(`unknown option ${a}`);
     else args.dirs.push(a);
   }
@@ -164,18 +165,36 @@ function main() {
   const { plan, errors: planErrors } = loadPlan(root);
   if (planErrors.length > 0) errors.push(...planErrors.map((e) => `the shard plan is wrong: ${e}`));
   else {
+    let expected = plan;
+    if (args.shards !== undefined) {
+      const wanted = args.shards
+        .split(",")
+        .map((x) => Number(x.trim()))
+        .filter((x) => Number.isInteger(x));
+      if (wanted.length === 0) errors.push(`--shards ${JSON.stringify(args.shards)} has no shard numbers`);
+      const byNum = new Map(plan.map((p) => [p.shard, p]));
+      for (const n of wanted) {
+        if (!byNum.has(n)) errors.push(`--shards asks for shard ${n}, which is not in the plan (1 to ${plan.length})`);
+      }
+      const unique = [...new Set(wanted)];
+      expected = unique.map((n) => byNum.get(n)).filter((p) => p !== undefined);
+    }
     const read = [];
     const seen = new Map();
     for (const dir of args.dirs) {
       const s = readShard(resolve(dir), root, plan, errors);
       if (s === undefined) continue;
+      if (!expected.some((p) => p.shard === s.shard)) {
+        errors.push(`shard ${s.shard} was not requested by --shards ${args.shards}`);
+        continue;
+      }
       if (seen.has(s.shard)) errors.push(`shard ${s.shard} came twice: ${seen.get(s.shard)} and ${resolve(dir)}`);
       else {
         seen.set(s.shard, resolve(dir));
         read.push(s);
       }
     }
-    for (const p of plan) {
+    for (const p of expected) {
       if (!seen.has(p.shard) && !errors.some((e) => e.startsWith(`shard ${p.shard} (`))) {
         errors.push(`shard ${p.shard} (${p.name}) is missing: no directory has its output`);
       }

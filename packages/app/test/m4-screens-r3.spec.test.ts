@@ -11,7 +11,7 @@
 //   position and tab.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AvailablePlayer, DraftView, FranchiseState, Position, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
+import type { AvailablePlayer, DraftView, FranchiseState, OpinionTradePreview, Position, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
 import { sortAvailable } from "@clipboard-football/sim";
 import { loadFranchise } from "../../../scripts/franchise/data";
 import { FranchiseSession, prepareFranchise } from "../src/engine/franchise";
@@ -23,6 +23,9 @@ import { readLog } from "../src/ui/storage";
 import * as T from "../src/ui/trade";
 import { FakeEl, MOTION, appHarness, installFakeDom } from "./fake-dom";
 import { simGame } from "./sim-games";
+
+/** The preview has both teams' values: the partner's are null only with opinions on, which no test here turns on. */
+const publicValues = (p: TradePreview | OpinionTradePreview): p is TradePreview & { readonly values: NonNullable<TradePreview["values"]> } => p.values !== null && p.values.partner !== null;
 
 vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
@@ -595,6 +598,9 @@ function toHub(a: A): void {
   a.key("1");
   expect(a.top().id).toBe("draftRecap");
   a.key("1");
+  // Start the season offers Pick your guy, once (docs/specs/m5-your-guy-design.md); Esc is Not now.
+  expect(a.top().id).toBe("pickGuy");
+  a.key("Escape");
   expect(a.top().id).toBe("hub");
 }
 
@@ -694,7 +700,7 @@ function sweep(ask: (r: FranchiseRequest) => FranchiseReply, user: string): Swee
         if (g === undefined || w === undefined) continue;
         const offer = { partner: t.teamId, give: [g.id], get: [w.id] };
         const preview = reply(ask({ op: "evaluateTrade", offer }), "trade").preview;
-        if (preview.values === null) continue;
+        if (!publicValues(preview)) continue;
         const cls = wordFor(preview.values.partner.gap);
         if (have.has(cls)) continue;
         have.add(cls);
@@ -813,7 +819,7 @@ describe("FR27: the partner's end of the meter is a word, with no number and no 
             if (g === undefined || w === undefined) continue;
             const offer = { partner: t.teamId, give: [g.id], get: [w.id] };
             const preview = reply(ask({ op: "evaluateTrade", offer }), "trade").preview;
-            if (preview.answer.code === code && preview.values !== null) return { offer, preview };
+            if (preview.answer.code === code && publicValues(preview)) return { offer, preview };
           }
         }
       }
