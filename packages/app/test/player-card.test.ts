@@ -32,6 +32,7 @@ describe("the stat table", () => {
 
   it("names a blocker's missing stats, and leaves out an unknown number, team or overall", () => {
     expect(text(model({ position: "OL", game: "none" })).join("|")).toContain("Blocking stats aren't kept.");
+    expect(text(model({ position: "OL" })).join("|")).not.toContain("Blocking stats aren't kept.");
     expect(text(model({ number: null, team: null, overall: null }))[0]).toBe("Al SmithQB");
   });
 });

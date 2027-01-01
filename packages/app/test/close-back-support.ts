@@ -1187,11 +1187,23 @@ export class Browser {
 
 const AT = "2026-12-26T14:30:00.000Z";
 let fresh: FranchiseState | null = null;
+let officeFresh: FranchiseState | null = null;
 let drafting: FranchiseState | null = null;
 /** A franchise with its draft done and week 1 ahead, as the store holds it. */
 export function inSeason(): Record<string, unknown> {
   fresh ??= drafted(franchisePrep(), 7);
   return { franchise: { writtenAt: AT, save: fresh } };
+}
+/** The same with M6 A roster moves on, so the Front office screens can be reached. */
+export function inOfficeSeason(): Record<string, unknown> {
+  if (officeFresh === null) {
+    const w = worker(franchisePrep());
+    w.want({ op: "create", seed: 7, userTeam: ME, draftSlot: 1, standouts: true, closeCalls: true, office: { moves: true, opinions: false, money: false } }, "opened");
+    w.want({ op: "setAutoDraft", on: true }, "draft");
+    w.want({ op: "runDraft" }, "draft");
+    officeFresh = structuredClone(w.state);
+  }
+  return { franchise: { writtenAt: AT, save: officeFresh } };
 }
 /** A new franchise with every pick to make. */
 export function inDraft(): Record<string, unknown> {
@@ -1253,6 +1265,13 @@ export const HUB: Start = {
   go: async (b) => {
     await b.key("3", "1");
     await b.until("the hub", () => b.top.id === "hub" && b.rows().some((r) => r.key === "6"));
+  },
+};
+export const OFFICE_HUB: Start = {
+  saves: inOfficeSeason,
+  go: async (b) => {
+    await b.key("3", "1");
+    await b.until("the hub with Front office", () => b.top.id === "hub" && b.rows().some((r) => r.key === "6"));
   },
 };
 export const DRAFT: Start = {

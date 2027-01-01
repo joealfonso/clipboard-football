@@ -5,7 +5,7 @@
 import { expect } from "vitest";
 import type { FromWorker } from "../src/engine/protocol";
 import { wrap } from "./backup-support";
-import { at, DESKTOP, DRAFT, FINAL, GAME, HALFTIME, HUB, inSeason, MENU, PHONE, PLAYED, TOSS, type Browser, type Size, type Start } from "./close-back-support";
+import { at, DESKTOP, DRAFT, FINAL, GAME, HALFTIME, HUB, inSeason, MENU, OFFICE_HUB, PHONE, PLAYED, TOSS, type Browser, type Size, type Start } from "./close-back-support";
 import { game } from "./auto-defense-support";
 
 export interface Screen {
@@ -95,6 +95,10 @@ export const YES: readonly Screen[] = [
   { id: "trade", start: HUB, open: keys("5", "Enter"), to: "title > hub" },
   { id: "tradePartner", from: "Trade, a partner chosen", start: TRADE, open: keys("p"), to: "title > hub > trade" },
   { id: "tradePartner", from: "the hub, no partner chosen", start: HUB, open: keys("5"), to: "title > hub" },
+  { id: "office", start: OFFICE_HUB, open: keys("5"), to: "title > hub" },
+  { id: "freeAgents", start: from(OFFICE_HUB, "5"), open: keys("2"), to: "title > hub > office" },
+  { id: "faCard", start: from(OFFICE_HUB, "5", "2"), open: keys("Enter"), to: "title > hub > office > freeAgents" },
+  { id: "whoGoes", start: from(OFFICE_HUB, "5", "2", "Enter"), open: keys("s"), to: "title > hub > office > freeAgents > faCard" },
   { id: "pickGuy", start: HUB, open: keys("6"), to: "title > hub" },
   { id: "guy", start: GUY, open: keys("6"), to: "title > hub" },
   { id: "pregame", from: "a quick game", start: MENU, open: pregame, to: "title" },
@@ -130,6 +134,7 @@ export const NO: readonly Bare[] = [
     esc: true,
   },
   { id: "draftAutoConfirm", start: DRAFT_MENU, open: keys("2"), esc: true },
+  { id: "moveSheet", start: from(OFFICE_HUB, "5", "2", "Enter", "s"), open: keys("Enter"), esc: true },
   { id: "draft", start: DRAFT, open: keys(), esc: true },
   {
     id: "draft",

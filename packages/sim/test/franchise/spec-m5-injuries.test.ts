@@ -18,7 +18,6 @@ import {
   completeCurrentUserGame,
   createFranchise,
   currentUserGame,
-  evaluateTrade,
   franchiseKit,
   gameInjuryNotices,
   gameLineup,
@@ -66,6 +65,7 @@ import {
   fieldFor,
   type Played,
 } from "./spec-m5-injuries-support";
+import { evaluateTrade } from "./public-trade";
 import { allStamina, drive, recordFor } from "./spec-m5-rotation-support";
 import { acceptedOffer, BUILD_A, load, OTHER_BUILDS } from "./spec-save-support";
 import { specBaseline } from "./spec-trades-support";
@@ -719,6 +719,7 @@ describe("A6: averages fall while a starter is out and come back; the trade base
         for (const state of [week2, hurt]) {
           const answer = evaluateTrade(state, anyValue, weakening).answer;
           if (answer.code !== "createsNeed") continue;
+          if (!("baseline" in answer)) throw new Error("the answer has no numbers with opinions off");
           expect(answer.baseline).toBeCloseTo(specBaseline(week2, data, t.id)[answer.position] as number, 9);
           if (state === hurt) needs++;
         }

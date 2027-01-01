@@ -12,6 +12,7 @@ const NO_CLOSE: ReadonlySet<string> = new Set([
   "title",
   "franchiseReplace",
   "loadConfirm",
+  "moveSheet",
   "draft",
   "draftAutoConfirm",
   "draftRecap",
