@@ -100,7 +100,7 @@ function trackerRow(s: PositionSummary, filtered: boolean, onClick: () => void):
           "td",
           { class: "mono tracker-counts", title: `Starters ${needs.startersFilled}/${needs.startersTotal}, Backups ${needs.backupsFilled}/${needs.backupsTotal}` },
           h("span", { class: needs.startersOpen > 0 ? "st-ct open" : "st-ct" }, `${needs.startersFilled}/${needs.startersTotal}`),
-          h("span", { class: "bk-ct" }, ` ${needs.backupsFilled}/${needs.backupsTotal}`),
+          h("span", { class: needs.startersOpen === 0 && needs.backupsOpen > 0 ? "bk-ct open" : "bk-ct" }, ` ${needs.backupsFilled}/${needs.backupsTotal}`),
         )
       : h(
           "td",
@@ -125,7 +125,18 @@ export function tracker(o: { readonly summary: TeamSummary; readonly view: Draft
   const a = s.averages;
   const r = s.ranks;
   const prog = rosterProgress(s);
-  const table = h("table", { class: "tracker-table", "aria-label": "Your roster by position" });
+  const table = h(
+    "table",
+    { class: "tracker-table", "aria-label": "Your roster by position" },
+    h(
+      "colgroup",
+      {},
+      h("col", { class: "col-pos" }),
+      h("col", { class: "col-cnt" }),
+      h("col", { class: "col-slots" }),
+      h("col", { class: "col-ovr" }),
+    ),
+  );
   POSITION_GROUPS.forEach((g, gi) => {
     const body = h("tbody", { class: gi > 0 ? "unit-gap" : "" });
     for (const p of g) body.append(trackerRow(s.positions[p], o.tab === p, () => o.onPosition(p)));
@@ -135,22 +146,23 @@ export function tracker(o: { readonly summary: TeamSummary; readonly view: Draft
   const avgLabel = `Team average, the average of your projected starters: ${a.team === null ? "none yet" : a.team.toFixed(1)}${r.team === null ? "" : `, ${rankOf(r.team, o.teams)}`}`;
   const avgParts = (cls: string): (HTMLElement | null)[] =>
     a.team === null ? [h("span", { class: "note" }, "No average yet")] : [h("span", { class: cls }, a.team.toFixed(1)), r.team === null ? null : h("span", { class: "note" }, rankOf(r.team, o.teams))];
-  const unit = (label: string, v: number | null, rank: number | null): HTMLElement => h("span", {}, v === null ? `${label} —` : `${label} ${v.toFixed(1)}${rank === null ? "" : ` ${ordinal(rank)}`}`);
+  const unit = (label: string, v: number | null, rank: number | null): HTMLElement => h("span", { class: "tracker-unit" }, v === null ? `${label} —` : `${label} ${v.toFixed(1)}${rank === null ? "" : ` ${ordinal(rank)}`}`);
   const units = h("p", { class: "note tracker-units" }, unit("Off", a.offense, r.offense), unit("Def", a.defense, r.defense), unit("ST", a.specialTeams, r.specialTeams));
   const head = o.compact
     ? [h("p", { class: "tracker-head-line", "aria-label": `${o.nickname}. ${avgLabel}` }, h("span", { class: "tracker-name" }, o.nickname), ...avgParts("big-num mid")), units]
     : [h("p", { class: "section-label" }, "Your team"), h("p", { class: "tracker-name" }, o.nickname), h("p", { class: "tracker-head-line tracker-avg", "aria-label": avgLabel }, ...avgParts("big-num")), units];
   const phaseSummary = h(
     "p",
-    { class: "note tracker-progress" },
+    { class: "small tracker-progress" },
     `${view.userPicksMade} of ${view.userPicksTotal} picks · `,
     h("span", { class: prog.startersOpen > 0 ? "phase-active" : "phase-done" }, `St ${prog.startersFilled}/${prog.startersTotal}`),
     " · ",
     h("span", { class: prog.startersOpen === 0 && prog.backupsOpen > 0 ? "phase-active" : "" }, `Bk ${prog.backupsFilled}/${prog.backupsTotal}`),
   );
+  const urgentOpen = view.user.mustFill.length > 0 && view.user.mustFill.length <= 5;
   const openLine = prog.startersOpen === 0 && prog.backupsOpen > 0
-    ? h("p", { class: "note tracker-open" }, `All starters filled · Backups open: ${prog.backupsOpen}`)
-    : h("p", { class: "note tracker-open" }, startersOpenText(view.user));
+    ? h("p", { class: "small tracker-open" }, `All starters filled · Backups open: ${prog.backupsOpen}`)
+    : h("p", { class: urgentOpen ? "small tracker-open urgent" : "small tracker-open" }, startersOpenText(view.user));
   const colsHead = h(
     "div",
     { class: "tracker-cols-head small", "aria-hidden": "true" },
@@ -161,7 +173,7 @@ export function tracker(o: { readonly summary: TeamSummary; readonly view: Draft
   );
   return h(
     "section",
-    { class: "draft-tracker", "aria-label": "Your team" },
+    { class: `draft-tracker phase-${prog.phase}`, "aria-label": "Your team" },
     ...head,
     phaseSummary,
     openLine,
@@ -242,29 +254,30 @@ export function boardTable(o: {
     if (key !== null) el.addEventListener("click", () => o.onSort(key));
     return el;
   };
-  head.append(th(null, "#", "num"), th(null, "", "mark"), th(null, "Name", "name"));
+  head.append(th(null, "#", "num rank-col"), th(null, "", "mark"), th(null, "Name", "name"));
   if (o.showPos) head.append(th(null, "Pos", "pos"));
-  head.append(th("overall", "OVR", "num", "Overall"));
-  for (const c of o.columns) head.append(th(c, RATING_ABBR[c] ?? c, "num", ratingLabel(c)));
+  head.append(th("overall", "OVR", "num ovr-col", "Overall"));
+  for (const c of o.columns) head.append(th(c, RATING_ABBR[c] ?? c, "num stat-col", ratingLabel(c)));
   head.append(th(null, "Use", "use"));
   const body = h("tbody", {});
   const rows = o.rows.map((p, i) => {
     const target = o.targets.has(p.id);
     const useClass = !p.legal ? "use use-off" : `use use-${p.use}`;
+    const ovrCls = `num ovr-col${o.sortBy === "overall" ? " sorted-col" : ""}${p.overall >= 90 ? " ovr-elite" : ""}`;
     const ovrCell =
       p.overall >= 90
-        ? h("td", { class: "num ovr-elite" }, h("span", { class: "elite-star", "aria-hidden": "true" }, "★"), String(p.overall))
-        : h("td", { class: "num" }, String(p.overall));
+        ? h("td", { class: ovrCls }, h("span", { class: "elite-star", "aria-hidden": "true" }, "★"), String(p.overall))
+        : h("td", { class: ovrCls }, String(p.overall));
     const tr = h(
       "tr",
       { id: `board-${p.id}`, class: p.legal ? "" : "off", role: "row", "aria-label": rowName(p, target) },
-      h("td", { class: "num" }, String(i + 1)),
+      h("td", { class: "num rank-col" }, String(i + 1)),
       // A8: the diamond always with the word, in the row.
       h("td", { class: "mark" }, target ? targetMark() : null),
       h("td", { class: "name" }, shortName(p.name)),
       o.showPos ? h("td", { class: "pos" }, p.position) : null,
       ovrCell,
-      ...o.columns.map((c) => h("td", { class: "num" }, String((p.ratings as Readonly<Record<string, number>>)[c] ?? p.skills[c] ?? ""))),
+      ...o.columns.map((c) => h("td", { class: `num stat-col${c === o.sortBy ? " sorted-col" : ""}` }, String((p.ratings as Readonly<Record<string, number>>)[c] ?? p.skills[c] ?? ""))),
       h("td", { class: useClass }, useText(p)),
     );
     tr.addEventListener("mouseenter", () => o.onRow(i));
@@ -293,21 +306,33 @@ export function detailPane(o: {
   const lines = o.personnel === null ? null : linesUpIn(p.position, p.depthRank, o.personnel);
   const tier = playerTier(p.overall);
   const impact = o.posSummary === undefined ? null : rosterImpactLine(p, o.posSummary);
-  const ratedBar = (k: string, v: number): HTMLElement => bar(v >= 90 ? `${ratingLabel(k)} ★` : ratingLabel(k), v, v / 100);
+  const ratedBar = (k: string, v: number): HTMLElement => {
+    const el = bar(ratingLabel(k), v, v / 100);
+    if (v >= 90) el.classList.add("elite");
+    return el;
+  };
+  const skillBars = o.skills.map((k) => ratedBar(k, p.skills[k] ?? 0));
+  const baseBars = BASE.map((k) => ratedBar(k, ratings[k] ?? 0));
+  const footParts = [`Would be your ${ordinal(p.depthRank)} ${p.position}.`, ...(lines === null ? [] : [lines])];
   return h(
     "section",
     { class: "draft-detail", "aria-label": `${p.name}, ${positionTitle(p.position).toLowerCase()}` },
     h("p", { class: "section-label" }, positionTitle(p.position)),
     h("h2", { class: "detail-name" }, p.name),
-    o.target ? targetMark() : null,
-    h("p", { class: "detail-ovr" }, h("span", { class: "big-num" }, String(p.overall)), " ", h("span", { class: "note" }, `Overall · ${tier}`)),
-    h("p", { class: "note" }, `${ordinal(p.positionRank)} of ${left} ${p.position} left`),
-    ...BASE.map((k) => ratedBar(k, ratings[k] ?? 0)),
+    h(
+      "p",
+      { class: "detail-ovr" },
+      h("span", { class: "big-num" }, String(p.overall)),
+      " ",
+      h("span", { class: "note" }, `Overall · ${tier}`),
+      o.target ? targetMark() : null,
+    ),
+    h("p", { class: "small detail-rank" }, `${ordinal(p.positionRank)} of ${left} ${p.position} left`),
+    impact === null ? null : h("p", { class: "small detail-fit" }, impact),
+    skillBars.length === 0 ? null : h("div", { class: "detail-group detail-skills" }, h("p", { class: "small detail-group-label" }, "Position skills"), ...skillBars),
     h("hr", { class: "hairline" }),
-    ...o.skills.map((k) => ratedBar(k, p.skills[k] ?? 0)),
-    h("p", { class: "note" }, `Would be your ${ordinal(p.depthRank)} ${p.position}.`),
-    impact === null ? null : h("p", { class: "note detail-fit" }, impact),
-    lines === null ? null : h("p", { class: "note" }, lines),
+    h("div", { class: "detail-group detail-base" }, h("p", { class: "small detail-group-label" }, "Base ratings"), ...baseBars),
+    h("p", { class: "small detail-foot" }, footParts.join(" ")),
   );
 }
 
