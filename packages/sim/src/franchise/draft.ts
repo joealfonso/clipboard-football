@@ -11,7 +11,6 @@
 // inside its limits (completion.ts, exact). The first rule that blocks is the one named. All four
 // depend only on the player's position, so the rules are worked out per position.
 
-import type { DraftThemeId } from "../../../shared/src/draft-themes";
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type {
@@ -25,6 +24,7 @@ import type {
   DraftProfile,
   DraftRule,
   DraftTeamBoard,
+  DraftThemeId,
   DraftView,
   FranchiseData,
   FranchiseResult,

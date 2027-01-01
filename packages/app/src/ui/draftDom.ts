@@ -4,7 +4,8 @@
 // the worker's replies and returns elements; none decides anything or keeps state. Colors come from
 // tokens (teamInk), sizes and motion from styles.css.
 
-import { DRAFT_THEMES, evaluateThemeFit, type AvailablePlayer, type DraftPickEntry, type DraftThemeId, type DraftView, type PlayerView, type Position, type PositionSummary, type TeamId, type TeamSummary } from "@clipboard-football/shared";
+import type { AvailablePlayer, DraftPickEntry, DraftThemeId, DraftView, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
+import { DRAFT_THEMES, evaluateThemeFit } from "@clipboard-football/shared/draft-themes";
 import { bar, h, swatch } from "./dom";
 import {
   BASE,

@@ -3,7 +3,8 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import { draftThemeById, normalizeDraftThemes, type AutoPickPreview, type AvailablePlayer, type Bracket, type DraftPickEntry, type DraftThemeId, type DraftView, type FranchiseTeam, type FreeAgent, type InjuryNotice, type LeaderRow, type LeagueLeaders, type MoveAnswer, type MovePreview, type MoveRecord, type OpinionTradePreview, type PlayerView, type PlayResult, type Position, type Recommendation, type SeasonResult, type Standings, type TeamId, type TeamPool, type TeamSeasonStats, type TeamSummary as FranchiseTeamSummary, type TradeAnswer, type TradeOffer, type TradePreview, type TrainingProjectView, type TrainingView, type UserGameOnLoad } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftThemeId, DraftView, FranchiseTeam, FreeAgent, InjuryNotice, LeaderRow, LeagueLeaders, MoveAnswer, MovePreview, MoveRecord, OpinionTradePreview, PlayerView, PlayResult, Position, Recommendation, SeasonResult, Standings, TeamId, TeamPool, TeamSeasonStats, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView, UserGameOnLoad } from "@clipboard-football/shared";
+import { draftThemeById, normalizeDraftThemes } from "@clipboard-football/shared/draft-themes";
 import type { BoxScore, Drive, TeamBox } from "@clipboard-football/sim";
 import type { SaveData, SaveReplay } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";

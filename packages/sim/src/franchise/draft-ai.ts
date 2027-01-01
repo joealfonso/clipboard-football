@@ -6,10 +6,8 @@
 // and its own profile, so it reads nothing a human cannot see on the board (B7). A misreading is of
 // the public overall, never a look at a rating behind it.
 
-import type { DraftThemeId } from "../../../shared/src/draft-themes";
-import { draftThemeBonus } from "../../../shared/src/draft-themes";
 import type { Position } from "../../../shared/src/engine";
-import type { AutoPickReason, DraftAiConfig, DraftAiInput, DraftChoice, DraftProfile } from "../../../shared/src/franchise";
+import { draftThemeBonus, type AutoPickReason, type DraftAiConfig, type DraftAiInput, type DraftChoice, type DraftProfile, type DraftThemeId } from "../../../shared/src/franchise";
 import { normal } from "../loop/league";
 import { idKey, shortStream, STREAMS, stream } from "./streams";
 

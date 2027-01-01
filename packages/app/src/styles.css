@@ -4632,9 +4632,11 @@ hr.hairline {
   white-space: nowrap;
   cursor: pointer;
 }
-.theme-chip:hover {
-  border-color: var(--hairline-strong);
-  color: var(--chalk);
+@media (hover: hover) {
+  .theme-chip:hover {
+    border-color: var(--hairline-strong);
+    color: var(--chalk);
+  }
 }
 .theme-chip.on {
   background: var(--select);

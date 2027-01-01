@@ -3,7 +3,8 @@
 // storage, no timers, no sim. The board's other sorts mirror the sim's sortAvailable (a test checks
 // them against it); nothing here computes the snake, a legality rule or an auto-pick.
 
-import { draftThemeById, evaluateThemeFit, type AutoPickPreview, type AutoPickReason, type AvailablePlayer, type DraftPickEntry, type DraftRule, type DraftThemeId, type DraftUse, type DraftView, type FranchiseTeam, type PlayerView, type Position, type PositionSummary, type TeamId, type TeamSummary, type ThemeFitSummary } from "@clipboard-football/shared";
+import type { AutoPickPreview, AutoPickReason, AvailablePlayer, DraftPickEntry, DraftRule, DraftThemeId, DraftUse, DraftView, FranchiseTeam, PlayerView, Position, PositionSummary, TeamId, TeamSummary, ThemeFitSummary } from "@clipboard-football/shared";
+import { draftThemeById, evaluateThemeFit } from "@clipboard-football/shared/draft-themes";
 import { ordinal } from "./franchiseMenu";
 import type { SpeedSetting } from "./screens";
 import { speedFactor } from "./speed";
