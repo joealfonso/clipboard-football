@@ -4244,7 +4244,7 @@ html:not(.input-touch) .wp-keys-touch {
   height: calc(var(--text-scale) * 20px);
   overflow: hidden;
   margin: 0;
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   line-height: calc(var(--text-scale) * 20px);
   color: var(--chalk-soft);
   white-space: nowrap;
@@ -4313,7 +4313,7 @@ html:not(.input-touch) .wp-keys-touch {
   grid-template-columns: 2.6em 4.7em minmax(0, 1fr) 3.1em;
   align-items: baseline;
   padding-bottom: 4px;
-  font-size: calc(11px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -4408,7 +4408,7 @@ hr.hairline {
 .tracker-table td.tracker-counts {
   text-align: left;
   white-space: nowrap;
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
 }
 .tracker-counts .st-ct.open {
   color: var(--chalk);
@@ -4444,7 +4444,7 @@ hr.hairline {
   align-items: center;
   justify-content: center;
   width: 17px;
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -4662,7 +4662,6 @@ hr.hairline {
   color: var(--chalk);
 }
 .board-table td.stat-col {
-  font-size: calc(14px * var(--text-scale));
   color: var(--chalk-soft);
 }
 .board-table td.stat-col.sorted-col {
@@ -4749,7 +4748,7 @@ hr.hairline {
 }
 .detail-group-label {
   margin: 0 0 6px;
-  font-size: calc(11px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   font-weight: 500;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -4797,9 +4796,7 @@ hr.hairline {
 }
 .elite-star {
   margin-right: 2px;
-  font-size: 0.78em;
   color: var(--chalk-soft);
-  vertical-align: 0.08em;
 }
 .board-table td.use {
   font-size: calc(13px * var(--text-scale));
@@ -8347,7 +8344,7 @@ html.layout-stacked .phone-room .needs-units {
   display: none;
 }
 html.layout-stacked .phone-room .draft-needs {
-  font-size: calc(12px * var(--text-scale));
+  font-size: calc(13px * var(--text-scale));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
