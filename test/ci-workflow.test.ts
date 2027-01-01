@@ -48,7 +48,8 @@ describe("CI triggers and concurrency", () => {
     const on = block.replace(/^ *#.*\n/gm, "");
     expect(on).toBe(
       `  push:\n    branches: [${LONG_LIVED.join(", ")}]\n` +
-        "  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n",
+        "  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review, labeled]\n" +
+        "  workflow_dispatch:\n",
     );
   });
 
@@ -56,10 +57,9 @@ describe("CI triggers and concurrency", () => {
   it("skips only the heavy jobs on a draft PR", () => {
     const jobs = workflow.slice(workflow.indexOf("\njobs:\n")).split(/\n(?= {2}[a-z][\w-]*:\n)/).slice(1);
     const names = (list: string[]) => list.map((j) => /^ {2}([\w-]+):/.exec(j)?.[1]);
-    expect(names(jobs)).toEqual(["lint", "typecheck", "test", "test-heavy-shard", "test-heavy", "pipeline-tests", "gitleaks"]);
-    const conditional = jobs.filter((j) => /\n {4}if: /.test(j));
-    expect(names(conditional)).toEqual(["test-heavy-shard", "test-heavy"]);
-    for (const j of conditional) expect(j).toMatch(/\n {4}if: \$\{\{ .*!github\.event\.pull_request\.draft \}\}\n/);
+    expect(names(jobs)).toEqual(["lint", "typecheck", "test-shard", "test", "heavy-plan", "test-heavy-shard", "test-heavy", "pipeline-tests", "gitleaks"]);
+    const draftSkipped = jobs.filter((j) => /\n {4}if: .*!github\.event\.pull_request\.draft/.test(j));
+    expect(names(draftSkipped)).toEqual(["heavy-plan", "test-heavy-shard", "test-heavy"]);
   });
 
   it("groups by PR, except on or from a long-lived branch, where each run is its own group", () => {
