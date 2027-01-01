@@ -96,6 +96,8 @@ export const FRANCHISE_TABLES: readonly (readonly [cls: string, rule: DenseRule]
   ["feed-table", { name: 3, lead: [0] }],
   // Pos, starters, Avg, Rank, Depth.
   ["recap-table", { name: 0 }],
+  // M6 A: Name, Pos, OVR, On your team.
+  ["free-agents", { name: 0, drop: [1] }],
   // The season stats: never a dropped column (docs/specs/m4-season-stats-screens.md, Layout).
   // #, name, position, team, the ranked number, the rest.
   ["leaders-table", { name: 1, lead: [0], value: 4, bare: [2, 3] }],

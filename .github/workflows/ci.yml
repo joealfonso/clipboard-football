@@ -7,9 +7,10 @@ on:
   push:
     branches: [main, m1/full-game, m2/playable]
   # ready_for_review is not a default type: marking a draft ready has to start the run that has the
-  # heavy tests. See docs/DECISIONS.md, "Heavy tests skip drafts".
+  # heavy tests. labeled lets adding `run-heavy` trigger a full heavy run on a PR.
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -50,8 +51,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
 
-  test:
+  # The default test suite (~430 files), split across four runners with vitest --shard so PRs
+  # complete in ~10 minutes instead of ~40. Each shard uploads its JSON report and run-end record;
+  # the `test` aggregator merges them and checks test/known-failures.json once over the whole suite.
+  test-shard:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -60,24 +68,95 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Fails on any test failure not in test/known-failures.json; tracked failures show as
-      # warnings. See docs/DECISIONS.md, "Tracked motion failures and the leak locks".
-      - run: pnpm test:ci
+      - run: node scripts/test/run-test-shard.mjs --shard ${{ matrix.shard }} --total 4 --out-dir test-shard-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-shard-${{ matrix.shard }}
+          path: test-shard-out/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Merges the four default test shards and checks the whole run against test/known-failures.json
+  # with the exact same verdict as an unsharded `pnpm test:ci`.
+  test:
+    needs: test-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: test-shard-*
+          path: test-shards
+      - run: node scripts/test/merge-test-shards.mjs --total 4 --out-dir test-merged test-shards/*
+      - run: >-
+          node scripts/test/check-known-failures.mjs test-merged/vitest-report.json
+          --run-end test-merged/vitest-run-end.json
+      - if: ${{ !cancelled() && needs.test-shard.result != 'success' }}
+        run: |
+          echo "::error title=Test shard failed::A test shard ended ${{ needs.test-shard.result }}, so the test run is not whole."
+          exit 1
+
+  # Selects which heavy shards need to run: all shards on push to main/m1/m2, workflow_dispatch,
+  # or PRs with the `run-heavy` label; otherwise only the domain shards touched by the PR diff.
+  heavy-plan:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      shards_csv: ${{ steps.plan.outputs.shards_csv }}
+      has_shards: ${{ steps.plan.outputs.has_shards }}
+      partial: ${{ steps.plan.outputs.partial }}
+      reason: ${{ steps.plan.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels) }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            OUT=$(node scripts/test/select-heavy-shards.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --labels "$PR_LABELS")
+          else
+            OUT=$(node scripts/test/select-heavy-shards.mjs --all)
+          fi
+          echo "Heavy shard plan: $OUT"
+          node -e '
+            const fs = require("node:fs");
+            const p = JSON.parse(process.argv[1]);
+            const lines = [
+              `shards=${JSON.stringify(p.shards)}`,
+              `shards_csv=${p.shards.join(",")}`,
+              `has_shards=${p.shards.length > 0}`,
+              `partial=${Boolean(p.partial)}`,
+              `reason=${p.reason}`,
+            ];
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join("\n") + "\n");
+          ' "$OUT"
 
   # The heavy simulation checks (D1/D2 home field, 2 x 10,000 games; F3 calibration slice,
-  # 1,000 games; the M2 and franchise soak runs), in four shards on their own runners, one file
-  # at a time within each. test/heavy-shards.json says which files each shard runs; its shard
-  # numbers and this matrix must match (test/heavy-shards.test.ts). A shard fails only when
-  # vitest crashes; test-heavy decides pass or fail on the whole run.
-  # See docs/DECISIONS.md, "Heavy tests in shards on CI".
-  # Skipped on a draft PR. On a push there is no pull_request, so this is true and they run.
+  # 1,000 games; the M2, recommend, and franchise soak runs), in domain-aligned shards on their
+  # own runners, one file at a time within each. test/heavy-shards.json says which files each
+  # shard runs. Skipped on a draft PR, or when heavy-plan selects zero shards.
   test-heavy-shard:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: heavy-plan
+    if: ${{ !github.event.pull_request.draft && needs.heavy-plan.outputs.has_shards == 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJson(needs.heavy-plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -95,31 +174,42 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Merges the shards' reports and checks the whole heavy run against
-  # test/known-failures.heavy.json, the heavy project's own list, as an unsharded
-  # `pnpm test:heavy:ci` would. Fails if any shard failed, is missing, or ran other files.
+  # Merges the selected heavy shards' reports and checks them against test/known-failures.heavy.json.
+  # Runs on every non-draft PR and branch push; when a PR only changes paths with no heavy impact,
+  # logs the reason and passes without running unnecessary simulation sweeps.
   test-heavy:
-    needs: test-heavy-shard
-    # Runs whatever the shards ended with (not on a cancelled run), so a failed shard still
-    # shows here as a failed test-heavy rather than a skipped one. Skipped on a draft, as the
-    # shards are.
+    needs: [heavy-plan, test-heavy-shard]
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      # The merge and the checker are Node built-ins only, so no install, but the same Node.
-      - uses: actions/setup-node@v7
+      - if: ${{ needs.heavy-plan.outputs.has_shards != 'true' }}
+        run: |
+          echo "No heavy shards needed: ${{ needs.heavy-plan.outputs.reason }}"
+      - if: ${{ needs.heavy-plan.outputs.has_shards == 'true' }}
+        uses: actions/checkout@v7
+      - if: ${{ needs.heavy-plan.outputs.has_shards == 'true' }}
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - uses: actions/download-artifact@v8
+      - if: ${{ needs.heavy-plan.outputs.has_shards == 'true' }}
+        uses: actions/download-artifact@v8
         with:
           pattern: heavy-shard-*
           path: heavy-shards
-      - run: node scripts/test/merge-heavy-shards.mjs --out-dir heavy-merged heavy-shards/*
-      - run: >-
-          node scripts/test/check-known-failures.mjs heavy-merged/vitest-report.json
-          --run-end heavy-merged/vitest-run-end.json --list test/known-failures.heavy.json
-      - if: ${{ !cancelled() && needs.test-heavy-shard.result != 'success' }}
+      - if: ${{ needs.heavy-plan.outputs.has_shards == 'true' }}
+        run: >-
+          node scripts/test/merge-heavy-shards.mjs
+          --shards "${{ needs.heavy-plan.outputs.shards_csv }}"
+          --out-dir heavy-merged heavy-shards/*
+      - if: ${{ needs.heavy-plan.outputs.has_shards == 'true' }}
+        env:
+          IS_PARTIAL: ${{ needs.heavy-plan.outputs.partial }}
+        run: |
+          EXTRA=""
+          if [ "$IS_PARTIAL" = "true" ]; then EXTRA="--partial"; fi
+          node scripts/test/check-known-failures.mjs heavy-merged/vitest-report.json \
+            --run-end heavy-merged/vitest-run-end.json --list test/known-failures.heavy.json $EXTRA
+      - if: ${{ !cancelled() && needs.heavy-plan.outputs.has_shards == 'true' && needs.test-heavy-shard.result != 'success' }}
         run: |
           echo "::error title=Heavy shard failed::A heavy shard ended ${{ needs.test-heavy-shard.result }}, so the heavy run is not whole."
           exit 1

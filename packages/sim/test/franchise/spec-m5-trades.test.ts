@@ -5,7 +5,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FranchiseData, FranchiseState, PlayerInjury, PoolPlayer, TeamId, TradeOffer, TradePlayerValue, TradePreview } from "../../../shared/src/franchise";
 import { parseFranchiseSave } from "../../../shared/src/franchise-schema";
-import { evaluateTrade, mostGames, needModel, proposeTrade, rosterLimits, rosterNeeds, setDepthOrder, simFranchiseWeek, sideValue, teamDepth } from "../../src/franchise";
+import { mostGames, needModel, proposeTrade, rosterLimits, rosterNeeds, setDepthOrder, simFranchiseWeek, sideValue, teamDepth } from "../../src/franchise";
+import { evaluateTrade } from "./public-trade";
 import { ALL_ON, best, draftedWith, injuryBundle, timesRates } from "./spec-m5-injuries-support";
 import { specAiAnswer, specGap, specTeamValue, specTrade, specValid, randomOffer, withResults } from "./spec-trades-support";
 import { deepFreeze, POSITIONS, prng, roundTrip, shippedData, specCurve, specOverall, value, withOveralls } from "./spec-support";
@@ -382,6 +383,7 @@ describe("D3: no accepted offer lowers the AI's value", () => {
       const preview = evaluateTrade(state, data, offer);
       if (preview.answer.code !== "accepted") continue;
       const a = preview.answer;
+      if (!("gap" in a)) throw new Error("the answer has no numbers with opinions off");
       const side = preview.values?.partner as NonNullable<TradePreview["values"]>["partner"];
       accepted++;
       if ([...offer.give, ...offer.get].some((id) => hurtIds.has(id))) withHurt++;
@@ -427,6 +429,7 @@ describe("D4: with rotation and injuries off every answer is M4's", () => {
       seen.set(want.code, (seen.get(want.code) ?? 0) + 1);
       if (got.answer.code === "accepted" || got.answer.code === "valueTooLow") {
         const g = specGap(absent, data, offer);
+        if (!("gap" in got.answer)) throw new Error("the answer has no numbers with opinions off");
         expect([got.answer.valueBefore, got.answer.valueAfter, got.answer.gap, got.answer.margin]).toEqual([g.before, g.after, g.gap, data.tradeAi.requiredMargin].map((x) => expect.closeTo(x, 9)));
       }
       const t = specTrade(absent, data, offer);

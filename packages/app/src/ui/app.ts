@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, InjuryNotice, LeaderRow, LeagueLeaders, PlayerView, PlayResult, Position, Recommendation, SeasonResult, Standings, TeamId, TeamPool, TeamSeasonStats, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView, UserGameOnLoad } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, FreeAgent, InjuryNotice, LeaderRow, LeagueLeaders, MoveAnswer, MovePreview, MoveRecord, OpinionTradePreview, PlayerView, PlayResult, Position, Recommendation, SeasonResult, Standings, TeamId, TeamPool, TeamSeasonStats, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView, UserGameOnLoad } from "@clipboard-football/shared";
 import type { BoxScore, Drive, TeamBox } from "@clipboard-football/sim";
 import type { SaveData, SaveReplay } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -29,7 +29,7 @@ import { fitScaleParam, pageStyle, pageUnscaled, readInsets, tooSmallText, turnW
 import { jumpT, REPLAY_MODE, replayFrom, replayPanelEstimate, replaySpeed, SCRUB, settleT, stepT } from "./scrub";
 import { ScrubBar, PHONE_GLYPH } from "./scrubbar";
 import { callingPlacement, contrast, deepestUnit, FocusTrail, gameScreen, OVERLAY_IDS, overlayBackground, floatingCardPlacement, overlaysShown, placeOverlay, playCardPlacement, rgbOf, unitDepth, type GameScreen, type Guard, type OverlayId, type Placement } from "./overlay";
-import { ClickPicker, ClickRun, LaterClicks, TapRun, clickPicks } from "./click";
+import { ClickPicker, ClickRun, LaterClicks, TapGuard, TapRun, clickPicks } from "./click";
 import { closeButton, closeButtonOf, drawnRows, fitHeadLines, hasClose, headLine } from "./close";
 import { choiceTitle, HomeAdvice, homeKey, isPickOption, pickOption, readingOrder, type HomePick } from "./home";
 import { whySheet } from "./whyDom";
@@ -183,6 +183,7 @@ import {
   needsLine,
   picksLeft,
   positionName,
+  positionPlural,
   positionSkills,
   positionTitle,
   rankOf,
@@ -256,7 +257,18 @@ import {
   changePartner,
   emptyOffer,
   keepOnRoster,
+  cutsLine,
+  cutsNote,
+  fitCuts,
+  markCut,
   meterValues,
+  movesText,
+  THEY_DID,
+  THEY_WOULD,
+  YOU_DID,
+  overBy,
+  ownGap,
+  partnerHidden,
   partnerWord,
   offerEmpty,
   offerPositions,
@@ -272,7 +284,7 @@ import {
   type TradeLine,
   type TradeSide,
 } from "./trade";
-import { offerSide, partnerLine, tradeTable, valueMeter } from "./tradeDom";
+import { offerSide, ownMeter, partnerLine, tradeTable, valueMeter } from "./tradeDom";
 import { boxView, bracketTable, bracketView, championBlock, drawBracketLinks, hubDivisionTable, hubSeedsTable, myScheduleTable, pictureTable, progressBar, standingsTable, teamsTable, weekResultsTable, weekScheduleTable } from "./seasonDom";
 import { coversText, LEADER_VIEWS, leaderRows, rosterCovers, rosterSay, statsState, type StatsState } from "./stats";
 import { leadersTable, rosterStatsTable } from "./statsDom";
@@ -313,13 +325,56 @@ import { callingFrame, glide, publicLineupFrame, type PublicCall } from "./presn
 
 /** The coach couldn't play the rest of his game: it stays where he left it. */
 const GAME_NOT_FINISHED = "Your game couldn't be finished. It is still in progress where you stopped.";
-/** The season actions that change the franchise or leave it: they wait for the save of a training or a depth change to settle. */
-const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|franchiseExit|start|frFinishGame|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
+/** The season actions that change the franchise or leave it: they wait for the save of a training, a depth change or a roster move to settle. */
+const WAITS_FOR_SAVE = /^(hubPlay|hubSim|hubTrades|hubOffice|officeFree|moveSign|fCut|moveDo|franchiseExit|start|frFinishGame|fPick|fMoveUp|fAutomatic|guyPick:.*|guyDrill:.*)$/;
 /** Line-ups shown before the snap with no input (calling screen pass U1). */
 const PUBLIC_CALLS: ReadonlySet<string> = new Set(["punt", "fieldGoal", "extraPoint", "kneel", "spike"]);
 import { cardArt, cardScreen as cardKind, cardSvg, personnelLine } from "./cards";
 import { automaticText, depthText, gameHurtLines, hurtOf, hurtText, injuryDetail, injuryLines, movedText, offerHurtText, ORDER_LOADING, orderKeys, orderNote, orderTagAt, qbHurtLine, qbHurtWords, rosterNote, SNAPS_HELP, snapsCell, snapsLine, STAMINA_HELP, unseenNotices, withoutOwnQb, type Named, type OrderKeys, type QbLineFor } from "./lineup";
 import { candidateText, creditText, defaultDrill, distanceText, drilledText, drillRows, firstStarPlay, guyFacts, guyHead, hubGuy, keepTradedAway, pickBlock, pickClosed, rosterPickText, seasonLineText, suggestions, surname, tradeWarning, trainingOff, weekLines } from "./training";
+import {
+  cutLines,
+  cutOff,
+  cutSheetScreen,
+  FREE_LOADING,
+  FREE_SORT_LABEL,
+  FREE_SORTS,
+  FREE_TABS,
+  freeAgentsScreen,
+  freeCardScreen,
+  freeLines,
+  hubOffice,
+  leagueOnly,
+  moveFault,
+  moveDone,
+  moveOff,
+  moveSave,
+  movesClosed,
+  noFreeText,
+  officeScreen,
+  rosterCount,
+  savedMovesOn,
+  savedOrder,
+  sentence,
+  sheetOff,
+  signAsks,
+  signingsClosed,
+  signLines,
+  signRow,
+  roomNeeded,
+  markedText,
+  tradeWhoLines,
+  tradeWhoText,
+  whoGoesLine,
+  whoGoesScreen,
+  whoLines,
+  type FreeLine,
+  type MoveWords,
+  type MyTeam,
+  type WhoLine,
+} from "./office";
+import { freeTable, whoTable } from "./officeDom";
+import { NEW_FRANCHISE_OFFICE } from "./officeSettings";
 import { fitPlayerCards, lineOrNone, playerCard, rosterSeason, seasonPart, type NoLine, type PlayerCardModel, type SeasonPart, type SeasonReply } from "./playerCard";
 import { NO_PLAY_STAT, overallRating, playLines } from "./ratings";
 import { lineScore, NO_MOMENT, playMoment, standoutOf, type Moment } from "./moments";
@@ -391,13 +446,17 @@ export const DATA_CREDIT = "Injury and snap numbers are based on data from NFL N
 /** The draft bug's fit steps on a phone (fitDraftBug; styles.css .bug-1 to .bug-6). */
 const DRAFT_BUG_STEPS = 6;
 /** Rows screens that go side by side on a sideways phone, title left and rows right (phone layout spec, Every screen). */
-const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam"]);
+const SPLIT_MENU_SCREENS: ReadonlySet<string> = new Set(["franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "franchiseTeam", "moveSheet"]);
 /** Titles that read as sentences stay out of caps. */
 function markSentences(root: HTMLElement): void {
   for (const t of root.querySelectorAll<HTMLElement>("h1, h2")) t.classList.toggle("sentence", isSentence(t.textContent ?? ""));
 }
 
-const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute"]);
+const NARROW_MENU_SCREENS: ReadonlySet<string> = new Set(["settings", "gamePace", "pickGuy", "guy", "controls", "saveError", "simError", "franchise", "franchiseReplace", "franchiseSaveError", "franchiseNew", "franchiseRoute", "office", "moveSheet"]);
+/** How soon after a move a second press of its key is still the same press (leftoverCut). */
+const SECOND_PRESS_MS = 500;
+/** The rows that make a move or start a cut, and the trade screen's once Who goes has closed on it: the tap that opened (or closed) the screen before can have a second one behind it (movePress). */
+const MOVE_ROWS: ReadonlySet<string> = new Set(["moveSign", "moveDo", "fCut", "tradePropose", "tradeCuts", "tradeToggle", "tradeSide", "tradeUnit", "tradePartner"]);
 /** F3's storage line (docs/specs/m4-franchise-screens.md): shown once, Start stays on. */
 const FRANCHISE_STORAGE_BLOCKED = "This franchise can't be saved in this browser window. It lasts until you close the page.";
 const STORAGE_BLOCKED = "This game can't be saved in this browser window.";
@@ -489,7 +548,15 @@ type Overlay =
   | { readonly id: "fBox"; readonly result: SeasonResult }
   // Slice 4 (F10): the trade screen and its partner list over it.
   | { readonly id: "trade"; readonly t: TradeFront }
-  | { readonly id: "tradePartner"; sel: number; readonly t: TradeFront };
+  | { readonly id: "tradePartner"; sel: number; readonly t: TradeFront }
+  // M6 A (docs/specs/m6a-screens-build.md): Front office, the free agents (`players`: null while asked), a free agent's card, who goes for him, and the sheet of a cut, or of a cut and a signing.
+  | { readonly id: "office" }
+  | { readonly id: "freeAgents"; tab: number; sort: number; sel: number; players: readonly FreeAgent[] | null; failed: boolean }
+  | { readonly id: "faCard"; players: readonly FreeAgent[]; index: number; preview: MovePreview | null; previewId: number }
+  | { readonly id: "whoGoes"; readonly sign: FreeAgent; sel: number; readonly trade?: undefined }
+  // The trade screen's Who goes: `at` when it opened, `last` the man last marked or kept, and when.
+  | { readonly id: "whoGoes"; readonly trade: TradeFront; sel: number; readonly at: number; last?: { readonly id: string; readonly at: number } }
+  | { readonly id: "moveSheet"; readonly cut: PlayerView; readonly sign: FreeAgent | null; preview: MovePreview | null; previewId: number };
 
 /** The screens where Esc opens a menu (Pause, Draft menu, Franchise menu) instead of closing one. */
 const ESC_OPENS: ReadonlySet<Overlay["id"]> = new Set<Overlay["id"]>(["game", "halftime", "draft", "draftRecap", "hub", "weekResults"]);
@@ -517,15 +584,18 @@ interface TradeFront {
   /** M5: what the replies said about each roster beyond its summary. */
   facts?: { user?: RosterFacts; partner?: RosterFacts };
   /** The evaluateTrade reply for the offer as it stands: undefined while asked, null with nothing to ask (or no answer). */
-  preview: TradePreview | null | undefined;
+  preview: TradePreview | OpinionTradePreview | null | undefined;
   /** The request id of the evaluateTrade whose reply is current; older replies are dropped. */
   previewId: number;
   /** The answer after Propose: it replaces the after lines until the offer next changes. */
-  answer: { readonly answer: TradeAnswer; readonly partner: TeamId } | null;
+  answer: { readonly answer: TradeAnswer; readonly partner: TeamId; /** What it did beside the swap (answerLines). */ readonly extra?: readonly string[] } | null;
   /** proposeTrade is out: every key waits ("Waiting for the Comets..." after the client's slow mark). */
   waiting: boolean;
   /** FR18: the code of the no just given; what he does next is logged once. */
   afterNo: string | null;
+  /** With roster moves on: the last reason the offer couldn't be made, as said, and the preview that says none. */
+  saidOff?: string | null;
+  quietId?: number;
 }
 
 /** The trade screen's status for a press made while an answer is out. */
@@ -565,6 +635,8 @@ interface WeekRun {
 
 /** The season while a franchise past its draft is open (slice 3): the worker's latest replies. */
 interface SeasonFront {
+  /** An offer whose trade couldn't be saved after he left the trade screen: Trades opens on it. */
+  tradeKept?: TradeFront;
   view: SeasonView | null;
   standings: Standings | null;
   bracket: Bracket | null;
@@ -584,7 +656,9 @@ interface SeasonFront {
   training: TrainingView | null;
   /** Start the season was just picked: Pick your guy opens over the hub once the training view is in. */
   offerPick: boolean;
-  /** A pick, a drill or a depth change whose save isn't settled yet; undefined with none. */
+  /** M6 A: the user's team as last asked for (askMine), only in a franchise with roster moves. */
+  mine?: MyTeam;
+  /** A pick, a drill, a depth change or a roster move whose save isn't settled yet; undefined with none. */
   saveHold?: SaveHold | undefined;
 }
 
@@ -592,11 +666,25 @@ interface SeasonFront {
 const TRAINING_SAVE = { waiting: "Saving the training.", failed: "Couldn't save the training." } as const;
 const ORDER_SAVE = { waiting: "Saving the order.", failed: "Couldn't save the order." } as const;
 
-/** While a pick, a drill or a depth change is being saved, the season screens' other actions wait, so a failed save undoes only that change. */
+interface MovedOn {
+  readonly list: Overlay;
+  readonly from: string;
+  readonly to: string | undefined;
+}
+
+const TRADE_SAVE = { waiting: "Still working on the trade.", failed: "Couldn't save. The trade wasn't made." } as const;
+
+/** While a pick, a drill, a depth change or a roster move is being saved, the season screens' other actions wait, so a failed save undoes only that change. */
 interface SaveHold {
   readonly words: { readonly waiting: string; readonly failed: string };
   /** The man Move up was pressed on. */
   readonly mover?: string;
+  /** A roster move: the list it went back to, the man the highlight was on and the man it went to. */
+  moved?: MovedOn;
+  /** A roster move, or a trade in a franchise with them: his team before it. */
+  team?: MyTeam;
+  /** A trade: its screen as it was when he proposed. */
+  trade?: { readonly t: TradeFront; readonly was: Pick<TradeFront, "offer" | "side" | "sel" | "user" | "partner"> & { readonly facts?: TradeFront["facts"] } };
   /** The stored record it was made on: what a failed save goes back to. */
   readonly before: FranchiseFront["record"];
   /** The last action pressed meanwhile, or every Move up: they run once the save is written, and are dropped if it fails. */
@@ -717,7 +805,7 @@ interface NewFranchise {
  * What a franchise request was sent for. Each request carries an id the worker echoes on its reply
  * (or on the sim error that replaces it), so a reply finds its own intent and no other.
  */
-type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameFinish" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead" | "rosterStats" | "seasonLeaders" | "cardStats";
+type FrIntent = "backup" | "roomRefresh" | "probe" | "note" | "noteDraft" | "noteSeason" | "noteStandings" | "noteBracket" | "setupTeams" | "slotPicks" | "continue" | "create" | "createSave" | "roomView" | "roomTeams" | "roomPick" | "roomTarget" | "roomPreview" | "roomRun" | "roomAutoRun" | "roomSave" | "roomAuto" | "recapSummaries" | "rosterSummary" | "exitSave" | "seasonView" | "seasonStandings" | "seasonBracket" | "seasonTeams" | "seasonSummaries" | "seasonPeek" | "weekSim" | "weekSave" | "seasonExitSave" | "pregameTeam" | "gameTeam" | "gameStart" | "gameAnswer" | "gameSave" | "gameFinish" | "tradeUserSummary" | "tradePartnerSummary" | "tradeSummaries" | "tradePreview" | "tradePropose" | "tradeSave" | "training" | "trainPick" | "trainDrill" | "depthMove" | "depthAuto" | "heldSave" | "heldRevert" | "wpRead" | "rosterStats" | "seasonLeaders" | "cardStats" | "myTeam" | "freeAgents" | "movePreview" | "moveMade";
 
 /** What the main menu and the franchise front door know about the stored franchise. */
 interface FranchiseFront {
@@ -1095,7 +1183,7 @@ function sameFromSet(a: Timeline, b: Timeline): boolean {
   return true;
 }
 
-function opensOnPress(el: HTMLElement, open: () => void): void {
+function opensOnPress(el: HTMLElement, open: () => void, spend: () => void): void {
   let pressed = false;
   el.addEventListener("pointerdown", (e: PointerEvent) => {
     pressed = e.button === 0;
@@ -1116,7 +1204,10 @@ function opensOnPress(el: HTMLElement, open: () => void): void {
     pressed = false;
     // A touch stays captured by the element it pressed: a release off it (a slide away) opens nothing.
     const r = el.getBoundingClientRect();
-    if (was && e.button === 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) open();
+    if (was && e.button === 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+      spend();
+      open();
+    }
   });
   el.addEventListener("click", (e: MouseEvent) => {
     // A pointer's click counts its presses (detail 1 or more); Enter, Space and assistive tech don't.
@@ -1253,6 +1344,8 @@ export class App {
   private previewKey = "";
   /** Click to pick: a press and release on one row of one screen (click.ts). */
   private readonly clicks = new ClickPicker<unknown>();
+  /** One tap does one thing: eats the click of a touch press that already acted (click.ts). Made by wirePresses. */
+  private tapGuard: TapGuard<unknown> | undefined;
   /** The screen the last pointer press began on; undefined before the first. */
   private pressedOn: unknown = undefined;
   /** Data warnings from timeline() (States: a mark with no template), each logged once per session. */
@@ -1441,10 +1534,6 @@ export class App {
     this.board = document.createElement("canvas");
     this.board.className = "call-board";
     this.board.setAttribute("aria-hidden", "true");
-    this.board.addEventListener("mousemove", (e) => this.onBoardHover(e));
-    this.board.addEventListener("mouseleave", (e) => {
-      if (this.markCardHovered && !(e.relatedTarget instanceof Node && this.root.markCard.contains(e.relatedTarget))) this.closeMarkCard();
-    });
     const win = this.layoutWindow();
     this.layoutNow = layoutFor(win.width, win.height);
     this.animator = new Animator(root.canvas, () => this.fieldLayout(), () => this.templates as Templates, () => this.frameOpts(), () => this.pageK());
@@ -1520,41 +1609,15 @@ export class App {
       this.pointerAt = { x: e.clientX, y: e.clientY };
       this.whyRun.rests(e);
     });
-    // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
-    // in between (click.ts).
-    // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
-    // The same rule on the main menu (main menu spec MM21).
     for (const t of ["mousedown", "click"] as const) window.addEventListener(t, (e) => this.afterWhy(e), { capture: true });
     window.addEventListener("mousedown", (e) => this.restOfPick(e), { capture: true });
     window.addEventListener("pointerdown", (e) => this.tapDown(e), { capture: true });
     window.addEventListener("pointerup", (e) => this.tapUp(e), { capture: true });
     window.addEventListener("click", (e) => this.tapClick(e), { capture: true });
     window.addEventListener("scroll", () => (this.scrolledAt = performance.now()), { capture: true, passive: true });
-    for (const el of [root.panel, root.menu]) {
-      el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
-      el.addEventListener("pointermove", (e) => this.tileMove(e));
-      el.addEventListener("pointerup", (e) => this.onRowPointerUp(e));
-      el.addEventListener("click", (e) => this.onRowClick(e), { capture: true });
-      el.addEventListener("pointercancel", () => {
-        this.clicks.cancel();
-        this.releaseTile();
-      });
-    }
+    this.wirePresses();
     window.addEventListener("resize", () => this.onResize());
-    // Hover a mark for his player card; leaving the field closes it.
-    root.canvas.addEventListener("mousemove", (e) => this.onFieldHover(e));
-    root.canvas.addEventListener("mouseleave", (e) => {
-      // Moving onto the card itself (it sits over the field) keeps it open.
-      if (!(e.relatedTarget instanceof Node && root.markCard.contains(e.relatedTarget))) this.leaveMarkCard();
-    });
-    root.markCard.addEventListener("mouseleave", (e) => {
-      if (e.relatedTarget !== root.canvas && e.relatedTarget !== this.board) this.leaveMarkCard();
-    });
-    // Stacked: tap a mark for his player card (Decision 10); a sideways swipe on the card pages it.
-    root.canvas.addEventListener("pointerup", (e) => this.onFieldTap(e));
-    root.markCard.addEventListener("pointerdown", (e) => (this.swipeFrom = this.pointOf(e)));
-    root.markCard.addEventListener("pointerup", (e) => this.onCardSwipe(e));
-    root.markCard.addEventListener("pointercancel", () => (this.swipeFrom = null));
+    this.wireMarkCard();
     this.fieldFrame = h("div", { class: "field-frame", "aria-hidden": "true", hidden: true });
     root.main.append(this.fieldFrame);
     this.reducedQuery.addEventListener("change", () => this.render());
@@ -1941,6 +2004,7 @@ export class App {
       case "create":
         if (f === null) break;
         if (res.op === "opened") {
+          if (fr.league !== null) fr.league = leagueOnly(fr.league);
           this.noteGameOnLoad(res.userGame);
           // Saved at once, before the draft room opens (F3): the worker hands the state over to store.
           this.frSend({ op: "save" }, "createSave");
@@ -2021,6 +2085,12 @@ export class App {
       case "heldRevert":
         this.onHeldReply(intent, res);
         break;
+      case "myTeam":
+      case "freeAgents":
+      case "movePreview":
+      case "moveMade":
+        this.onOfficeReply(intent, res, id);
+        break;
       case "wpRead":
         {
           const read = this.wp.read;
@@ -2037,6 +2107,7 @@ export class App {
 
   /** The worker has the franchise open (Continue, a loaded backup): it opens where it stands. */
   private openedFranchise(res: Extract<FranchiseReply, { op: "opened" }>): void {
+    if (this.fr.league !== null) this.fr.league = leagueOnly(this.fr.league);
     this.fr.warnings = res.warnings.length > 0;
     this.noteGameOnLoad(res.userGame);
     // The draft room's own view keeps the draft's note current (F1); other phases ask for theirs.
@@ -3008,7 +3079,9 @@ export class App {
     else top.facts = facts;
     const players = this.rosterLines(top).map((l) => l.p);
     const now = players.findIndex((p) => p.id === at);
-    if (now >= 0) top.sel = now;
+    // He was cut: the next man in the list, or the last.
+    top.sel = now >= 0 ? now : Math.max(0, Math.min(top.sel, players.length - 1));
+    this.backOn(top, players.map((p) => p.id));
     const card = this.top();
     if (card?.id !== "fCard" || this.stack.at(-2) !== top) return;
     const shown = players.findIndex((p) => p.id === card.players[card.index]?.id);
@@ -3059,6 +3132,8 @@ export class App {
       return this.settleHold();
     }
     const { summary, roster } = res;
+    const s = this.fr.season;
+    if (s?.mine !== undefined) s.mine = { summary, facts: roster };
     for (const o of this.stack) if (o.id === "fRoster" && o.teamId === summary.teamId) this.showRoster(o, summary, roster);
     const ps = Object.values(summary.positions).find((x) => x.players.some((p) => p.id === mover));
     if (ps !== undefined) {
@@ -3067,15 +3142,18 @@ export class App {
     }
     // On the roster the highlight went with him; the card is where it was.
     if (this.top()?.id === "fRoster") this.revealPending = true;
-    // Opened from Pregame: its teams follow.
-    const play = this.franchisePlay();
-    if (play !== null && play.summaries.has(summary.teamId)) {
-      play.summaries.set(summary.teamId, summary);
-      this.buildFranchiseMatchup(play);
-    }
+    this.teamChanged(summary);
     this.frSend({ op: "save" }, "heldSave");
     this.frSend({ op: "seasonView" }, "seasonView");
     if (this.fr.room?.recap != null) this.frSend({ op: "leagueSummaries" }, "recapSummaries");
+  }
+
+  /** A roster opened from Pregame changed: Pregame's teams follow. */
+  private teamChanged(summary: FranchiseTeamSummary): void {
+    const play = this.franchisePlay();
+    if (play === null || !play.summaries.has(summary.teamId)) return;
+    play.summaries.set(summary.teamId, summary);
+    this.buildFranchiseMatchup(play);
   }
 
   /** The rosters on the stack, asked again. */
@@ -3192,6 +3270,10 @@ export class App {
     // Move up and Automatic, on the roster and on the card opened from it.
     if ((top?.id === "fRoster" || top?.id === "fCard") && /^[ma]$/i.test(k) && this.orderKeysOn(top) !== null) {
       if (!e.repeat) this.pick(k.toUpperCase());
+      return done();
+    }
+    if (top?.id === "fCard" && /^c$/i.test(k) && this.cutKey(top) !== null) {
+      if (!e.repeat) this.pick("C");
       return done();
     }
     return false;
@@ -3344,6 +3426,491 @@ export class App {
       this.frSend({ op: "leaders" }, "seasonLeaders");
     }
     this.askTraining();
+    if (this.movesOn()) this.askMine();
+  }
+
+  // ---------------------------------------------------------------- the front office (docs/specs/m6a-screens-build.md)
+
+  /** Whether the open franchise has roster moves: its league facts, or the stored record until they are in. The only reader of the switch. */
+  private movesOn(): boolean {
+    return this.fr.league?.movesOn === true || savedMovesOn(this.fr.record?.save);
+  }
+
+  private askMine(): void {
+    const me = this.userTeamId();
+    if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "myTeam");
+  }
+
+  /** The free agents, asked again when the list is open. */
+  private askFree(): void {
+    if (this.stack.some((o) => o.id === "freeAgents")) this.frSend({ op: "freeAgents" }, "freeAgents");
+  }
+
+  private moveWords(): MoveWords {
+    return { nick: (id) => this.seasonNick(id), phase: this.fr.season?.view?.phase ?? null };
+  }
+
+  /** "52 of 53 on your roster", or null until the count is in. */
+  private rosterCount(): string | null {
+    const mine = this.fr.season?.mine;
+    const rounds = this.fr.league?.rounds;
+    return mine === undefined || rounds === undefined ? null : rosterCount(mine.summary.playerCount, rounds);
+  }
+
+  /** The front office screens' replies. */
+  private onOfficeReply(intent: "myTeam" | "freeAgents" | "movePreview" | "moveMade", res: FranchiseReply, id: number | undefined): void {
+    const s = this.fr.season;
+    if (s === null) return;
+    if (intent === "moveMade") return this.onMoveMade(res);
+    if (intent === "myTeam") {
+      if (res.op !== "teamSummary") return console.error(`Franchise teamSummary for the front office failed: ${JSON.stringify(res)}`);
+      const list = this.stack.find((o): o is Extract<Overlay, { id: "freeAgents" }> => o.id === "freeAgents");
+      const at = list === undefined ? undefined : this.freeLines(list)[list.sel]?.p.id;
+      s.mine = { summary: res.summary, ...(res.roster === undefined ? {} : { facts: res.roster }) };
+      // The order by place follows the roster: the highlight stays on its man.
+      if (list !== undefined) this.freeSelect(list, at);
+      const card = this.stack.find((o): o is Extract<Overlay, { id: "faCard" }> => o.id === "faCard");
+      if (card !== undefined) this.askSign(card);
+      return;
+    }
+    if (intent === "freeAgents") {
+      const top = this.stack.find((o): o is Extract<Overlay, { id: "freeAgents" }> => o.id === "freeAgents");
+      if (res.op !== "freeAgents") console.error(`Franchise freeAgents failed: ${JSON.stringify(res)}`);
+      if (top === undefined) return;
+      const at = this.freeLines(top)[top.sel]?.p.id;
+      top.failed = res.op !== "freeAgents";
+      top.players = res.op === "freeAgents" ? res.players : null;
+      this.freeSelect(top, at);
+      this.backOn(top, this.freeLines(top).map((l) => l.p.id));
+      const card = this.stack.find((o): o is Extract<Overlay, { id: "faCard" }> => o.id === "faCard");
+      const players = this.freeLines(top).map((l) => l.p);
+      const now = players.findIndex((p) => p.id === card?.players[card.index]?.id);
+      if (card !== undefined && now >= 0) {
+        card.players = players;
+        card.index = now;
+      }
+      return;
+    }
+    const asked = this.stack.find((o): o is Extract<Overlay, { id: "moveSheet" | "faCard" }> => (o.id === "moveSheet" || o.id === "faCard") && o.previewId === id);
+    if (asked === undefined) return;
+    if (res.op !== "move") {
+      console.error(`Franchise evaluateMove failed: ${JSON.stringify(res)}`);
+      asked.preview = { answer: { code: "badMove", reason: "badId" }, before: null, after: null, moves: [] };
+      return;
+    }
+    asked.preview = res.preview;
+    this.moveRefused(res.preview.answer, asked.id === "moveSheet");
+  }
+
+  /** The highlight on this man in the free agents, or where it was, inside the list. */
+  private freeSelect(top: Extract<Overlay, { id: "freeAgents" }>, id: string | undefined): void {
+    const lines = this.freeLines(top);
+    const now = lines.findIndex((l) => l.p.id === id);
+    top.sel = now >= 0 ? now : Math.max(0, Math.min(top.sel, lines.length - 1));
+  }
+
+  /** A failed save has put the man of the move back: the highlight goes back to him too, unless it has moved on since. */
+  private backOn(top: Extract<Overlay, { id: "freeAgents" | "fRoster" }>, ids: readonly string[]): void {
+    const m = this.movedBack;
+    const i = m == null || m.list !== top ? -1 : ids.indexOf(m.from);
+    if (m == null || i < 0) return;
+    if (ids[top.sel] === m.to) top.sel = i;
+    this.movedBack = null;
+  }
+  private movedBack: MovedOn | null = null;
+
+  /** Asks what signing the man on the card would do, when that could turn Sign on. */
+  private askSign(card: Extract<Overlay, { id: "faCard" }>): void {
+    const p = card.players[card.index];
+    const s = this.fr.season;
+    card.preview = null;
+    card.previewId = p === undefined || !signAsks(p, s?.view ?? null, this.myTeam(), this.fr.league?.rounds ?? 0) ? 0 : this.frSend({ op: "evaluateMove", move: { sign: p.id, cut: null } }, "movePreview");
+  }
+
+  /** The user's team with the order he has stored. */
+  private myTeam(): MyTeam | null {
+    const mine = this.fr.season?.mine;
+    return mine === undefined ? null : { ...mine, stored: savedOrder(this.fr.record?.save) };
+  }
+
+  /** What a refusal calls for beyond its sentence: an app fault is logged, and lists it proves old are asked for again. `team`: his team too, which asks the card's preview again. */
+  private moveRefused(a: MoveAnswer, team = true): void {
+    if (moveFault(a)) console.error(`Roster move the screens should not send: ${JSON.stringify(a)}`);
+    if (!moveFault(a) && a.code !== "notFree") return;
+    this.askFree();
+    if (!team) return;
+    this.askMine();
+    this.askOpenRosters();
+  }
+
+  /** The move is made: back to his list on the next man, said and saved, and all it changes asked for again. Refused: why, and nothing changed. */
+  private onMoveMade(res: FranchiseReply): void {
+    const s = this.fr.season;
+    // Where the move was made: the sheet, else the card a signing needs no sheet for.
+    const made = (id: "moveSheet" | "faCard"): Extract<Overlay, { id: "moveSheet" | "faCard" }> | undefined => this.stack.find((o): o is Extract<Overlay, { id: "moveSheet" | "faCard" }> => o.id === id);
+    const sheet = made("moveSheet") ?? made("faCard");
+    if (s === null) return;
+    if (res.op !== "moveMade" || res.answer.code !== "accepted") {
+      if (res.op === "moveMade") {
+        if (sheet !== undefined) sheet.preview = { answer: res.answer, before: null, after: null, moves: [] };
+        this.moveRefused(res.answer);
+        this.status = sentence(moveOff(res.answer, this.moveWords()) ?? "nothing changed");
+      } else {
+        console.error(`Franchise makeMove failed: ${JSON.stringify(res)}`);
+        this.status = "This move can't be made.";
+      }
+      return this.settleHold();
+    }
+    const of = (kind: "cut" | "sign"): string | undefined => res.moves.find((m) => m.kind === kind)?.playerId;
+    const team = this.myTeam();
+    const cut = playersById(team?.summary ?? null).get(of("cut") ?? "") ?? null;
+    if (s.saveHold !== undefined && s.mine !== undefined) s.saveHold.team = s.mine;
+    const free = this.stack.find((o): o is Extract<Overlay, { id: "freeAgents" }> => o.id === "freeAgents");
+    const sign = free?.players?.find((p) => p.id === of("sign")) ?? null;
+    while (["moveSheet", "whoGoes", "faCard", "fCard"].includes(this.top()?.id ?? "")) this.back();
+    // The preview's team is the team now: no list waits a reply to follow.
+    const after = sheet?.preview?.after ?? null;
+    const list = this.top();
+    const at = (): string | undefined => (list?.id === "freeAgents" ? this.freeLines(list)[list.sel]?.p.id : list?.id === "fRoster" ? this.rosterLines(list)[list.sel]?.p.id : undefined);
+    const from = at();
+    if (free !== undefined && sign !== null) {
+      const lines = this.freeLines(free);
+      const i = lines.findIndex((l) => l.p.id === sign.id);
+      const next = (lines[i + 1] ?? lines[i - 1])?.p.id;
+      free.players = (free.players ?? []).filter((p) => p.id !== sign.id);
+      if (after !== null) s.mine = { ...s.mine, summary: after };
+      this.freeSelect(free, i === free.sel ? next : lines[free.sel]?.p.id);
+    }
+    if (after !== null) {
+      s.mine = { ...s.mine, summary: after };
+      for (const o of this.stack) if (o.id === "fRoster" && o.teamId === after.teamId) this.showRoster(o, after, o.facts);
+      this.teamChanged(after);
+    }
+    if (s.saveHold !== undefined && list !== undefined && from !== undefined) s.saveHold.moved = { list, from, to: at() };
+    if (list?.id === "fRoster" || list?.id === "freeAgents") this.revealPending = true;
+    this.cutAt = performance.now();
+    if (cut !== null || sign !== null) {
+      this.status = moveDone(cut, sign, team, after);
+      this.say(this.status);
+    }
+    this.frSend({ op: "save" }, "heldSave");
+    this.askMine();
+    this.askFree();
+    this.askOpenRosters();
+    this.frSend({ op: "seasonView" }, "seasonView");
+    this.askTraining();
+    if (s.summaries !== null) this.frSend({ op: "leagueSummaries" }, "seasonSummaries");
+  }
+
+  /** When the last cut or signing closed its screen, until another key is pressed; null after that. */
+  private cutAt: number | null = null;
+
+  /**
+   * The press that cut or signed a man, or marked one to go, still held or pressed a second time, does
+   * nothing more: not on the screen it was made on, nor on the one it goes back to. Every key that could
+   * act there counts; one that only moves about, Tab and Esc are his next press.
+   */
+  private leftoverCut(e: KeyboardEvent): boolean {
+    if (e.repeat && e.key === "1" && this.top()?.id === "moveSheet") return true;
+    if (this.cutAt == null) return false;
+    if (!/^(Arrow|Page|Home|End|Tab|Escape|F\d)/.test(e.key) && (e.repeat || performance.now() - this.cutAt < SECOND_PRESS_MS)) return true;
+    this.cutAt = null;
+    return false;
+  }
+
+  /** The user's own man on the card, once the season is in: why he can't be cut, or null when the card has no Cut. No card reached from the draft recap has one. */
+  private cutKey(top: Overlay | undefined): { readonly off: string | null } | null {
+    const o = top?.id === "fCard" ? this.orderAt(top) : null;
+    const v = this.fr.season?.view ?? null;
+    if (o === null || o.at === undefined || o.roster.pick === true || o.roster.summary === null || v === null) return null;
+    if (this.stack.some((x) => x.id === "draftRecap")) return null;
+    if (o.roster.teamId !== this.userTeamId() || !this.movesOn()) return null;
+    return { off: cutOff(v, o.roster.summary, o.at) };
+  }
+
+  private freeLines(top: Extract<Overlay, { id: "freeAgents" }>): FreeLine[] {
+    return freeLines(top.players ?? [], this.myTeam(), FREE_TABS[top.tab] ?? "All", FREE_SORTS[top.sort] ?? "overall");
+  }
+
+  /** Another position or order: the list starts at its top. */
+  private setFree(top: Extract<Overlay, { id: "freeAgents" }>, to: { readonly tab?: number; readonly sort?: number }): void {
+    top.tab = to.tab ?? top.tab;
+    top.sort = to.sort ?? top.sort;
+    top.sel = 0;
+    this.status = "";
+    this.revealPending = true;
+    this.say(to.sort === undefined ? `${FREE_TABS[top.tab] ?? ""}.` : `Sorted by ${FREE_SORT_LABEL[FREE_SORTS[top.sort] ?? "overall"]}.`);
+    this.render();
+  }
+
+  /** Free agents' keys: the list, Left and Right the position, S the order, Enter his card. True when handled. */
+  private freeKey(e: KeyboardEvent, top: Extract<Overlay, { id: "freeAgents" }>): boolean {
+    const k = e.key;
+    const n = this.freeLines(top).length;
+    const to = k === "ArrowDown" ? top.sel + 1 : k === "ArrowUp" ? top.sel - 1 : k === "PageDown" ? top.sel + 10 : k === "PageUp" ? top.sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    if (to !== null) {
+      top.sel = Math.max(0, Math.min(Math.max(0, n - 1), to));
+      this.status = "";
+      this.revealPending = true;
+      this.render();
+    } else if (k === "ArrowLeft" || k === "ArrowRight") this.setFree(top, { tab: (top.tab + (k === "ArrowRight" ? 1 : FREE_TABS.length - 1)) % FREE_TABS.length });
+    else if (/^s$/i.test(k)) {
+      if (!e.repeat) this.pick("S");
+    } else if (k === "Enter") {
+      if (!e.repeat) this.pick("Enter");
+    } else return false;
+    e.preventDefault();
+    return true;
+  }
+
+  /** Who goes' keys: the list and Enter. True when handled. */
+  private whoKey(e: KeyboardEvent, top: Extract<Overlay, { id: "whoGoes" }>): boolean {
+    const k = e.key;
+    const n = this.whoLines(top).length;
+    const to = k === "ArrowDown" ? top.sel + 1 : k === "ArrowUp" ? top.sel - 1 : k === "PageDown" ? top.sel + 10 : k === "PageUp" ? top.sel - 10 : k === "Home" ? 0 : k === "End" ? n - 1 : null;
+    if (to !== null) {
+      top.sel = Math.max(0, Math.min(Math.max(0, n - 1), to));
+      this.status = "";
+      this.revealPending = true;
+      this.render();
+    } else if (k === "Enter") {
+      if (!e.repeat) this.pick("Enter");
+    } else return false;
+    e.preventDefault();
+    return true;
+  }
+
+  private whoLines(top: Extract<Overlay, { id: "whoGoes" }>): WhoLine[] {
+    const t = top.trade;
+    if (t === undefined) return whoLines(this.myTeam(), top.sign, this.fr.league?.rounds ?? 0);
+    const theirs = playersById(t.partner);
+    const team: MyTeam | null = t.user === null ? null : { summary: t.user, ...(t.facts?.user === undefined ? {} : { facts: t.facts.user }) };
+    return tradeWhoLines(team, t.offer, t.offer.get.flatMap((id) => theirs.get(id) ?? []), this.tradeOver(t));
+  }
+
+  /** How many of his men the offer needs cut, in a franchise with roster moves. */
+  private tradeOver(t: TradeFront): number {
+    return this.movesOn() ? overBy(t.offer, t.user, this.fr.league?.rounds ?? 0) : 0;
+  }
+
+  /** The offer changed: its marks still fit it, the answer to the old one goes, and the new one is asked about. */
+  private tradeChanged(t: TradeFront, offer: OfferDraft): void {
+    t.offer = this.movesOn() ? fitCuts(offer, overBy(offer, t.user, this.fr.league?.rounds ?? 0)) : offer;
+    t.answer = null;
+    this.requestPreview(t);
+  }
+
+  /** Marks the man under the highlight to go with the trade, or keeps him. With enough marked, back to the trade. */
+  private markToGo(top: Extract<Overlay, { readonly trade: TradeFront }>, p: PlayerView): void {
+    const now = performance.now();
+    // The second press of one that has just done it.
+    if (top.last?.id === p.id && now - top.last.at < SECOND_PRESS_MS) return;
+    top.last = { id: p.id, at: now };
+    const t = top.trade;
+    const over = this.tradeOver(t);
+    const marked = t.offer.cuts?.includes(p.id) !== true;
+    this.tradeAfterNo(t, "changed");
+    this.tradeChanged(t, markCut(t.offer, p.id, over));
+    const left = over - (t.offer.cuts?.length ?? 0);
+    const words = markedText(p, marked, left);
+    if (marked && left === 0) {
+      this.back();
+      const under = this.top();
+      // The second tap or Enter behind this one does nothing on the trade screen.
+      if (under !== undefined) this.moveScreen = { top: under, at: now };
+      this.cutAt = now;
+      this.revealPending = true;
+    }
+    this.status = words;
+    this.say(words);
+    this.render();
+  }
+
+  /** The man before or after on the free agent card; the list under it follows. */
+  private stepFree(top: Extract<Overlay, { id: "faCard" }>, d: 1 | -1): void {
+    top.index = Math.max(0, Math.min(top.players.length - 1, top.index + d));
+    this.status = "";
+    // A Sign him kept until a save settles was for the man before.
+    const hold = this.fr.season?.saveHold;
+    if (hold !== undefined) hold.next = hold.next.filter((n) => n.top !== top);
+    const list = this.stack.at(-2);
+    if (list?.id === "freeAgents") this.freeSelect(list, top.players[top.index]?.id);
+    this.askSign(top);
+    this.render();
+  }
+
+  /** The sheet of a move, asked for as it will be sent. On its Esc row: Enter pressed twice makes no move. */
+  private openMoveSheet(cut: PlayerView, sign: FreeAgent | null): void {
+    const previewId = this.frSend({ op: "evaluateMove", move: { sign: sign?.id ?? null, cut: cut.id } }, "movePreview");
+    this.openOverlay({ id: "moveSheet", cut, sign, preview: null, previewId });
+    this.highlight = Math.max(0, (this.screenModel()?.rows.length ?? 1) - 1);
+    this.render();
+  }
+
+  /** The highlight on the row just picked, by its key too: Esc comes back to it. */
+  private markRow(action: string): void {
+    this.highlight = Math.max(0, this.screenModel()?.rows.findIndex((r) => r.action === action) ?? 0);
+  }
+
+  /** The front office's row actions. True when handled. */
+  private officeAct(top: Overlay, a: string): boolean {
+    switch (a) {
+      case "hubOffice":
+        this.markRow(a);
+        this.openOverlay({ id: "office" });
+        this.highlight = Math.max(0, this.screenModel()?.rows.findIndex((r) => r.on) ?? 0);
+        this.render();
+        return true;
+      case "officeFree":
+        this.markRow(a);
+        this.openOverlay({ id: "freeAgents", tab: 0, sort: 0, sel: 0, players: null, failed: false });
+        this.askFree();
+        this.askMine();
+        return true;
+      case "faPosition":
+        if (top.id === "freeAgents") this.setFree(top, { tab: (top.tab + 1) % FREE_TABS.length });
+        return true;
+      case "faSort":
+        if (top.id === "freeAgents") this.setFree(top, { sort: (top.sort + 1) % FREE_SORTS.length });
+        return true;
+      case "fCut": {
+        const at = this.orderAt(top);
+        if (at?.at === undefined) return true;
+        // Back on the roster, the highlight is on him, or on the next man once he is cut.
+        const i = this.rosterLines(at.roster).findIndex((l) => l.p.id === at.at?.id);
+        if (i >= 0) at.roster.sel = i;
+        this.openMoveSheet(at.at, null);
+        return true;
+      }
+      case "moveDo":
+        if (top.id === "moveSheet") this.sendHeld({ op: "makeMove", move: { sign: top.sign?.id ?? null, cut: top.cut.id } }, "moveMade", moveSave(top.cut, top.sign));
+        return true;
+      case "faCard":
+        if (top.id === "freeAgents") {
+          const players = this.freeLines(top).map((l) => l.p);
+          const card: Extract<Overlay, { id: "faCard" }> = { id: "faCard", players, index: Math.min(top.sel, players.length - 1), preview: null, previewId: 0 };
+          this.askSign(card);
+          this.openOverlay(card);
+        }
+        return true;
+      case "faPrev":
+      case "faNext":
+        if (top.id === "faCard") this.stepFree(top, a === "faNext" ? 1 : -1);
+        return true;
+      case "moveSign": {
+        const p = top.id === "faCard" ? top.players[top.index] : undefined;
+        const mine = this.fr.season?.mine;
+        if (p === undefined || mine === undefined) return true;
+        this.markRow(a);
+        if (roomNeeded(p, mine.summary, this.fr.league?.rounds ?? 0) === null) this.sendHeld({ op: "makeMove", move: { sign: p.id, cut: null } }, "moveMade", moveSave(null, p));
+        else {
+          const sel = Math.max(0, whoLines(mine, p, this.fr.league?.rounds ?? 0).findIndex((l) => l.off === null));
+          this.revealPending = true;
+          this.openOverlay({ id: "whoGoes", sign: p, sel });
+        }
+        return true;
+      }
+      case "whoPick": {
+        const l = top.id === "whoGoes" ? this.whoLines(top)[top.sel] : undefined;
+        if (top.id !== "whoGoes" || l === undefined) return true;
+        if (top.trade === undefined) this.openMoveSheet(l.p, top.sign);
+        else this.markToGo(top, l.p);
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
+  private moveSheetModel(top: Extract<Overlay, { id: "moveSheet" }>): ScreenModel {
+    const roster = this.stack.find((o): o is Extract<Overlay, { id: "fRoster" }> => o.id === "fRoster");
+    const team: MyTeam | undefined = roster?.summary == null ? this.fr.season?.mine : { summary: roster.summary, ...(roster.facts === undefined ? {} : { facts: roster.facts }) };
+    const guy = this.training()?.project ?? null;
+    return cutSheetScreen({ cut: top.cut, sign: top.sign, off: sheetOff(top.preview, this.moveWords()), body: team === undefined ? [] : cutLines({ cut: top.cut, sign: top.sign, team, preview: top.preview, guy: guy?.playerId === top.cut.id ? guy.name : null }) });
+  }
+
+  private freeCardModel(top: Extract<Overlay, { id: "faCard" }>): ScreenModel {
+    const p = top.players[top.index];
+    const o = { view: this.fr.season?.view ?? null, team: this.myTeam(), rounds: this.fr.league?.rounds ?? 0, preview: top.preview };
+    return freeCardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.players.length - 1, sign: p === undefined ? { off: "checking" } : signRow({ p, ...o }, this.moveWords()) });
+  }
+
+  /** The free agent card's body: the player card's block with no team or number, then what signing him does. */
+  private freeCardBody(top: Extract<Overlay, { id: "faCard" }>): HTMLElement[] {
+    const p = top.players[top.index];
+    if (p === undefined) return [];
+    const rated = (k: string, value: number | undefined): PlayerCardModel["ratings"][number] => ({ label: ratingLabel(k), value: value ?? 0 });
+    const model: PlayerCardModel = {
+      name: p.name,
+      position: p.position,
+      number: null,
+      overall: p.overall,
+      team: null,
+      facts: [],
+      ratingsHead: "Ratings",
+      ratings: [
+        ...BASE.map((k) => rated(k, (p.ratings as Readonly<Record<string, number>>)[k])),
+        ...positionSkills(p.position, this.templates?.overallWeights ?? {}).map((k) => rated(k, p.skills[k])),
+      ],
+    };
+    const card = h("div", { class: "card franchise-card", "data-player": p.id }, ...playerCard(model, this.cardPixels()));
+    return [h("div", { class: "free-card" }, card, ...signLines(p, this.myTeam(), top.preview).map((l) => h("p", { class: "sign-line" }, l)))];
+  }
+
+  /** Who goes, in the roster's frame. */
+  private whoFrame(top: Extract<Overlay, { id: "whoGoes" }>): HTMLElement {
+    const model = this.screenModel() as ScreenModel;
+    const guy = this.training()?.project?.playerId ?? null;
+    const t = top.trade;
+    const onRow = (i: number, e: MouseEvent): void => {
+      // For a trade a tap marks a man at once: not the second one of the tap that opened the list.
+      if (!this.rowTap(top, e) || (t !== undefined && performance.now() - top.at < SECOND_PRESS_MS)) return;
+      top.sel = i;
+      this.render();
+      this.pick("Enter");
+    };
+    const rounds = this.fr.league?.rounds ?? 0;
+    const line = t === undefined ? whoGoesLine(this.myTeam(), rounds, top.sign) : tradeWhoText(this.tradeOver(t), t.offer.cuts?.length ?? 0, rounds);
+    return h(
+      "div",
+      { class: "menu-frame dashboard franchise-roster-frame free-frame lineups" },
+      headLine(h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), h("span", { class: "note" }, line)), this.closeFor(model.title)),
+      h("section", { class: "sheet who-sheet" }, h("div", { class: "roster-scroll" }, whoTable(this.whoLines(top), guy, { sel: top.sel, label: "Your roster, lowest overall first", onRow }))),
+      this.keyLegend(this.drawn(top, model), model.title, {}, true),
+    );
+  }
+
+  /** Whether a click on a list's line is a press on it, not the click that follows a tap on the screen before (click.ts). */
+  private rowTap(top: Overlay, e: MouseEvent): boolean {
+    return clickPicks(e.detail) || this.pressedOn === undefined || this.pressedOn === top;
+  }
+
+  /** Free agents, in the roster's frame. */
+  private freeFrame(top: Extract<Overlay, { id: "freeAgents" }>): HTMLElement {
+    const model = this.screenModel() as ScreenModel;
+    const closed = movesClosed(this.fr.season?.view ?? null);
+    const count = this.rosterCount();
+    const tab = FREE_TABS[top.tab] ?? "All";
+    const lines = this.freeLines(top);
+    const sheet = h("section", { class: "sheet" });
+    if (lines.length > 0) {
+      const onRow = (i: number, e: MouseEvent): void => {
+        if (!this.rowTap(top, e)) return;
+        top.sel = i;
+        this.pick("Enter");
+      };
+      sheet.append(h("div", { class: "roster-scroll" }, freeTable(lines, { sel: top.sel, label: `Free agents, ${tab === "All" ? ALL_TAB_NAME.toLowerCase() : positionPlural(tab as Position)}`, onRow })));
+    } else if (top.failed || top.players !== null) sheet.append(h("p", { class: "soft" }, noFreeText(tab, top.failed, (top.players?.length ?? 0) > 0)));
+    return h(
+      "div",
+      { class: "menu-frame dashboard franchise-roster-frame free-frame lineups" },
+      headLine(h("div", { class: "trade-head" }, h("h1", { class: "menu-title" }, model.title), count === null ? null : h("span", { class: "note" }, `${count}.`)), this.closeFor(model.title)),
+      closed === null ? null : h("p", { class: "note" }, signingsClosed(closed)),
+      tabStrip(FREE_TABS.map((t) => ({ label: t, name: t === "All" ? ALL_TAB_NAME : positionTitle(t as Position) })), top.tab, "Position", (i) => this.setFree(top, { tab: i })),
+      h("p", { class: "small free-sort" }, `Sorted by ${FREE_SORT_LABEL[FREE_SORTS[top.sort] ?? "overall"]}.`, tab === "All" ? h("span", { class: "soft" }, ` ${ALL_TAB_NOTE}`) : null),
+      sheet,
+      this.keyLegend(this.drawn(top, model), model.title, {}, true),
+    );
   }
 
   // ---------------------------------------------------------------- your guy (docs/specs/m5-your-guy-design.md)
@@ -3376,7 +3943,8 @@ export class App {
       }
       return;
     }
-    s.training = keepTradedAway(s.training, res.view);
+    // With roster moves on, only a guy who had trained is named once he is gone (ruled 2026-12-26), so a reload says the same.
+    s.training = this.movesOn() ? res.view : keepTradedAway(s.training, res.view);
     const p = res.view.project;
     if (intent === "training") {
       if (s.offerPick && this.top()?.id === "hub") {
@@ -3428,8 +3996,21 @@ export class App {
     const s = this.fr.season;
     if (s === null) return;
     if (intent === "heldRevert") {
+      const undone = s.saveHold;
+      if (undone?.team !== undefined || undone?.trade !== undefined) {
+        // His team is the one before the move at once: nothing may read the undone one. What was
+        // pressed meanwhile was pressed on it, so it is dropped, and the line still says what failed.
+        if (undone.team !== undefined) s.mine = undone.team;
+        undone.next = [];
+        this.status = undone.words.failed;
+      }
+      if (undone?.trade !== undefined) this.tradeUndone(undone.trade);
       this.settleHold();
       this.askOpenRosters();
+      this.askFree();
+      // Pregame's teams were drawn from the change too.
+      const me = this.userTeamId();
+      if (me !== null && this.franchisePlay()?.summaries.has(me) === true) this.frSend({ op: "teamSummary", teamId: me }, "pregameTeam");
       return this.refreshSeason();
     }
     const hold = s.saveHold;
@@ -3439,6 +4020,7 @@ export class App {
       // A franchise loaded since (this one again, after an error) has its own season object: leave it alone.
       if (hold !== undefined && s.saveHold === hold && this.fr.season === s) {
         hold.next = [];
+        this.movedBack = hold.moved ?? null;
         if (hold.before === null || hold.before === undefined) this.settleHold();
         else {
           this.fr.record = hold.before;
@@ -3461,7 +4043,13 @@ export class App {
     const s = this.fr.season;
     const [next, ...rest] = s?.saveHold?.next ?? [];
     if (s === null) return;
+    const traded = s.saveHold?.trade !== undefined;
     s.saveHold = undefined;
+    if (traded) {
+      // The trade screen's rows come back on, and it no longer says it is working.
+      if (/^(\w[\w ?]*: )?still working on the trade\.$/i.test(this.status)) this.status = "";
+      this.render();
+    }
     if (next === undefined || this.top() !== next.top) return;
     // A held press may have become impossible since (he is first now): it says why, as a press does.
     const row = this.screenModel()?.rows.find((r) => r.action === next.action);
@@ -3581,9 +4169,11 @@ export class App {
   /** F7's model: Play (or Resume the game, with the peek's note) and Sim worded by state. */
   private hubModel(): ScreenModel {
     const st = this.hubNow();
-    if (st === null) return hubScreen({ state: "loading", playoffs: false, trades: this.hubTrades() });
+    const moves = this.movesOn();
+    const five = moves ? { office: hubOffice(this.fr.season?.view ?? null, this.fr.season?.mine?.summary.playerCount ?? null, this.fr.league?.rounds ?? 0) } : { trades: this.hubTrades() };
+    if (st === null) return hubScreen({ state: "loading", playoffs: false, ...five });
     const note = this.resumeNote();
-    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }), restarted: this.gameRestarts(), trades: this.hubTrades(), guy: hubGuy(this.training(), this.health()?.roster), hurt: rosterNote(this.health()) });
+    return hubScreen({ state: st.kind, playoffs: st.playoffs, ...(note === undefined ? {} : { resumeNote: note }), restarted: this.gameRestarts(), ...five, guy: hubGuy(this.training(), this.health()?.roster, moves), hurt: rosterNote(this.health()) });
   }
 
   /** F7's Trades row (slice 4): open until the deadline (W1), else off with the reason for `tradeClosed` (FR21). */
@@ -4312,6 +4902,21 @@ export class App {
     if (top?.id === "weekResults") return this.weekKey(e, top);
     if (top?.id === "trade") return this.tradeKey(e, top.t);
     if (top?.id === "tradePartner") return this.tradePartnerKey(e, top);
+    if (top?.id === "freeAgents") return this.freeKey(e, top);
+    if (top?.id === "whoGoes") return this.whoKey(e, top);
+    if (top?.id === "moveSheet" && (e.key === "PageDown" || e.key === "PageUp")) {
+      // Large text in a small desktop window: the sheet's lines scroll in their own column, which takes no focus.
+      const lines = this.root.menu.querySelector<HTMLElement>(".sf-head");
+      if (lines === null || lines.scrollHeight <= lines.clientHeight) return false;
+      lines.scrollTop += (e.key === "PageDown" ? 0.8 : -0.8) * lines.clientHeight;
+      e.preventDefault();
+      return true;
+    }
+    if (top?.id === "faCard" && /^s$/i.test(e.key)) {
+      if (!e.repeat) this.pick("S");
+      e.preventDefault();
+      return true;
+    }
     return false;
   }
 
@@ -4390,10 +4995,11 @@ export class App {
         this.openLeague(2);
         return true;
       case "hubTrades":
+        if (top.id === "office") this.markRow(a);
         this.openTrade();
         return true;
       default:
-        return this.guyAct(a) || this.tradeAct(top, a);
+        return this.guyAct(a) || this.officeAct(top, a) || this.tradeAct(top, a);
     }
   }
 
@@ -4404,6 +5010,14 @@ export class App {
     const me = this.userTeamId();
     const s = this.fr.season;
     if (me === null || s === null) return;
+    const kept = s.tradeKept;
+    if (kept !== undefined) {
+      delete s.tradeKept;
+      this.tradeLog({ event: "open" });
+      this.openOverlay({ id: "trade", t: kept });
+      this.askTrade(kept);
+      return;
+    }
     const t: TradeFront = { offer: emptyOffer(null), side: "user", unit: { user: 0, partner: 0 }, sel: { user: 0, partner: 0 }, scroll: { user: 0, partner: 0 }, user: null, partner: null, preview: null, previewId: 0, answer: null, waiting: false, afterNo: null };
     this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
     // The partner list's averages: the league's summaries as they stand (an accepted trade asks again).
@@ -4427,13 +5041,13 @@ export class App {
     t.afterNo = null;
   }
 
-  /** FR18: Trades on the hub, or Propose on the trade screen, pressed while trading is closed. */
+  /** FR18: Trades on the hub or in Front office, or Propose on the trade screen, pressed while trading is closed. */
   private noteClosedPress(top: Overlay, key: string): void {
     const v = this.fr.season?.view ?? null;
     if (v === null) return;
     const reason = tradeClosedReason(v.tradeClosed, v.phase, v.afterWeek);
     if (reason === null) return;
-    if ((top.id === "hub" && key === "5") || (top.id === "trade" && key === "Space")) this.tradeLog({ event: "closed", reason: `${top.id === "hub" ? "Trades" : "Propose"}: ${reason}` });
+    if ((top.id === "hub" && key === "5" && !this.movesOn()) || (top.id === "office" && key === "1") || (top.id === "trade" && key === "Space")) this.tradeLog({ event: "closed", reason: `${top.id === "trade" ? "Propose" : "Trades"}: ${reason}` });
   }
 
   /** The partner list's order: every other team, by team average (F8 Teams' default), from the league's summaries. */
@@ -4446,7 +5060,7 @@ export class App {
 
   /** The lines a side shows now: its unit's players in depth order, those in the offer marked. */
   private tradeSideLines(t: TradeFront, side: TradeSide): TradeLine[] {
-    return tradeLines(side === "user" ? t.user : t.partner, this.fr.league, t.unit[side], side === "user" ? t.offer.give : t.offer.get, t.facts?.[side]);
+    return tradeLines(side === "user" ? t.user : t.partner, this.fr.league, t.unit[side], side === "user" ? t.offer.give : t.offer.get, t.facts?.[side], side === "user" ? t.offer.cuts : undefined);
   }
 
   /** Why Propose is off now (trade.ts proposeOff), or null. */
@@ -4461,8 +5075,45 @@ export class App {
     const unit = TRADE_UNIT_WORD[TRADE_UNITS[t.unit[t.side]] ?? "offense"];
     const lines = this.tradeSideLines(t, t.side);
     const roster = t.side === "user" ? t.user : t.partner;
-    const toggleOff = t.offer.partner === null && t.side === "partner" ? "choose a team to trade with" : roster === null ? "loading the roster" : lines.length === 0 ? "no players in this unit" : null;
-    return tradeScreen({ partner: t.offer.partner === null ? null : this.seasonNick(t.offer.partner), unit, proposeOff: this.tradeProposeOff(t), toggleOff });
+    // The trade is made but not saved: what follows waits.
+    const saving = !t.waiting && this.fr.season?.saveHold?.trade !== undefined ? "still working on the trade" : null;
+    const toggleOff = saving !== null ? saving : t.offer.partner === null && t.side === "partner" ? "choose a team to trade with" : roster === null ? "loading the roster" : lines.length === 0 ? "no players in this unit" : null;
+    return tradeScreen({ partner: t.offer.partner === null ? null : this.seasonNick(t.offer.partner), unit, proposeOff: saving ?? this.tradeProposeOff(t), toggleOff, ...(this.movesOn() ? { cuts: saving === null ? this.tradeCutsRow(t) : { off: saving } } : {}) });
+  }
+
+  /** The trade screen's Who goes row: why it is off, or who goes so far. */
+  private tradeCutsRow(t: TradeFront): { readonly off: string | null; readonly note?: string } {
+    const over = this.tradeOver(t);
+    if (t.user === null) return { off: "loading the roster" };
+    return over === 0 ? { off: "nobody has to go" } : { off: null, note: cutsNote(this.tradeCutMen(t), over) };
+  }
+
+  private tradeCutMen(t: TradeFront): PlayerView[] {
+    const users = playersById(t.user);
+    return (t.offer.cuts ?? []).flatMap((id) => users.get(id) ?? []);
+  }
+
+  /** A trade whose save failed: both rosters, the offer and its marks as they were when he proposed. If he has left the screen, Trades opens on it. */
+  private tradeUndone({ t, was }: NonNullable<SaveHold["trade"]>): void {
+    if (was.facts === undefined) delete t.facts;
+    Object.assign(t, was, { sel: { ...was.sel }, answer: null });
+    if (this.stack.some((o) => o.id === "trade" && o.t === t)) this.askTrade(t);
+    else this.ensureSeason().tradeKept = t;
+  }
+
+  /** Asks again about an offer put back: its rosters, the league's averages and its preview, which says nothing over the failed save's words. */
+  private askTrade(t: TradeFront): void {
+    this.requestPreview(t);
+    t.quietId = t.previewId;
+    const me = this.userTeamId();
+    if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
+    if (t.offer.partner !== null) this.frSend({ op: "teamSummary", teamId: t.offer.partner }, "tradePartnerSummary");
+    this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
+  }
+
+  /** Why no trade action works now: the answer is out or, in a franchise with roster moves, the trade is not saved yet. Null when they do. */
+  private tradeBusy(t: TradeFront): string | null {
+    return t.waiting ? "Waiting for the answer..." : (this.fr.season?.saveHold?.words.waiting ?? null);
   }
 
   /** Asks evaluateTrade for the offer as it stands (F10: after each change); nothing to ask with no partner or an empty offer. */
@@ -4483,13 +5134,11 @@ export class App {
     const c = changePartner(t.offer, teamId, this.seasonNick(teamId));
     if (was !== teamId) {
       if (was !== null) this.tradeAfterNo(t, "partner");
-      t.offer = c.offer;
       t.partner = null;
       t.sel.partner = 0;
       t.scroll.partner = 0;
-      t.answer = null;
       this.frSend({ op: "teamSummary", teamId }, "tradePartnerSummary");
-      this.requestPreview(t);
+      this.tradeChanged(t, c.offer);
     }
     // Back to the trade screen (the list closes).
     if (this.top()?.id === "tradePartner") this.back();
@@ -4505,8 +5154,8 @@ export class App {
   }
 
   /** A trade action pressed while the answer is out: nothing happens, the status line says why. */
-  private tradeWaiting(): true {
-    this.status = TRADE_WAITING;
+  private tradeWaiting(why = TRADE_WAITING): true {
+    this.status = why;
     this.renderStatus();
     return true;
   }
@@ -4514,7 +5163,10 @@ export class App {
   /** The trade screen's row actions (pickRow, legend buttons). True when handled. */
   private tradeAct(top: Overlay, a: string): boolean {
     // While proposeTrade is out every trade action waits, keys and pointer alike (F10 States).
-    if ((top.id === "trade" || top.id === "tradePartner") && top.t.waiting && a.startsWith("trade")) return this.tradeWaiting();
+    if ((top.id === "trade" || top.id === "tradePartner") && a.startsWith("trade")) {
+      const busy = this.tradeBusy(top.t);
+      if (busy !== null) return this.tradeWaiting(busy);
+    }
     if (top.id === "tradePartner") {
       if (a !== "tradePartnerPick") return false;
       const p = this.partnerOrder()[top.sel];
@@ -4538,9 +5190,7 @@ export class App {
         const r = toggleOffer(t.offer, t.side, line.p.id, this.fr.league?.maxPerSide ?? 0);
         if (r.offer !== t.offer) {
           this.tradeAfterNo(t, "changed");
-          t.offer = r.offer;
-          t.answer = null;
-          this.requestPreview(t);
+          this.tradeChanged(t, r.offer);
           // Enter sent a request: its reply reveals the line once more (the meter and after lines land above it).
           this.tradeAwaitReply = true;
         }
@@ -4561,13 +5211,27 @@ export class App {
         t.scroll[t.side] = 0;
         this.render();
         return true;
+      case "tradeCuts": {
+        if (this.tradeOver(t) === 0) return true;
+        const who: Extract<Overlay, { readonly trade: TradeFront }> = { id: "whoGoes", trade: t, sel: 0, at: performance.now() };
+        const lines = this.whoLines(who);
+        // On the first man marked, else the first who can go.
+        const marked = lines.findIndex((l) => l.cut === true);
+        who.sel = Math.max(0, marked >= 0 ? marked : lines.findIndex((l) => l.off === null));
+        this.revealPending = true;
+        this.openOverlay(who);
+        return true;
+      }
       case "tradePropose": {
         const offer = tradeOffer(t.offer);
         if (offer === null || this.tradeProposeOff(t) !== null) return true;
         this.tradeAfterNo(t, "proposedAgain");
         t.waiting = true;
+        if (this.movesOn()) this.holdTrade(t);
         // FR18: the gaps (the partner's logged, never shown) and the word the meter showed for him.
-        const gaps = t.preview?.values === null || t.preview?.values === undefined ? {} : { userGap: t.preview.values.user.gap, partnerGap: t.preview.values.partner.gap, meterWord: partnerWord(t.preview.values.partner.gap) };
+        // With opinions on the preview has no partner's gap, so neither is logged.
+        const values = t.preview?.values ?? null;
+        const gaps = values === null ? {} : { userGap: values.user.gap, ...(values.partner === null ? {} : { partnerGap: values.partner.gap, meterWord: partnerWord(values.partner.gap) }) };
         const id = this.frSend({ op: "proposeTrade", offer }, "tradePropose");
         // The offer as sent: its answer is handled from this, whatever the screen shows by then.
         this.tradeOut().set(id, { offer, t, ...gaps });
@@ -4587,9 +5251,11 @@ export class App {
       return true;
     };
     // Waiting for the answer: keys are ignored (F10 States).
-    if (t.waiting) {
+    // With roster moves on the highlight still moves and Esc still goes back, until the trade is saved.
+    const busy = this.tradeBusy(t);
+    if (busy !== null && !(this.movesOn() && /^(ArrowUp|ArrowDown|Page|Home|End|Escape)/.test(k))) {
       if (k === "Tab") return false;
-      this.tradeWaiting();
+      this.tradeWaiting(busy);
       return done();
     }
     const n = this.tradeSideLines(t, t.side).length;
@@ -4610,6 +5276,10 @@ export class App {
       const inLists = at === null || at === document.body || (at instanceof HTMLElement && at.closest(".trade-sheet") !== null);
       if (!inLists || (e.shiftKey ? t.side === "user" : t.side === "partner")) return false;
       this.pick("Tab");
+      return done();
+    }
+    if ((k === "c" || k === "C") && this.movesOn()) {
+      if (!e.repeat) this.pick("C");
       return done();
     }
     if (e.repeat && k !== "ArrowLeft" && k !== "ArrowRight") return k === "Enter" || k === "u" || k === "U" || k === "p" || k === "P" ? done() : false;
@@ -4683,6 +5353,12 @@ export class App {
           this.status = `${kept.gone.length === 1 ? "A player is" : "Players are"} no longer on the roster: removed from the offer.`;
           this.requestPreview(t);
         }
+        if (this.movesOn()) {
+          // How many must go follows his roster; the highlight stays on a line of the list.
+          const fit = fitCuts(kept.offer, overBy(kept.offer, t.user, this.fr.league?.rounds ?? 0));
+          if (fit !== t.offer) this.tradeChanged(t, fit);
+          t.sel[which] = Math.max(0, Math.min(t.sel[which], this.tradeSideLines(t, which).length - 1));
+        }
         return false;
       }
       case "tradePreview": {
@@ -4695,9 +5371,15 @@ export class App {
         t.preview = res.preview;
         const a = res.preview.answer;
         if (appFault(a)) console.error(`Trade offer the screen should not build: ${JSON.stringify(a)}`);
-        // Not legal: the sentence in the status line too (F10 States).
+        // Not legal: the sentence in the status line too (F10 States), with roster moves off.
         const off = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0);
-        if (off !== null) this.status = off;
+        if (!this.movesOn()) {
+          if (off !== null) this.status = off;
+          return false;
+        }
+        // The offer area shows it already, so it is only said, once until the reason changes.
+        if (off !== null && off !== t.saidOff && id !== t.quietId) this.say(off);
+        t.saidOff = off;
         return false;
       }
       default:
@@ -4725,6 +5407,7 @@ export class App {
       console.error(`Franchise proposeTrade failed: ${JSON.stringify(res)}`);
       if (open) this.status = "No answer came back. Nothing changed. Try again.";
       this.tradeLog({ event: "offer", partner, give: offer.give.length, get: offer.get.length, answer: "noAnswer" });
+      this.tradeUnheld(t);
       return false;
     }
     const a = res.answer;
@@ -4732,22 +5415,28 @@ export class App {
     if (a.code === "accepted") {
       if (me !== null) this.frSend({ op: "teamSummary", teamId: me }, "tradeUserSummary");
       this.frSend({ op: "teamSummary", teamId: partner }, "tradePartnerSummary");
-      this.frSend({ op: "save" }, "tradeSave");
+      this.frSend({ op: "save" }, this.movesOn() ? "heldSave" : "tradeSave");
       this.frSend({ op: "leagueSummaries" }, "tradeSummaries");
       // Who is hurt may have changed teams.
       if (this.health() !== undefined) this.frSend({ op: "seasonView" }, "seasonView");
       this.askTraining();
-    }
-    const lines = answerLines(a, this.seasonNick(partner));
+      if (this.movesOn()) this.askMine();
+    } else this.tradeUnheld(t);
+    const extra = a.code === "accepted" && this.movesOn() ? this.tradeMoves(t, res.moves ?? [], partner) : [];
+    const lines = answerLines(a, this.seasonNick(partner), extra);
     // Polite live region: both lines (Accessibility), wherever the player is.
     if (lines !== null) this.say(`${lines.result} ${lines.body}`);
-    if (!open) return false;
+    if (!open) {
+      // He went back before the answer: it shows on the screen he is on.
+      if (this.movesOn() && lines !== null) this.status = `${lines.result} ${lines.body}`;
+      return false;
+    }
     if (lines === null) {
       // Closed or not legal between the preview and the press: the sentence, nothing changed.
       this.status = answerOff(a, me ?? "", (x) => this.seasonNick(x), this.fr.league?.rounds ?? 0) ?? "Nothing changed.";
       return false;
     }
-    t.answer = { answer: a, partner };
+    t.answer = { answer: a, partner, ...(extra.length === 0 ? {} : { extra }) };
     this.tradeAnswerDue = this.phone();
     if (a.code === "accepted") {
       // The offer empties only if it still names this partner (it can't change while waiting).
@@ -4757,6 +5446,25 @@ export class App {
       t.previewId = 0;
     } else if (PROPOSABLE.has(a.code)) t.afterNo = a.code;
     return false;
+  }
+
+  /** No trade was made, so there is nothing to save: what he pressed meanwhile goes on. */
+  private tradeUnheld(t: TradeFront): void {
+    if (this.fr.season?.saveHold?.trade?.t === t) this.settleHold();
+  }
+
+  /** What an accepted trade did beside the swap: "You cut R. Pell." "They cut J. Hale." From the rosters and the preview as they were proposed. */
+  private tradeMoves(t: TradeFront, moves: readonly MoveRecord[], partner: TeamId): string[] {
+    const names = new Map([...playersById(t.preview?.after?.partner ?? null), ...playersById(t.partner), ...playersById(t.user)]);
+    const nameOf = (id: string): string => shortName(names.get(id)?.name ?? "a player");
+    return [...movesText(moves.filter((m) => m.teamId !== partner), nameOf, YOU_DID), ...movesText(moves.filter((m) => m.teamId === partner), nameOf, THEY_DID)];
+  }
+
+  /** In a franchise with roster moves: from Propose until the answer is saved the other actions wait, as for a move, so a save that fails undoes the trade alone. */
+  private holdTrade(t: TradeFront): void {
+    const s = this.ensureSeason();
+    const was = { offer: t.offer, side: t.side, sel: { ...t.sel }, user: t.user, partner: t.partner, ...(t.facts === undefined ? {} : { facts: t.facts }) };
+    s.saveHold = { words: TRADE_SAVE, before: this.fr.record, next: [], ...(s.mine === undefined ? {} : { team: s.mine }), trade: { t, was } };
   }
 
   /** Before a rebuild: each roster list's scroll, and the end of a held row once the player has scrolled. */
@@ -4910,7 +5618,7 @@ export class App {
     const v = s?.view ?? null;
     const model = this.tradeModel(t);
     const one = this.tradeOneRoster();
-    const frame = h("div", { class: `menu-frame dashboard trade-frame${one ? " one-roster" : ""}${t.facts?.user === undefined ? "" : " lineups"}` });
+    const frame = h("div", { class: `menu-frame dashboard trade-frame${this.movesOn() ? " uneven" : ""}${one ? " one-roster" : ""}${t.facts?.user === undefined ? "" : " lineups"}` });
     const partnerId = t.offer.partner;
     const pnick = partnerId === null ? "" : this.seasonNick(partnerId);
     const team = partnerId === null ? undefined : this.seasonTeam(partnerId);
@@ -4927,30 +5635,40 @@ export class App {
     if (offerEmpty(t.offer)) offer.append(h("p", { class: "note trade-empty" }, "Add players from each roster."));
     else {
       const m = meterValues(t.preview);
+      const own = ownGap(t.preview);
+      const cut = this.tradeCutMen(t);
+      const max = this.motion?.trade.meterMax ?? 0;
       const hurt = (side: TradeSide, players: readonly PlayerView[]): Map<string, string> =>
         new Map(players.flatMap((p) => {
           const out = hurtOf(t.facts?.[side], p.id);
           return out === undefined ? [] : [[p.id, offerHurtText(p, out)] as const];
         }));
-      offer.append(offerSide("You give", give, "give", hurt("user", give)), m === null ? h("div", { class: "trade-meter none", "aria-hidden": "true" }) : valueMeter(m, pnick, this.motion?.trade.meterMax ?? 0), offerSide("You get", get, "get", hurt("partner", get)));
+      offer.append(offerSide("You give", give, "give", hurt("user", give), cut.length === 0 ? null : cutsLine(cut)), m !== null ? valueMeter(m, pnick, max) : own !== null ? ownMeter(own, max) : h("div", { class: "trade-meter none", "aria-hidden": "true" }), offerSide("You get", get, "get", hurt("partner", get)));
     }
     const off = this.tradeProposeOff(t);
     const notes = h("div", { class: "trade-notes" });
     // Beside Propose: the note, or why it is off (the empty offer's sentence is already where the offer goes).
     if (!offerEmpty(t.offer)) notes.append(h("p", { class: `note trade-propose${off === null ? "" : " off"}` }, off ?? "If they accept, the trade is made."));
-    const warn = tradeWarning(this.training(), t.offer.give);
+    const warn = tradeWarning(this.training(), [...t.offer.give, ...(t.offer.cuts ?? [])]);
     if (warn !== null) notes.append(h("p", { class: "note" }, warn));
     // The answer replaces the after lines until the offer next changes (F10).
-    const lines = t.answer === null ? null : answerLines(t.answer.answer, this.seasonNick(t.answer.partner));
+    const lines = t.answer === null ? null : answerLines(t.answer.answer, this.seasonNick(t.answer.partner), t.answer.extra);
     if (lines !== null) notes.append(h("p", { class: "trade-answer" }, lines.result), h("p", { class: "trade-answer-body" }, lines.body));
     else {
       const after = t.preview?.after ?? null;
       if (after !== null && t.user !== null && t.partner !== null) {
-        const both = new Map([...users, ...theirs]);
-        const moved = offerPositions([...t.offer.give, ...t.offer.get], both, this.fr.league);
-        const you = afterLine("you", afterParts(t.user, after.user, moved));
-        const them = afterLine("they", afterParts(t.partner, after.partner, moved));
-        for (const l of [you, them]) if (l !== null) notes.append(h("p", { class: "note trade-after" }, l));
+        const moves = t.preview?.moves ?? [];
+        // With opinions on nothing of theirs shows until they answer (docs/specs/m6a-screens-build.md, section 7).
+        const hidden = partnerHidden(t.preview);
+        const both = new Map([...(moves.length === 0 ? [] : playersById(after.partner)), ...users, ...theirs]);
+        const offered = [...t.offer.give, ...t.offer.get];
+        const of = (team: TeamId | null): string[] => moves.filter((x) => x.teamId === team).map((x) => x.playerId);
+        const you = afterLine("you", afterParts(t.user, after.user, offerPositions([...offered, ...(t.offer.cuts ?? [])], both, this.fr.league)));
+        const them = hidden ? null : afterLine("they", afterParts(t.partner, after.partner, offerPositions([...offered, ...of(partnerId)], both, this.fr.league)));
+        const { playerCount } = after.user;
+        const count = this.movesOn() && playerCount < (this.fr.league?.rounds ?? 0) ? `You'd have ${playerCount} players.` : null;
+        const theirMoves = hidden || partnerId === null ? "" : movesText(moves.filter((x) => x.teamId === partnerId), (id) => shortName(both.get(id)?.name ?? "a player"), THEY_WOULD).join(" ");
+        for (const l of [you, count, them, theirMoves === "" ? null : theirMoves]) if (l !== null) notes.append(h("p", { class: "note trade-after" }, l));
       }
     }
     frame.append(offer, notes);
@@ -4976,8 +5694,11 @@ export class App {
               phone: this.phone(),
               short: this.stacked(),
               onRow: (at, e) => {
-                if (t.waiting) {
-                  this.tradeWaiting();
+                // The second tap of the one that closed Who goes.
+                if (this.moveScreen != null && this.moveScreen.top === this.top() && performance.now() - this.moveScreen.at < SECOND_PRESS_MS) return;
+                const busy = this.tradeBusy(t);
+                if (busy !== null) {
+                  this.tradeWaiting(busy);
                   return;
                 }
                 const id = (n: number): string => `tr-${which}-${lines[n]?.p.id ?? ""}`;
@@ -4999,7 +5720,7 @@ export class App {
     if (one) sheet.append(side(t.side));
     else sheet.append(side("user"), side("partner"));
     const legend = this.keyLegend({ ...model, rows: drawnRows("trade", model.rows).filter((r) => r.key !== "P") }, "Trade keys", { Tab: "Tab" });
-    const help = h("p", { class: "small soft trade-help" }, "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
+    const help = h("p", { class: "small soft trade-help" }, this.movesOn() ? "How the trade model values your roster before and after. What they need to say yes is not shown." : "How the trade model values each roster before and after. You see your number. For them you see only whether they gain or lose; what they need to say yes is not shown.");
     // On a phone the bar is pinned: the help scrolls with the screen, not in the bar.
     if (!this.phone()) legend.append(help);
     // There the status sits over the keys in that bar, as the depth chart's does: after a roster as long as the
@@ -6178,6 +6899,7 @@ export class App {
     intro.el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       intro.skip();
+      this.tapGuard?.spend();
     });
     document.body.append(intro.el);
     if (this.wide === true) intro.el.classList.add("on-toss");
@@ -6919,13 +7641,22 @@ export class App {
       e.preventDefault();
       return;
     }
+    if (this.leftoverCut(e)) {
+      e.preventDefault();
+      return;
+    }
     // Enter or Space on a legend key the keyboard reached (Tab) presses that key, as a click does (A1).
     if ((k === "Enter" || k === " ") && this.game === null && this.tabFocus) {
       const f = legendButtonOf(document.activeElement);
       if (f !== null && this.root.menu.contains(f)) {
         e.preventDefault();
         const key = f.dataset["key"];
-        if (key !== undefined) this.pick(key);
+        if (key !== undefined) {
+          this.pick(key);
+          // The press that opened a trade's Who goes, pressed again, marks nobody.
+          const opened = this.top();
+          if (opened?.id === "whoGoes" && opened.trade !== undefined && key === "C") this.cutAt = performance.now();
+        }
         // A control with no key of its own (the phone draft room's Previous, Next, Sort and Close) hears its click.
         else f.click();
         return;
@@ -7215,6 +7946,7 @@ export class App {
     if (o.id === "fBox") this.askWp(o.result.gameId);
     this.screenTrail.open(o, this.highlight);
     this.stack.push(o);
+    this.moveScreen = o.id === "faCard" || o.id === "moveSheet" || o.id === "fCard" ? { top: o, at: performance.now() } : null;
     if (o.id === "box" || o.id === "card") this.requestBox();
     // The saved franchise error opens on Back up, Load confirm on Back.
     if (o.id === "loadConfirm") this.keyedSinceMove = true;
@@ -7229,6 +7961,7 @@ export class App {
     this.highlight = closed === undefined ? 0 : (this.screenTrail.close(closed) ?? 0);
     const now = this.top();
     if (closed?.id === "fCard" && now?.id === "fRoster" && now.facts !== undefined) this.revealPending = true;
+    if (closed?.id === "faCard") this.revealPending = true;
     // Back on week results from the Franchise menu: the held sim runs on (F11).
     if (this.top()?.id === "weekResults" && this.fr.season?.week?.held === true) this.simNext();
     // Back in the draft room from its menu: a beat the menu paused runs on (F5b).
@@ -7276,7 +8009,7 @@ export class App {
       case "back":
         if (top.id === "saveError") this.stack = [{ id: "title" }];
         // F10: nothing leaves the trade screen while its answer is out (the pointer included).
-        if ((top.id === "trade" || top.id === "tradePartner") && top.t.waiting) {
+        if ((top.id === "trade" || top.id === "tradePartner") && top.t.waiting && !this.movesOn()) {
           this.tradeWaiting();
           return;
         }
@@ -7363,7 +8096,7 @@ export class App {
           const team = top.f.team;
           f.building = true;
           // The app's quick-play settings, as session.ts plays them (F3).
-          this.frSend({ op: "create", seed: f.seed, userTeam: team.id, draftSlot: f.slot, standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS }, "create");
+          this.frSend({ op: "create", seed: f.seed, userTeam: team.id, draftSlot: f.slot, standouts: PLAY_STANDOUTS, closeCalls: PLAY_CLOSE_CALLS, ...(NEW_FRANCHISE_OFFICE === null ? {} : { office: NEW_FRANCHISE_OFFICE }) }, "create");
           this.render();
         }
         return;
@@ -8083,6 +8816,9 @@ export class App {
       // As for keys: a press too soon starts the guard over, so hammering the row never finishes the game.
       play.finishAskedAt = performance.now();
     }
+    const move = key === null ? null : this.movePress(key);
+    if (move === "early") key = null;
+    this.pressedOff = move === "off";
     this.pressedOn = this.clickScreen();
     this.clicks.down(key, this.clickScreen(), e.button);
     if (key !== null && tile === null && e.pointerType === "touch" && this.splashScreen() && !this.animating) this.holdMenuRow(key);
@@ -8090,6 +8826,89 @@ export class App {
       this.heldKey = "";
       this.holdTile(tile);
     }
+  }
+
+  /** The listeners that turn presses into picks, and keep a tap to one action (click.ts). */
+  private wirePresses(): void {
+    // On the window in the capture phase: a press is fresh before any handler acts on it, and an
+    // eaten click reaches no handler, on whatever screen it lands.
+    const taps = new TapGuard<unknown>();
+    this.tapGuard = taps;
+    const eat = (e: Event): void => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("pointerdown", (e) => taps.down(e.pointerType, this.clickScreen()), { capture: true });
+    window.addEventListener("click", (e) => (taps.eatsClick(e.detail, this.clickScreen()) ? eat(e) : undefined), { capture: true });
+    window.addEventListener("dblclick", (e) => (taps.eatsDoubleClick(e.detail, this.clickScreen()) ? eat(e) : undefined), { capture: true });
+    // Click to pick (Joseph): pointer up over the row pressed picks it, even if the panel was rebuilt
+    // in between (click.ts).
+    // A modifier held (Ctrl-click opens the context menu on a Mac) picks nothing.
+    // The same rule on the main menu (main menu spec MM21).
+    for (const el of [this.root.panel, this.root.menu]) {
+      el.addEventListener("pointerdown", (e) => this.onRowPointerDown(e));
+      el.addEventListener("pointermove", (e) => this.tileMove(e));
+      el.addEventListener("pointerup", (e) => this.onRowPointerUp(e));
+      el.addEventListener("mousedown", (e) => this.onRowMouseDown(e), { capture: true });
+      el.addEventListener("click", (e) => this.onRowClick(e), { capture: true });
+      el.addEventListener("pointercancel", () => {
+        this.clicks.cancel();
+        this.releaseTile();
+      });
+    }
+  }
+
+  /** The player card's pointers: hover on the field and the board, a tap on a mark, a swipe on the card. */
+  private wireMarkCard(): void {
+    // A tap's compatibility mouseleave is not a hover's end (Decision 6): it closes nothing.
+    const hover = (): boolean => hoverAllowed(this.inputMode, this.lastPointer);
+    // Hover a mark for his player card; leaving the field closes it.
+    this.root.canvas.addEventListener("mousemove", (e) => this.onFieldHover(e));
+    this.root.canvas.addEventListener("mouseleave", (e) => {
+      // Moving onto the card itself (it sits over the field) keeps it open.
+      if (hover() && !(e.relatedTarget instanceof Node && this.root.markCard.contains(e.relatedTarget))) this.leaveMarkCard();
+    });
+    this.root.markCard.addEventListener("mouseleave", (e) => {
+      if (hover() && e.relatedTarget !== this.root.canvas && e.relatedTarget !== this.board) this.leaveMarkCard();
+    });
+    this.board.addEventListener("mousemove", (e) => this.onBoardHover(e));
+    this.board.addEventListener("mouseleave", (e) => {
+      if (hover() && this.markCardHovered && !(e.relatedTarget instanceof Node && this.root.markCard.contains(e.relatedTarget))) this.leaveMarkCard();
+    });
+    // Stacked: tap a mark for his player card (Decision 10); a sideways swipe on the card pages it.
+    this.root.canvas.addEventListener("pointerup", (e) => this.onFieldTap(e));
+    this.root.markCard.addEventListener("pointerdown", (e) => (this.swipeFrom = this.pointOf(e)));
+    this.root.markCard.addEventListener("pointerup", (e) => this.onCardSwipe(e));
+    this.root.markCard.addEventListener("pointercancel", () => (this.swipeFrom = null));
+    // A touch or pen tap outside the open card, the field and the board closes it, and what was tapped
+    // still acts. Where it began is noted on the press (a swipe redraws the card before the release
+    // gets here). The close waits for the bubble phase: its redraw replaces the button under the finger.
+    let outside = false;
+    const { canvas, markCard } = this.root;
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        const at = e.target as Node | null;
+        outside = e.pointerType !== "mouse" && this.markCard !== null && ![markCard, canvas, this.board].some((el) => el.contains(at));
+      },
+      { capture: true },
+    );
+    const close = (): void => {
+      if (outside) this.closeMarkCard();
+      outside = false;
+    };
+    window.addEventListener("pointerup", (e) => {
+      // A pen may press as a mouse does: its click is lost if its button is replaced before it. So
+      // the close waits for that click, unless the press already acted.
+      if (e.pointerType !== "pen" || this.tapGuard?.acted() === true) close();
+    });
+    window.addEventListener("click", close);
+    window.addEventListener("pointercancel", () => (outside = false));
+  }
+
+  /** opensOnPress, its press used up when it opens. */
+  private opensOnPress(el: HTMLElement, open: () => void): void {
+    opensOnPress(el, open, () => this.tapGuard?.spend());
   }
 
   /** The panel's and menu's pointer handlers (franchise screens' names): the same press and release as rowDown and rowUp. */
@@ -8101,14 +8920,33 @@ export class App {
     this.rowUp(e);
   }
 
+  /** The screen just opened when it is one with a move on it, and when. */
+  private moveScreen: { readonly top: Overlay; readonly at: number } | null = null;
+  /** Whether the press under way began on a move's row that was off. */
+  private pressedOff = false;
+
+  /**
+   * A pointer on a row that makes a move: "early" too soon after its screen opened, when it is the
+   * second tap of the one that opened it, else whether the row is on. Null for any other row.
+   */
+  private movePress(key: string): "early" | "on" | "off" | null {
+    const m = this.moveScreen;
+    if (m == null || this.top() !== m.top) return null;
+    const row = this.screenModel()?.rows.find((r) => r.key === key);
+    if (row === undefined || !MOVE_ROWS.has(row.action)) return null;
+    return performance.now() - m.at < SECOND_PRESS_MS ? "early" : row.on ? "on" : "off";
+  }
+
   /** Pointer up: the row pressed picks if the pointer is still on it (click.ts); a held tile lets go. */
   private rowUp(e: PointerEvent): void {
     const key = this.clicks.up(this.rowKeyAt(e), this.clickScreen(), e.button);
     this.releaseTile();
-    if (key !== null && !this.animating) {
-      this.rowPicked = true;
-      this.pick(key);
-    }
+    // The row was off when the press began and has come on since: he pressed what it said then.
+    if (key !== null && this.pressedOff === true && this.movePress(key) === "on") return;
+    if (key === null || this.animating) return;
+    this.rowPicked = true;
+    this.tapGuard?.spend();
+    this.pick(key);
   }
 
   /**
@@ -8119,7 +8957,15 @@ export class App {
   private onRowClick(e: MouseEvent): void {
     if (this.rowPicked && e.detail >= 1) e.stopPropagation();
   }
-  /** Whether the press since the last pointer down picked a row (onRowClick). */
+
+  /**
+   * The mousedown a browser makes up after a tap that has picked its row (a mouse's own comes before
+   * its release): it lands on the next screen and would take the focus that screen has just placed.
+   */
+  private onRowMouseDown(e: MouseEvent): void {
+    if (this.rowPicked) e.preventDefault();
+  }
+  /** Whether the press since the last pointer down picked a row (onRowClick, onRowMouseDown). */
   private rowPicked = false;
 
   /** A finger moving over the sheet: the hold follows it from tile to tile; off the tiles it lets go (release there picks nothing). */
@@ -8202,12 +9048,15 @@ export class App {
   /** Stacked: a tap on a mark opens his player card (the M key's touch path); a tap on empty field does nothing. */
   private onFieldTap(e: PointerEvent): void {
     if (!this.phone() || uiMode(this.game) !== "game" || e.button !== 0 || this.whyOpen() !== null) return;
+    // A tap that skipped the intro lifts over the field: it opens nothing.
+    if (this.tapGuard?.acted() === true) return;
     const rect = this.rectOf(this.root.canvas);
     const p = this.pointOf(e);
     const hit = markAt(this.phoneMarks(), p.x - rect.left, p.y - rect.top, this.layoutNow.markPx);
     // The standout plate opens his card, as a tap on his mark does (C1).
     const id = hit?.id ?? plateAt(this.animator.plate?.() ?? null, p.x - rect.left, p.y - rect.top);
     if (id === null) return;
+    this.tapGuard?.spend();
     this.openMarkCard(id);
     this.markCardHovered = false;
   }
@@ -8227,7 +9076,9 @@ export class App {
     if (from === null || !this.phone() || this.markCard === null) return;
     // The system's back-gesture zone is window px (32), so in layout px it is 32 / k.
     const d = swipePage(from, this.pointOf(e), this.pageNow().width, PHONE.edgeSwipe / this.pageK());
-    if (d !== 0) this.stepMarkCard(d);
+    if (d === 0) return;
+    this.tapGuard?.spend();
+    this.stepMarkCard(d);
   }
 
   /**
@@ -8814,7 +9665,7 @@ export class App {
     if (!calling) return strip;
     // Menu pinned at the right end, the Last play button 6 px before it, the free space before the pair (R2).
     const lastBtn = h("button", { class: "strip-btn strip-last", type: "button" }, "Last play");
-    opensOnPress(lastBtn, () => this.openLastPlaySheet());
+    this.opensOnPress(lastBtn, () => this.openLastPlaySheet());
     const btns = h("span", { class: "strip-btns" }, lastBtn);
     const m = g.menu;
     if (m !== null && isFirstScreen(m) && this.top()?.id === "game") {
@@ -8855,7 +9706,7 @@ export class App {
   /** The line's block: a label and one text, the whole of it the button that opens the Last play sheet. `hurt`: the injury lines under the text. `line`: its one-line form, for a block the fit steps may not hide. */
   private phoneLastLine(name: string, label: string, text: HTMLElement, hurt: readonly HTMLElement[], line?: string): HTMLElement {
     const sec = h("section", { class: "ov-report phone-last", "aria-label": name, role: "button", tabindex: "0", "data-form": "full" }, h("p", { class: "section-label" }, label), text, ...hurt, line === undefined ? null : h("p", { class: "result-line" }, line));
-    opensOnPress(sec, () => this.openLastPlaySheet());
+    this.opensOnPress(sec, () => this.openLastPlaySheet());
     // A role=button: Enter or Space opens it too (a held key's repeat goes on to onKey's repeat guard).
     sec.addEventListener("keydown", (e: KeyboardEvent) => {
       if ((e.key !== "Enter" && e.key !== " ") || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -9262,24 +10113,25 @@ export class App {
     const done = h("button", { class: "strip-btn strip-done", type: "button" }, "Done");
     // Press-based, as every phone control here: the browser's click after the tap that opened replay
     // mode (the Last play sheet's Replay row) lands on whatever now sits under the finger.
-    opensOnPress(done, () => this.closeReplay());
+    this.opensOnPress(done, () => this.closeReplay());
     const gap = h("div", { class: "board-gap", "aria-hidden": "true" });
     const bar = new ScrubBar(true);
     // The Paths toggle sits in the strip line before Done (docs/specs/m2-hide-paths-replay-toggle.md, decision 4).
     bar.setPaths(this.replayPaths);
-    opensOnPress(bar.paths, () => this.togglePaths(false));
+    this.opensOnPress(bar.paths, () => this.togglePaths(false));
     const strip = h("section", { class: "phone-strip replay-strip", "aria-label": "Replay" }, h("span", { class: "replay-title" }, REPLAY_TITLE.full), h("span", { class: "strip-btns" }, bar.paths, done));
     const b = bar.buttons as NonNullable<ScrubBar["buttons"]>;
-    opensOnPress(b.play, () => this.replayToggle());
+    this.opensOnPress(b.play, () => this.replayToggle());
     const jump = (dir: 1 | -1) => (): void => this.replayMove((tl, t) => jumpT(tl, bar.markers, t, dir));
-    opensOnPress(b.prevMarker, jump(-1));
-    opensOnPress(b.nextMarker, jump(1));
+    this.opensOnPress(b.prevMarker, jump(-1));
+    this.opensOnPress(b.nextMarker, jump(1));
     // The steps: one on the press, then, held, every 100 ms after 400 ms (designed). A keyboard's click (detail 0) steps once.
     for (const [btn, dir] of [[b.stepBack, -1], [b.stepForward, 1]] as const) {
       const step = (): void => this.replayMove((tl, t) => stepT(tl, t, dir * SCRUB.stepMs));
       btn.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
         this.stopReplayRepeat();
+        this.tapGuard?.spend();
         step();
         const again = (ms: number): void => {
           this.replayRepeat = window.setTimeout(() => {
@@ -9305,6 +10157,7 @@ export class App {
       this.replayDrag = { id: e.pointerId, next: null, raf: 0 };
       bar.el.classList.add("dragging");
       // A press during a replay pauses it at the pressed t.
+      this.tapGuard?.spend();
       this.replayAt(t);
     });
     tr.addEventListener("pointermove", (e) => {
@@ -9753,7 +10606,17 @@ export class App {
         return franchiseRosterScreen({ team: this.seasonNick(top.teamId), unit: UNITS[top.unit] ?? "Offense", empty: this.rosterLines(top).length === 0, order: this.orderKeysOn(top), stats: this.pastDraft() ? top.stats === true : null, ...(top.pick === true ? { pick: { off } } : {}) });
       }
       case "fCard":
-        return franchiseCardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.players.length - 1, order: this.orderKeysOn(top) });
+        return franchiseCardScreen({ hasPrev: top.index > 0, hasNext: top.index < top.players.length - 1, order: this.orderKeysOn(top), cut: this.cutKey(top) });
+      case "office":
+        return officeScreen({ trades: this.hubTrades(), count: this.rosterCount() });
+      case "freeAgents":
+        return freeAgentsScreen({ tab: FREE_TABS[top.tab] ?? "All", sort: FREE_SORTS[top.sort] ?? "overall", state: top.failed ? "failed" : top.players === null ? "waiting" : "ready", empty: this.freeLines(top).length === 0 });
+      case "faCard":
+        return this.freeCardModel(top);
+      case "whoGoes":
+        return whoGoesScreen({ off: this.whoLines(top)[top.sel]?.off ?? null, marked: this.whoLines(top)[top.sel]?.cut === true });
+      case "moveSheet":
+        return this.moveSheetModel(top);
       case "hub":
         return this.hubModel();
       case "franchiseMenu":
@@ -10151,7 +11014,7 @@ export class App {
     const wpFocused = this.wpFocused();
     const scrolled = this.frameScroll(menu);
     // The same player card drawn again (Move up, Automatic, its save) stays where it was scrolled to.
-    const cardAt = same && top?.id === "fCard" && !this.revealPending ? menu.scrollTop : null;
+    const cardAt = same && (top?.id === "fCard" || top?.id === "faCard") && !this.revealPending ? menu.scrollTop : null;
     const manWas = cardMan(menu);
     const frame = this.menuFrame();
     markSentences(frame);
@@ -10237,6 +11100,8 @@ export class App {
     if (this.top()?.id === "draft") return;
     const btn = scope.querySelector<HTMLButtonElement>(`button[data-i="${this.highlight}"]`);
     if (btn !== null) return focus(btn);
+    const grid = this.top()?.id === "freeAgents" || this.top()?.id === "whoGoes" ? scope.querySelector<HTMLElement>(".free-agents") : null;
+    if (grid !== null) return focus(grid);
     const line = [...scope.querySelectorAll<HTMLElement>("tr"), ...scope.querySelectorAll<HTMLElement>(".br-game")].find((tr) => tr.classList.contains("sel"));
     if (line !== undefined) {
       line.setAttribute("tabindex", "-1");
@@ -10341,7 +11206,7 @@ export class App {
     }
     return h(
       "div",
-      { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && top.id === "fCard" ? " card-split" : ""}` },
+      { class: `menu-frame${NARROW_MENU_SCREENS.has(top.id) ? " narrow" : ""}${top.id === "faCard" || (top.id === "fCard" && this.orderAt(top)?.roster.facts !== undefined) ? " lineups card-frame" : ""}${this.phone() && SPLIT_MENU_SCREENS.has(top.id) ? " rows-split" : ""}${this.phone() && (top.id === "fCard" || top.id === "faCard") ? " card-split" : ""}${top.id === "moveSheet" ? " move-sheet" : ""}` },
       // Pregame: the face-off is the title; the screen title shrinks to a type.label line.
       this.heading(top, top.id === "pregame" ? h("h1", { class: "pregame-label" }, model.title) : h("h1", { class: `menu-title${top.id === "guy" ? " guy-title" : ""}` }, model.title)),
       // Pregame's sheet is marked so the sideways form can put the tape and the rows side by side (styles.css).
@@ -10404,6 +11269,10 @@ export class App {
         return this.tradeFrame(top.t, true);
       case "tradePartner":
         return this.tradePartnerFrame(top);
+      case "freeAgents":
+        return this.freeFrame(top);
+      case "whoGoes":
+        return this.whoFrame(top);
       case "franchiseMenu": {
         // An overlay, like the pause menu, over the screen it was opened from (the hub, the recap or week results).
         const under = this.stack.at(-2);
@@ -11112,7 +11981,7 @@ export class App {
   /** Pointer: hover moves the highlight (as Rows), double-click drafts, a heading sorts, a tab or tracker row sets the position. */
   private roomHover(i: number): void {
     const room = this.fr.room;
-    // A finger's compatibility mouse events hover nothing.
+    // A tap's compatibility mouseenter is not a hover (Decision 6).
     if (room === null || room.sel === i || this.keyedSinceMove || !hoverAllowed(this.inputMode, this.lastPointer)) return;
     room.sel = i;
     if (this.patchRoomMove()) return;
@@ -11739,7 +12608,7 @@ export class App {
     const reason = (this.phone() && (this.inputMode === "touch" || held || this.splashScreen())) || home ? "" : this.offReason();
     const status = home && this.status !== "" && this.offReason().endsWith(`: ${this.status}.`) ? "" : this.status;
     const top = this.top();
-    const busy = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : top?.id === "trade" && top.t.waiting && top.t.offer.partner !== null ? `Waiting for the ${this.seasonNick(top.t.offer.partner)}...` : "Working...";
+    const busy = top?.id === "franchiseNew" && top.f.building ? "Building the player pool..." : top?.id === "trade" && top.t.waiting && top.t.offer.partner !== null ? `Waiting for the ${this.seasonNick(top.t.offer.partner)}...` : top?.id === "freeAgents" && top.players === null ? FREE_LOADING : "Working...";
     const waiting = this.backup.waiting();
     const working = { kind: "working" as const, text: waiting ?? (this.working ? busy : "") };
     if (top?.id === "draft") return [working, { kind: "press" as const, text: this.roomStatus() }].filter((p) => p.text !== "");
@@ -12214,7 +13083,7 @@ export class App {
       else this.pressed = null;
     }
     b.addEventListener("click", (e) => {
-      if (clickPicks(e.detail)) onClick();
+      if (clickPicks(e.detail) && this.movePress(r.key) !== "early") onClick();
     });
     const hover = (): void => {
       // On Home a row or a card shows its call on the board as it takes the highlight, as a play card does.
@@ -12325,7 +13194,7 @@ export class App {
     // The same at the top, for the pinned header line.
     const head = this.headClear(box);
     box.style.setProperty("--head-clear", `${head}px`);
-    if (this.top()?.id === "fRoster") this.placeRosterScroll();
+    if (this.top()?.id === "fRoster" || this.top()?.id === "freeAgents" || this.top()?.id === "whoGoes") this.placeRosterScroll();
     const screen = this.clickScreen();
     const fresh = screen !== this.revealedScreen;
     // F10 is placed after its rosters' own scroll (revealTradeLine), on a fresh screen or a cursor key only.
@@ -12356,7 +13225,7 @@ export class App {
     this.revealPending = false;
     this.revealedScreen = screen;
     const shown = this.top();
-    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" || shown?.id === "league" || shown?.id === "weekResults" ? shown : null;
+    const roster = shown?.id === "roster" || shown?.id === "franchiseTeam" || shown?.id === "fRoster" || shown?.id === "freeAgents" || shown?.id === "whoGoes" || shown?.id === "league" || shown?.id === "weekResults" ? shown : null;
     // The panel is shared by every screen: a new one must not open at the last one's scroll. The
     // first row or line goes back to the top too, so the heading, breadcrumb or table header above
     // it shows. A table's selected line is its cursor (A1): it is what comes into view.
@@ -12494,7 +13363,7 @@ export class App {
       return rows;
     }
     const rows = this.rowsGroup(model.title, list);
-    if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy" || top.id === "franchise" || top.id === "franchiseNew" || top.id === "franchiseSaveError" || top.id === "franchiseMenu")) rows.classList.add("notes-under");
+    if (this.phone() && (top.id === "settings" || top.id === "gamePace" || top.id === "guy" || top.id === "office" || top.id === "franchise" || top.id === "franchiseNew" || top.id === "franchiseSaveError" || top.id === "franchiseMenu")) rows.classList.add("notes-under");
     // The box score's tabs on a phone: a strip that wraps rather than a column of rows (Every screen, Box score).
     if (this.phone() && top.id === "box") {
       rows.classList.add("tab-strip");
@@ -13130,6 +13999,7 @@ export class App {
       this.scrubDrag = { id: e.pointerId, next: null, raf: 0, off };
       bar.el.classList.add("dragging");
       // A press during a replay pauses it; from rest-away it cuts to the record at the pressed t (PS6).
+      this.tapGuard?.spend();
       this.scrubAt(t);
     });
     tr.addEventListener("pointermove", (e) => {
@@ -13697,8 +14567,12 @@ export class App {
         return this.pickTeamBody(top);
       case "fCard":
         return this.franchiseCardBody(top);
+      case "faCard":
+        return this.freeCardBody(top);
       case "guy":
         return this.guyBody();
+      case "moveSheet":
+        return (this.screenModel()?.body ?? []).map((l) => h("p", { class: "sheet-line" }, l));
       case "pickGuy":
       case "franchiseReplace":
       case "franchiseRoute":

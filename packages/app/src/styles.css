@@ -5511,6 +5511,11 @@ hr.hairline {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* Who he cuts to make room (M6 A), a line like the men above it. */
+.trade-cuts {
+  margin: 4px 0 0;
+  font-size: calc(15px * var(--text-scale));
+}
 .trade-offer-none {
   margin: 0;
   font-size: calc(15px * var(--text-scale));
@@ -6990,6 +6995,53 @@ html.layout-stacked .phone-last[data-form="line"] > .injury-line {
 .roster-help {
   margin: 8px 0;
 }
+/* Free agents: the highlighted line is the cursor, so the table draws no ring of its own. */
+.free-frame .tabs {
+  margin: 12px 0 0;
+}
+.free-frame .free-sort {
+  margin: 8px 0;
+}
+.free-agents:focus-visible {
+  outline: none;
+}
+/* The cut sheet: its lines read as one block, close enough that both choices show on a small phone. */
+.move-sheet .sheet-line {
+  margin: 4px 0;
+}
+html.layout-stacked .menu-frame.move-sheet > .sheet > .rows {
+  margin-top: 12px;
+}
+/* The title holds two names: small enough at large text that a long one stays whole; sideways it has a third of the width. */
+html.layout-stacked .move-sheet > .menu-title {
+  font-size: calc(44px * min(var(--text-scale), 1.1));
+}
+html.layout-short .move-sheet > .menu-title {
+  font-size: calc(28px * min(var(--text-scale), 1.1));
+}
+/* A cut, a signing and your guy together run to six sentences: a wider sheet of smaller lines keeps both choices in view. */
+html.layout-short .menu-frame.move-sheet {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+}
+html.layout-short .move-sheet .sheet-line {
+  margin: 2px 0;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.3;
+}
+/* What signing a free agent does, under his card; sideways, over it, where the first screen shows it. */
+.sign-line {
+  margin: 4px 0;
+}
+html.layout-short .free-card {
+  display: flex;
+  flex-direction: column;
+}
+html.layout-short .free-card > .sign-line {
+  order: -1;
+}
+.free-frame .who-sheet {
+  margin-top: 12px;
+}
 /* The status line over the keys. It is held, so the keys never move when words come or go. */
 .main-menu .lineups .key-legend > .status,
 .main-menu .trade-frame .key-legend > [role="status"] {
@@ -8466,6 +8518,22 @@ html.layout-stacked .meter-row > .meter-word {
 html.layout-stacked .meter-row > .meter-team:last-child {
   grid-column: 1 / 3;
   grid-row: 2;
+}
+/* With roster moves, large text puts the partner's word under the nickname, never over it. */
+html.layout-stacked .trade-frame.uneven .meter-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+html.layout-stacked .trade-frame.uneven .meter-row > .meter-bar {
+  flex: 1 1 64px;
+}
+html.layout-stacked .trade-frame.uneven .meter-row > .meter-team:last-child {
+  order: 1;
+  flex: 0 0 auto;
+  margin-right: auto;
+}
+html.layout-stacked .trade-frame.uneven .meter-row > .meter-word {
+  order: 2;
 }
 html.layout-stacked .menu-frame.trade-frame > .trade-sheet {
   min-height: 0;

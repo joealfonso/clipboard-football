@@ -80,21 +80,27 @@ describe("this repo's heavy shard plan", () => {
     expect(shards.flatMap((s) => s.files).sort()).toEqual(listed);
   }, 60_000);
 
-  it("matches the workflow's matrix", () => {
+  it("wires heavy-plan into test-heavy-shard's dynamic matrix", () => {
+    const planJob = job("heavy-plan");
+    expect(planJob).toMatch(/\n {4}if: \$\{\{ !github\.event\.pull_request\.draft \}\}\n/);
+    expect(planJob).toContain("node scripts/test/select-heavy-shards.mjs");
     const block = job("test-heavy-shard");
-    const matrix = /\n\s+shard: \[([^\]]*)\]/.exec(block)?.[1];
-    expect(matrix?.split(",").map((x) => Number(x.trim()))).toEqual(shards.map((s) => s.shard));
+    expect(block).toMatch(/\n {4}needs: heavy-plan\n/);
     expect(block).toMatch(/fail-fast: false/);
-    expect(block).toMatch(/\n {4}if: \$\{\{ !github\.event\.pull_request\.draft \}\}\n/);
+    expect(block).toContain("fromJson(needs.heavy-plan.outputs.shards)");
     expect(block).toContain("node scripts/test/run-heavy-shard.mjs --shard ${{ matrix.shard }}");
+    // `--all` returns every shard in the plan.
+    const all = node("select-heavy-shards.mjs", ["--all", "--root", root]);
+    expect(all.code, all.out).toBe(0);
+    expect(JSON.parse(all.out)).toMatchObject({ shards: shards.map((s) => s.shard), partial: false });
   });
 });
 
 describe("the workflow's test-heavy job", () => {
   const block = job("test-heavy");
 
-  it("waits for every shard and runs even when one fails, except on a draft PR", () => {
-    expect(block).toMatch(/\n {4}needs: test-heavy-shard\n/);
+  it("waits for heavy-plan and test-heavy-shard and runs even when one fails, except on a draft PR", () => {
+    expect(block).toMatch(/\n {4}needs: \[heavy-plan, test-heavy-shard\]\n/);
     expect(block).toMatch(/\n {4}if: \$\{\{ !cancelled\(\) && !github\.event\.pull_request\.draft \}\}\n/);
   });
 
@@ -114,6 +120,20 @@ describe("the workflow's test-heavy job", () => {
   it("is the only job that runs the heavy suite whole or in part", () => {
     expect(workflow.match(/run-heavy-shard\.mjs/g)).toHaveLength(1);
     expect(workflow).not.toMatch(/run: pnpm test:heavy/);
+  });
+});
+
+describe("the workflow's sharded default test job", () => {
+  const shardBlock = job("test-shard");
+  const aggBlock = job("test");
+
+  it("runs 4 test shards and merges them through check-known-failures", () => {
+    expect(shardBlock).toMatch(/shard: \[1, 2, 3, 4\]/);
+    expect(shardBlock).toContain("node scripts/test/run-test-shard.mjs --shard ${{ matrix.shard }} --total 4");
+    expect(aggBlock).toMatch(/\n {4}needs: test-shard\n/);
+    expect(aggBlock).toContain("node scripts/test/merge-test-shards.mjs --total 4");
+    expect(aggBlock).toContain("node scripts/test/check-known-failures.mjs test-merged/vitest-report.json");
+    expect(aggBlock).toContain("needs.test-shard.result != 'success'");
   });
 });
 
@@ -372,5 +392,67 @@ describe("test-heavy's merge and check", () => {
     expect(check).toBeUndefined();
     expect(existsSync(join(merged, "vitest-report.json"))).toBe(false);
     expect(existsSync(join(merged, "vitest-run-end.json"))).toBe(false);
+  });
+
+  it("supports merging a selected subset with --shards and checking with --partial", () => {
+    const dir = shardRoot();
+    const list = trackedList(dir, [
+      { file: "test/a.heavy.test.ts", name: A1 },
+      { file: "test/c.heavy.test.ts", name: C2 },
+    ]);
+    const merged = mkdtempSync(join(dir, "merged-sub-"));
+    const merge = node("merge-heavy-shards.mjs", ["--root", dir, "--shards", "1", "--out-dir", merged, writeShard(dir, 1, { failed: [A1] })]);
+    expect(merge.code, merge.out).toBe(0);
+    // Without --partial, C2 in shard 2 looks stale; with --partial, shard 1 passes cleanly while still checking A1.
+    const strict = node("check-known-failures.mjs", [join(merged, "vitest-report.json"), "--run-end", join(merged, "vitest-run-end.json"), "--list", list, "--root", dir]);
+    expect(strict.code).toBe(1);
+    const partial = node("check-known-failures.mjs", [join(merged, "vitest-report.json"), "--run-end", join(merged, "vitest-run-end.json"), "--list", list, "--root", dir, "--partial"]);
+    expect(partial.code, partial.out).toBe(0);
+  });
+});
+
+describe("select-heavy-shards path filtering", () => {
+  it.each<[string, string[], number[], boolean]>([
+    ["docs and CSS only", ["docs/PERF.md", "packages/app/src/styles.css", "packages/app/src/ui/draftDom.ts", "data/teams/places.json"], [], false],
+    ["franchise changes only", ["packages/sim/src/franchise/pool.ts", "data/franchise/pool.json"], [1, 2], true],
+    ["recommend changes only", ["packages/app/src/ui/advice.ts", "data/recommend/check.json"], [5], true],
+    ["motion UI changes only", ["packages/app/src/ui/motion.ts"], [3, 4, 6], true],
+    ["core engine changes run all shards", ["packages/sim/src/engine/resolve.ts"], [1, 2, 3, 4, 5, 6], false],
+    ["CI workflow changes run all shards", [".github/workflows/ci.yml"], [1, 2, 3, 4, 5, 6], false],
+  ])("%s", (_label, files, wantShards, wantPartial) => {
+    const r = node("select-heavy-shards.mjs", ["--root", root, "--files", ...files]);
+    expect(r.code, r.out).toBe(0);
+    expect(JSON.parse(r.out)).toMatchObject({ shards: wantShards, partial: wantPartial });
+  });
+
+  it("run-heavy label forces all shards even on docs-only PRs", () => {
+    const r = node("select-heavy-shards.mjs", ["--root", root, "--files", "README.md", "--labels", JSON.stringify([{ name: "run-heavy" }])]);
+    expect(r.code, r.out).toBe(0);
+    expect(JSON.parse(r.out)).toMatchObject({ shards: [1, 2, 3, 4, 5, 6], partial: false });
+  });
+});
+
+describe("merge-test-shards", () => {
+  it("merges shards cleanly and rejects missing or duplicate shards or duplicate files", () => {
+    const dir = shardRoot();
+    const writeTestShard = (n: number, total: number, files: string[]) => {
+      const out = mkdtempSync(join(dir, `tshard-${n}-`));
+      const { report, runEnd } = reportFor(dir, files, {});
+      writeFileSync(join(out, "shard.json"), JSON.stringify({ shard: n, total, root: dir, vitest: { status: 0, signal: null, error: null, crashed: false } }));
+      writeFileSync(join(out, "vitest-report.json"), JSON.stringify(report));
+      writeFileSync(join(out, "vitest-run-end.json"), JSON.stringify(runEnd));
+      return out;
+    };
+    const s1 = writeTestShard(1, 2, ["test/a.heavy.test.ts"]);
+    const s2 = writeTestShard(2, 2, ["test/b.heavy.test.ts"]);
+    const merged = mkdtempSync(join(dir, "tmerged-"));
+    const ok = node("merge-test-shards.mjs", ["--root", dir, "--total", "2", "--out-dir", merged, s2, s1]);
+    expect(ok.code, ok.out).toBe(0);
+    const missing = node("merge-test-shards.mjs", ["--root", dir, "--total", "2", "--out-dir", mkdtempSync(join(dir, "tm-")), s1]);
+    expect(missing.code).toBe(1);
+    expect(missing.out).toContain("shard 2/2 is missing");
+    const dupFile = node("merge-test-shards.mjs", ["--root", dir, "--total", "2", "--out-dir", mkdtempSync(join(dir, "td-")), s1, writeTestShard(2, 2, ["test/a.heavy.test.ts"])]);
+    expect(dupFile.code).toBe(1);
+    expect(dupFile.out).toContain("appeared in both shard 1 and shard 2");
   });
 });
