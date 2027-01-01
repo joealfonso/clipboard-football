@@ -3,6 +3,7 @@
 // schemas that produce the data types live in franchise-schema.ts. Everything here is designed
 // unless a data file cites a source (docs/specs/m4-franchise-core.md).
 
+import type { DraftThemeId } from "./draft-themes";
 import type { BaseRating, CurvePoint, Position, StandoutKindId } from "./engine";
 import type { DecisionAnswer, DefenseLine, GameData, KickingLine, PassingLine, PlayerLine, PuntingLine, ReceivingLine, RushingLine } from "./game";
 import type { StaffConfig } from "./recommend";
@@ -1001,7 +1002,10 @@ export type DraftView = DraftOpenView | DraftDoneView;
  * (DraftOpenView is assignable to it). `available` must be in board order.
  */
 export interface DraftAiInput {
-  readonly available: readonly Pick<AvailablePlayer, "id" | "position" | "overall">[];
+  readonly available: readonly (Pick<AvailablePlayer, "id" | "position" | "overall"> & {
+    readonly ratings?: AvailablePlayer["ratings"] | undefined;
+    readonly skills?: AvailablePlayer["skills"] | undefined;
+  })[];
   readonly onClock: { readonly positions: Readonly<Record<Position, Pick<DraftPositionRule, "count" | "use" | "legal">>> };
 }
 
@@ -1037,6 +1041,8 @@ export interface AutoPickPreview extends DraftChoice {
   readonly target: number;
   readonly neededToStart: number;
   readonly neededToTarget: number;
+  /** The active user draft theme that boosted this pick, when any applied. */
+  readonly themeId?: DraftThemeId | undefined;
 }
 
 export interface LegalPicks {

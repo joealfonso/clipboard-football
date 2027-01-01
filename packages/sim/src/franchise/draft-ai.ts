@@ -6,6 +6,8 @@
 // and its own profile, so it reads nothing a human cannot see on the board (B7). A misreading is of
 // the public overall, never a look at a rating behind it.
 
+import type { DraftThemeId } from "../../../shared/src/draft-themes";
+import { draftThemeBonus } from "../../../shared/src/draft-themes";
 import type { Position } from "../../../shared/src/engine";
 import type { AutoPickReason, DraftAiConfig, DraftAiInput, DraftChoice, DraftProfile } from "../../../shared/src/franchise";
 import { normal } from "../loop/league";
@@ -84,12 +86,13 @@ export function evaluationError(profile: DraftProfile, playerId: string, drawn: 
 
 interface Scored {
   readonly best: DraftChoice | null;
+  readonly bestTheme: DraftThemeId | null;
   /** The highest-overall legal marked player the roster can use (starter or depth), when `targets` is given. */
   readonly bestTarget: DraftChoice | null;
 }
 
 /** One pass over the board, which is in board order: overall descending, ties by id. */
-function scoreBoard(input: DraftAiInput, config: DraftAiConfig, profile: DraftProfile, targets: ReadonlySet<string> | null): Scored {
+function scoreBoard(input: DraftAiInput, config: DraftAiConfig, profile: DraftProfile, targets: ReadonlySet<string> | null, themes?: readonly DraftThemeId[]): Scored {
   const style = config.styles[profile.style];
   const rules = input.onClock.positions;
   const bonus = {} as Record<Position, number>;
@@ -104,8 +107,10 @@ function scoreBoard(input: DraftAiInput, config: DraftAiConfig, profile: DraftPr
   }
   const curves = config.valueCurve ?? {};
   const drawn = drawnErrors(profile);
+  const hasThemes = themes !== undefined && themes.length > 0;
   const firstAt: Partial<Record<Position, string>> = {};
   let best: DraftChoice | null = null;
+  let bestTheme: DraftThemeId | null = null;
   let bestTarget: DraftChoice | null = null;
   for (const c of input.available) {
     const rule = rules[c.position];
@@ -114,15 +119,19 @@ function scoreBoard(input: DraftAiInput, config: DraftAiConfig, profile: DraftPr
     const curve = curves[c.position];
     const value = curve === undefined ? worth[c.position] * c.overall : tilt[c.position] * curveValue(curve, c.overall);
     const noise = worth[c.position] * evaluationError(profile, c.id, drawn);
-    const score = value + bonus[c.position] + noise;
+    const th = hasThemes ? draftThemeBonus(c, rule.use, themes) : null;
+    const score = value + bonus[c.position] + noise + (th === null ? 0 : th.bonus);
     const top = best === null || score > best.score || (score === best.score && c.id < best.playerId);
     const topTarget = targets !== null && bestTarget === null && rule.use !== "extra" && targets.has(c.id);
     if (!top && !topTarget) continue;
     const choice: DraftChoice = { playerId: c.id, position: c.position, overall: c.overall, value, need: bonus[c.position], noise, score, use: rule.use, bestAtPosition: firstAt[c.position] === c.id };
-    if (top) best = choice;
+    if (top) {
+      best = choice;
+      bestTheme = th?.matchedTheme ?? null;
+    }
     if (topTarget) bestTarget = choice;
   }
-  return { best, bestTarget };
+  return { best, bestTheme, bestTarget };
 }
 
 /** The AI's pick for the team on the clock, or null when it has no legal pick. */
@@ -132,16 +141,19 @@ export function chooseAiPick(input: DraftAiInput, config: DraftAiConfig, profile
 
 export interface AutoChoice extends DraftChoice {
   readonly reason: AutoPickReason;
+  readonly themeId?: DraftThemeId | undefined;
 }
 
 /**
  * The user's auto-pick (and auto-draft): the highest-overall marked target (ties by id) that is legal
  * and that the roster can use as a starter or as depth; with none, the AI policy's pick under the
- * autoPick profile. The reason names only what decided: `target`, a need bonus that applied, or neither.
+ * autoPick profile (optionally tilted by the user's selected draft themes). The reason names only
+ * what decided: `target`, a need bonus that applied, or neither.
  */
-export function chooseUserAutoPick(input: DraftAiInput, targets: readonly string[], config: DraftAiConfig, profile: DraftProfile): AutoChoice | null {
-  const { best, bestTarget } = scoreBoard(input, config, profile, targets.length === 0 ? null : new Set(targets));
+export function chooseUserAutoPick(input: DraftAiInput, targets: readonly string[], config: DraftAiConfig, profile: DraftProfile, themes?: readonly DraftThemeId[]): AutoChoice | null {
+  const { best, bestTheme, bestTarget } = scoreBoard(input, config, profile, targets.length === 0 ? null : new Set(targets), themes);
   if (bestTarget !== null) return { ...bestTarget, reason: "target" };
   if (best === null) return null;
-  return { ...best, reason: best.need > 0 ? (best.use === "starter" ? "needStarter" : "needDepth") : "bestAvailable" };
+  const reason: AutoPickReason = best.need > 0 ? (best.use === "starter" ? "needStarter" : "needDepth") : "bestAvailable";
+  return bestTheme === null ? { ...best, reason } : { ...best, reason, themeId: bestTheme };
 }

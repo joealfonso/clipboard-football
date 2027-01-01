@@ -284,11 +284,12 @@ export function draftMenuScreen(o: { readonly picksLeft: number; readonly seed: 
  * body is the same at every Animation speed (revision 3): auto-draft runs at Skip pace and can't be
  * stopped. `instant` is ignored.
  */
-export function autoDraftConfirmScreen(o: { readonly picksLeft: number; readonly instant?: boolean }): ScreenModel {
+export function autoDraftConfirmScreen(o: { readonly picksLeft: number; readonly instant?: boolean; readonly themes?: readonly string[] }): ScreenModel {
+  const themeLine = o.themes !== undefined && o.themes.length > 0 ? [`Active themes: ${o.themes.join(", ")}.`] : [];
   return {
     id: "draftAutoConfirm",
     title: `Auto-draft your ${o.picksLeft} remaining ${o.picksLeft === 1 ? "pick" : "picks"}?`,
-    body: ["Targets are taken first when the roster can use them. The draft will finish at once and can't be stopped."],
+    body: ["Targets are taken first when the roster can use them. The draft will finish at once and can't be stopped.", ...themeLine],
     rows: [row("1", "Auto-draft", "draftAutoGo"), row("Esc", "Back", "back")],
   };
 }

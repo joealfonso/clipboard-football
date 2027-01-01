@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, FreeAgent, InjuryNotice, LeaderRow, LeagueLeaders, MoveAnswer, MovePreview, MoveRecord, OpinionTradePreview, PlayerView, PlayResult, Position, Recommendation, SeasonResult, Standings, TeamId, TeamPool, TeamSeasonStats, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView, UserGameOnLoad } from "@clipboard-football/shared";
+import { draftThemeById, normalizeDraftThemes, type AutoPickPreview, type AvailablePlayer, type Bracket, type DraftPickEntry, type DraftThemeId, type DraftView, type FranchiseTeam, type FreeAgent, type InjuryNotice, type LeaderRow, type LeagueLeaders, type MoveAnswer, type MovePreview, type MoveRecord, type OpinionTradePreview, type PlayerView, type PlayResult, type Position, type Recommendation, type SeasonResult, type Standings, type TeamId, type TeamPool, type TeamSeasonStats, type TeamSummary as FranchiseTeamSummary, type TradeAnswer, type TradeOffer, type TradePreview, type TrainingProjectView, type TrainingView, type UserGameOnLoad } from "@clipboard-football/shared";
 import type { BoxScore, Drive, TeamBox } from "@clipboard-football/sim";
 import type { SaveData, SaveReplay } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -198,11 +198,13 @@ import {
   skillsText,
   sortKeys,
   strongestThinnest,
+  THEME_SORT_KEY,
+  themeAnnouncement,
   tickerEntries,
   turnAnnouncement,
   type CompareSort,
 } from "./draftRoom";
-import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, needsSummaryBar, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, ticker, tracker } from "./draftDom";
+import { boardTable, compareSide, compareTable, detailPane, draftBug, feedTable, fillOf, needsSummaryBar, ownInk, recapTable, recapUnits, rosterTable, type RosterLine, tabStrip, teamPlate, themeBar, ticker, tracker } from "./draftDom";
 import {
   bracketColumns,
   bracketGames,
@@ -722,6 +724,8 @@ interface DraftRoom {
   /** DRAFT_TABS index and the sort key: both keep their values between picks. */
   tab: number;
   sort: string;
+  /** User-selected draft themes guiding auto-pick, auto-draft, and board fit cues. */
+  themes: DraftThemeId[];
   /** The highlighted board row. */
   sel: number;
   /** Decision 6: the extra player the first Enter warned about; the next Enter drafts him. */
@@ -2319,7 +2323,7 @@ export class App {
   private openDraftRoom(): void {
     const fr = this.fr;
     this.stopBeat();
-    fr.room = { view: null, teams: [], preview: undefined, tab: 0, sort: "overall", sel: 0, armed: null, note: null, busy: "", beat: null, auto: "off", digest: "", scroll: 0, recap: null, savedPick: 0, cache: null, targetOut: false, deferred: false, fit: null, trim: null };
+    fr.room = { view: null, teams: [], preview: undefined, tab: 0, sort: "overall", themes: [], sel: 0, armed: null, note: null, busy: "", beat: null, auto: "off", digest: "", scroll: 0, recap: null, savedPick: 0, cache: null, targetOut: false, deferred: false, fit: null, trim: null };
     fr.phase = "draft";
     this.stack = [{ id: "title" }, { id: "draft" }];
     this.highlight = 0;
@@ -2371,6 +2375,74 @@ export class App {
     if (live.textContent !== "") live.textContent = "";
   }
 
+  private draftThemesKey(seed: number, userTeam: TeamId): string {
+    return `clipboard-football:draft-themes:${seed}:${userTeam}`;
+  }
+
+  private loadDraftThemes(seed: number, userTeam: TeamId): DraftThemeId[] {
+    try {
+      const raw = globalThis.localStorage?.getItem(this.draftThemesKey(seed, userTeam));
+      if (raw == null || raw === "") return [];
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? normalizeDraftThemes(parsed.filter((x): x is string => typeof x === "string")) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveDraftThemes(seed: number, userTeam: TeamId, themes: readonly DraftThemeId[]): void {
+    try {
+      const key = this.draftThemesKey(seed, userTeam);
+      if (themes.length === 0) globalThis.localStorage?.removeItem(key);
+      else globalThis.localStorage?.setItem(key, JSON.stringify(themes));
+    } catch {
+      // Storage unavailable (private mode or headless test).
+    }
+  }
+
+  /** Toggles one draft theme on or off, updating board fit cues and auto-pick preview immediately. */
+  private roomToggleTheme(id: DraftThemeId): void {
+    const room = this.fr.room;
+    if (room === null || room.auto === "running") return;
+    const v = room.view;
+    const next = room.themes.includes(id) ? room.themes.filter((x) => x !== id) : normalizeDraftThemes([...room.themes, id]);
+    room.themes = next;
+    if (next.length === 0 && room.sort === THEME_SORT_KEY) room.sort = "overall";
+    room.cache = null;
+    if (v !== null) this.saveDraftThemes(v.seed, v.userTeam, next);
+    this.frSend({ op: "setDraftThemes", themes: next }, "roomPreview");
+    this.say(themeAnnouncement(next));
+    this.render();
+  }
+
+  /** Clears all active draft themes and returns sort to Overall if sorted by Theme fit. */
+  private roomClearThemes(): void {
+    const room = this.fr.room;
+    if (room === null || room.auto === "running" || room.themes.length === 0) return;
+    const v = room.view;
+    room.themes = [];
+    if (room.sort === THEME_SORT_KEY) room.sort = "overall";
+    room.cache = null;
+    if (v !== null) this.saveDraftThemes(v.seed, v.userTeam, []);
+    this.frSend({ op: "setDraftThemes", themes: [] }, "roomPreview");
+    this.say(themeAnnouncement([]));
+    this.render();
+  }
+
+  /** Toggles sorting the draft board by active theme fit vs Overall. */
+  private roomToggleThemeSort(): void {
+    const room = this.fr.room;
+    if (room === null || room.auto === "running" || room.themes.length === 0) return;
+    room.sort = room.sort === THEME_SORT_KEY ? "overall" : THEME_SORT_KEY;
+    room.sel = 0;
+    room.scroll = 0;
+    room.detailUp = false;
+    room.cache = null;
+    const b = this.roomBoard();
+    this.say(boardAnnouncement(b.tab, room.sort, b.rows.length));
+    this.render();
+  }
+
   /** The board as the room shows it now: the tab, its columns, the sort, the rows. */
   private roomBoard(): { tab: string; columns: string[]; rows: AvailablePlayer[] } {
     const room = this.fr.room;
@@ -2378,7 +2450,7 @@ export class App {
     if (room === null || v === null || v === undefined) return { tab: "All", columns: [], rows: [] };
     const tab = DRAFT_TABS[room.tab] ?? "All";
     const lay = this.roomLayout();
-    const rows = boardRows(v, tab, room.sort);
+    const rows = boardRows(v, tab, room.sort, room.themes);
     const columns = ratingColumns(tab, this.templates?.overallWeights ?? {}, lay.ratingCols, room.sort);
     // A target's mark ("◆ Target", A8) widens the mark column. Its width is measured with the table
     // (fitBoardWidth): rating columns drop from the right (AWR, then AGI) before Use is cut.
@@ -2463,8 +2535,10 @@ export class App {
         // FR18: the draft's log entry starts the first time its room opens.
         this.draftLog(res.view, () => undefined);
         room.busy = null;
+        room.themes = this.loadDraftThemes(res.view.seed, res.view.userTeam);
         this.setRoomView(res.view, false);
         this.frSend({ op: "teams", seed: res.view.seed }, "roomTeams");
+        if (room.themes.length > 0 && !res.view.done) this.frSend({ op: "setDraftThemes", themes: room.themes }, "roomPreview");
         if (res.view.autoDraft && !res.view.done) {
           // FR26: a save with auto-draft still on (an error after the confirm) never restarts it
           // without a fresh confirm: it is turned off, then the board opens at the user's pick.
@@ -2929,13 +3003,13 @@ export class App {
         room.scroll = 0;
         room.detailUp = false;
         const next = this.roomBoard();
-        if (!sortKeys(next.columns).includes(room.sort)) room.sort = "overall";
+        if (!sortKeys(next.columns, room.themes).includes(room.sort)) room.sort = "overall";
         const b = this.roomBoard();
         this.say(boardAnnouncement(b.tab, room.sort, b.rows.length));
         break;
       }
       case "draftSort": {
-        const keys = sortKeys(columns);
+        const keys = sortKeys(columns, room.themes);
         room.sort = keys[(keys.indexOf(room.sort) + d + keys.length) % keys.length] ?? "overall";
         room.detailUp = false;
         room.sel = 0;
@@ -10521,7 +10595,8 @@ export class App {
       }
       case "draftAutoConfirm": {
         const v = this.fr.room?.view;
-        return autoDraftConfirmScreen({ picksLeft: v === null || v === undefined ? 0 : picksLeft(v) });
+        const themes = (this.fr.room?.themes ?? []).map((id) => draftThemeById(id).label);
+        return autoDraftConfirmScreen({ picksLeft: v === null || v === undefined ? 0 : picksLeft(v), ...(themes.length === 0 ? {} : { themes }) });
       }
       case "draftLog":
         return draftLogScreen({ mine: top.mine });
@@ -11631,6 +11706,7 @@ export class App {
       );
     } else {
       const b = this.roomBoard();
+      const themes = themeBar({ active: room.themes, sortByTheme: room.sort === THEME_SORT_KEY, onToggle: (id) => this.roomToggleTheme(id), onSortFit: () => this.roomToggleThemeSort(), onClear: () => this.roomClearThemes() });
       const tabs = DRAFT_TABS.map((t) => ({ label: t === "Targets" ? `Targets ${v.user.targetsAvailable.length}` : t, name: t === "All" ? ALL_TAB_NAME : t === "Targets" ? `Targets, ${v.user.targetsAvailable.length}` : positionTitle(t as Position) }));
       const strip = tabStrip(tabs, room.tab, "Position", (i) => this.roomSetTab(DRAFT_TABS[i] as string));
       // A3: one line; on a narrow board the gap between tabs goes to 0 first.
@@ -11640,8 +11716,8 @@ export class App {
       const sorted = h("span", { class: "small" }, `Sorted by ${ratingLabel(room.sort)}.`, b.tab === "All" ? h("span", { class: "soft" }, ` ${ALL_TAB_NOTE}`) : null);
       const head = h("div", { class: "board-head" }, sorted, h("span", { class: "small" }, `${count(tabCount(v, b.tab))} available`));
       // One column: the sort line shares the tab strip's line, so the board keeps a row.
-      if (lay.columns === 1) sheet.append(h("div", { class: "board-head one-line" }, strip, head));
-      else sheet.append(strip, head);
+      if (lay.columns === 1) sheet.append(themes, h("div", { class: "board-head one-line" }, strip, head));
+      else sheet.append(themes, strip, head);
       const only = onlySpecialistsLine(v, b.tab, b.rows);
       if (only !== null) sheet.append(h("p", { class: "note board-only" }, only));
       if (b.rows.length === 0) sheet.append(h("p", { class: "soft board-empty" }, emptyBoardText(b.tab, v.availableCount > 0)));
@@ -11692,7 +11768,7 @@ export class App {
     const info = h("div", { class: "room-info" });
     const running = room.auto === "running";
     const board = beat === null && !running ? this.roomBoard() : null;
-    if (board !== null) info.append(this.phoneBoardControls(v, board.tab));
+    if (board !== null) info.append(this.phoneBoardControls(v, board.tab), themeBar({ active: room.themes, sortByTheme: room.sort === THEME_SORT_KEY, onToggle: (id) => this.roomToggleTheme(id), onSortFit: () => this.roomToggleThemeSort(), onClear: () => this.roomClearThemes() }));
     // Upright at 150% text and up the lines are tall: the board comes right after its controls, the lines under it.
     const under = board !== null && this.stacked() && this.settings.textSize >= 150;
     const lines = under ? h("div", { class: "room-info room-lines" }) : info;
@@ -11889,17 +11965,17 @@ export class App {
     const p = this.roomBoard().rows[room.sel];
     if (p === undefined) return h("section", { class: "draft-detail" });
     const posSummary = v.summaries.find((s) => s.teamId === v.userTeam)?.positions[p.position];
-    return detailPane({ p, view: v, target: v.user.targets.includes(p.id), skills: positionSkills(p.position, this.templates?.overallWeights ?? {}), personnel: this.ui?.personnel ?? null, posSummary });
+    return detailPane({ p, view: v, target: v.user.targets.includes(p.id), skills: positionSkills(p.position, this.templates?.overallWeights ?? {}), personnel: this.ui?.personnel ?? null, posSummary, themes: room.themes });
   }
 
   /** The board's table, rebuilt only when its view, tab, sort or columns change; a move only moves the highlight. */
   private boardElement(tab: string, columns: readonly string[], rows: readonly AvailablePlayer[]): HTMLElement {
     const room = this.fr.room as DraftRoom;
     const v = room.view as DraftView;
-    const key = JSON.stringify([tab, room.sort, columns, v.user.targets, room.teams.length]);
+    const key = JSON.stringify([tab, room.sort, columns, v.user.targets, room.teams.length, room.themes]);
     let c = room.cache;
     if (c === null || c.key !== key || c.view !== v) {
-      const built = boardTable({ rows, columns, showPos: tab === "All" || tab === "Targets", sortBy: room.sort, targets: new Set(v.user.targets), onRow: (i) => this.roomHover(i), onMove: (i, e) => this.roomPoint(i, e), onDraft: (i) => this.roomDoubleClick(i), onSort: (k) => this.roomSortBy(k) });
+      const built = boardTable({ rows, columns, showPos: tab === "All" || tab === "Targets", sortBy: room.sort, targets: new Set(v.user.targets), themes: room.themes, onRow: (i) => this.roomHover(i), onMove: (i, e) => this.roomPoint(i, e), onDraft: (i) => this.roomDoubleClick(i), onSort: (k) => this.roomSortBy(k) });
       c = { key, view: v, table: built.table, rows: built.rows };
       room.cache = c;
     }

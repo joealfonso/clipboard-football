@@ -7,6 +7,7 @@ import type {
   Bracket,
   Catalog,
   DraftPickEntry,
+  DraftThemeId,
   DraftView,
   FranchiseConference,
   FranchiseError,
@@ -191,6 +192,7 @@ export type FranchiseRequest =
   | { readonly op: "autoPick" }
   | { readonly op: "setAutoDraft"; readonly on: boolean }
   | { readonly op: "setTarget"; readonly playerId: string; readonly on: boolean }
+  | { readonly op: "setDraftThemes"; readonly themes: readonly DraftThemeId[] }
   | { readonly op: "autoPickPreview" }
   | { readonly op: "runDraft"; readonly through?: "end" | "nextUserPick"; readonly maxPicks?: number }
   | { readonly op: "teamSummary"; readonly teamId: TeamId }

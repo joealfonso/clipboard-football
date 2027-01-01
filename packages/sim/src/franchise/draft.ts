@@ -11,6 +11,7 @@
 // inside its limits (completion.ts, exact). The first rule that blocks is the one named. All four
 // depend only on the player's position, so the rules are worked out per position.
 
+import type { DraftThemeId } from "../../../shared/src/draft-themes";
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
 import type {
@@ -52,6 +53,8 @@ interface Candidate {
   readonly id: string;
   readonly position: Position;
   readonly overall: number;
+  readonly ratings: PoolPlayer["ratings"];
+  readonly skills: PoolPlayer["skills"];
   readonly player: PoolPlayer;
 }
 
@@ -61,7 +64,7 @@ function fullBoard(state: FranchiseState, data: FranchiseData): readonly Candida
   const hit = boardCache.get(state.players);
   if (hit !== undefined && hit.weights === data.overallWeights) return hit.board;
   const ovr = overalls(state.players, data.overallWeights);
-  const board = state.players.map((player) => ({ id: player.id, position: player.position, overall: ovr.get(player.id) ?? 0, player })).sort(byOverallThenId);
+  const board = state.players.map((player) => ({ id: player.id, position: player.position, overall: ovr.get(player.id) ?? 0, ratings: player.ratings, skills: player.skills, player })).sort(byOverallThenId);
   boardCache.set(state.players, { weights: data.overallWeights, board });
   return board;
 }
@@ -321,20 +324,20 @@ export function makePick(state: FranchiseState, data: FranchiseData, playerId: s
   return closeWork(w);
 }
 
-function autoChoice(w: Work, team: number): AutoChoice | null {
+function autoChoice(w: Work, team: number, themes?: readonly DraftThemeId[]): AutoChoice | null {
   const { draftAi } = w.data;
-  return chooseUserAutoPick(aiInput(w, team), w.state.draft.targets, draftAi, autoPickProfile(draftAi, w.state.seed, team));
+  return chooseUserAutoPick(aiInput(w, team), w.state.draft.targets, draftAi, autoPickProfile(draftAi, w.state.seed, team), themes);
 }
 
-/** The user's pick is made for him: a usable target first, else the AI policy's pick for his team. */
-export function autoPick(state: FranchiseState, data: FranchiseData): FranchiseResult<{ readonly state: FranchiseState; readonly pick: DraftPickEntry }> {
+/** The user's pick is made for him: a usable target first, else the AI policy's pick for his team (optionally guided by draft themes). */
+export function autoPick(state: FranchiseState, data: FranchiseData, themes?: readonly DraftThemeId[]): FranchiseResult<{ readonly state: FranchiseState; readonly pick: DraftPickEntry }> {
   const turn = userOnClock(state);
   if (!turn.ok) return turn;
   const w = openWork(state, data);
   const stuck = cannotFinish(w);
   if (stuck !== null) return stuck;
   const team = teamAt(w, w.picks.length);
-  const choice = autoChoice(w, team);
+  const choice = autoChoice(w, team, themes);
   if (choice === null) return err({ code: "noLegalPick", teamId: state.settings.userTeam, overallPick: w.picks.length + 1 });
   const pick = applyPick(w, team, boardIndex(w.board, { id: choice.playerId, overall: choice.overall }), "auto");
   const closed = closeWork(w);
@@ -353,13 +356,13 @@ function userPickFrom(state: FranchiseState, from: number): number {
  * pick used only. On the clock it is exactly what `autoPick` then drafts. Off the clock it is the
  * pick as the board stands. Null when the user has no pick left or no legal pick.
  */
-export function autoPickPreview(state: FranchiseState, data: FranchiseData): AutoPickPreview | null {
+export function autoPickPreview(state: FranchiseState, data: FranchiseData, themes?: readonly DraftThemeId[]): AutoPickPreview | null {
   if (!draftOpen(state).ok) return null;
   const at = userPickFrom(state, state.draft.picks.length);
   if (at < 0) return null;
   const w = openWork(state, data);
   const team = w.teamIndex.get(state.settings.userTeam) as number;
-  const choice = autoChoice(w, team);
+  const choice = autoChoice(w, team, themes);
   if (choice === null) return null;
   const { count, min, target } = positionRules(w, team)[choice.position];
   const name = (playerIndex(state.players).get(choice.playerId) as PoolPlayer).name;
@@ -390,6 +393,8 @@ export interface RunDraftOptions {
    * run always stops at the user's turn.
    */
   readonly through?: (typeof RUN_THROUGH)[number];
+  /** Optional user draft themes guiding auto-draft picks for the user's team. */
+  readonly themes?: readonly DraftThemeId[];
 }
 
 const RUN_THROUGH = ["end", "nextUserPick"] as const;
@@ -416,7 +421,7 @@ export function runDraft(state: FranchiseState, data: FranchiseData, options: Ru
     const team = teamAt(w, w.picks.length);
     const isUser = team === user;
     if (isUser && (!state.draft.autoDraft || (through === "nextUserPick" && made.length > 0))) break;
-    const choice = isUser ? autoChoice(w, team) : chooseAiPick(aiInput(w, team), data.draftAi, profiles[team] as DraftProfile);
+    const choice = isUser ? autoChoice(w, team, options.themes) : chooseAiPick(aiInput(w, team), data.draftAi, profiles[team] as DraftProfile);
     if (choice === null) return err({ code: "noLegalPick", teamId: state.draft.slots[w.picks.length] as TeamId, overallPick: w.picks.length + 1 });
     made.push(applyPick(w, team, boardIndex(w.board, { id: choice.playerId, overall: choice.overall }), isUser ? "auto" : "ai"));
   }
