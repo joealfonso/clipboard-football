@@ -4,7 +4,7 @@
 // (evaluateTrade, proposeTrade); this file only builds the offer and words the replies. The AI's
 // margin is never read here (N1, FR20).
 
-import type { FranchisePhase, PlayerView, Position, TeamId, TeamSummary, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
+import type { FranchisePhase, OpinionTradePreview, PlayerView, Position, TeamId, TeamSummary, TradeAnswer, TradeOffer, TradePreview } from "@clipboard-football/shared";
 import type { LeagueFacts, RosterFacts, SeasonView } from "../engine/protocol";
 import { depthText, hurtOf } from "./lineup";
 import { positionName, positionPlural } from "./draftRoom";
@@ -163,10 +163,10 @@ export function partnerWord(gap: number): PartnerWord {
   return t === "0.0" ? "No change" : t.startsWith("-") ? "They lose" : "They gain";
 }
 
-/** The meter's two gaps (the user's to print, the partner's for its word and FR18's log only), or null when the preview has none (badOffer, notYourPlayer, or still asked). */
-export function meterValues(preview: TradePreview | null | undefined): { readonly user: number; readonly partner: number } | null {
+/** The meter's two gaps (the user's to print, the partner's for its word and FR18's log only), or null when the preview lacks one (badOffer, notYourPlayer, still asked, or opinions on: the partner's is never given). */
+export function meterValues(preview: TradePreview | OpinionTradePreview | null | undefined): { readonly user: number; readonly partner: number } | null {
   const v = preview?.values ?? null;
-  return v === null ? null : { user: v.user.gap, partner: v.partner.gap };
+  return v === null || v.partner === null ? null : { user: v.user.gap, partner: v.partner.gap };
 }
 
 /**
@@ -222,7 +222,7 @@ export const PROPOSABLE: ReadonlySet<TradeAnswer["code"]> = new Set(["accepted",
 
 /** Answer codes the screen should never produce: logged as app faults when a preview carries one. */
 export function appFault(a: TradeAnswer): boolean {
-  return a.code === "noJerseyNumber" || a.code === "notYourPlayer" || (a.code === "badOffer" && (a.reason === "duplicatePlayer" || a.reason === "unknownTeam" || a.reason === "ownTeam"));
+  return a.code === "noJerseyNumber" || a.code === "notYourPlayer" || (a.code === "badOffer" && (a.reason === "duplicatePlayer" || a.reason === "unknownTeam" || a.reason === "ownTeam" || a.reason === "cutsNotAllowed"));
 }
 
 /**
@@ -233,7 +233,7 @@ export function appFault(a: TradeAnswer): boolean {
 export function proposeOff(o: {
   readonly offer: OfferDraft;
   readonly closed: string | null;
-  readonly preview: TradePreview | null | undefined;
+  readonly preview: TradePreview | OpinionTradePreview | null | undefined;
   readonly userTeam: TeamId;
   readonly nick: (id: TeamId) => string;
   readonly rounds: number;
@@ -252,6 +252,8 @@ export function answerOff(a: TradeAnswer, userTeam: TeamId, nick: (id: TeamId) =
     case "accepted":
     case "valueTooLow":
     case "createsNeed":
+    case "notAsked":
+    case "refused":
       return null;
     case "badOffer":
       if (a.reason === "noPlayers") return "Add a player from each side.";
@@ -268,6 +270,8 @@ export function answerOff(a: TradeAnswer, userTeam: TeamId, nick: (id: TeamId) =
       return "Finish your game first.";
     case "notYourPlayer":
       return "A player in this offer isn't on that roster.";
+    case "needsCuts":
+      return a.count === 0 ? "This offer needs no cuts." : `Choose ${a.count} ${a.count === 1 ? "player" : "players"} to cut to stay at ${rounds}.`;
     case "noJerseyNumber":
       return "This trade can't be made: a player has no free number.";
   }

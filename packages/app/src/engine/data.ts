@@ -56,6 +56,7 @@ import franchiseDraftAiUrl from "../../../../data/franchise/draft-ai.json?url";
 import franchiseScheduleUrl from "../../../../data/franchise/schedule.json?url";
 import franchisePlayoffsUrl from "../../../../data/franchise/playoffs.json?url";
 import franchiseTradeAiUrl from "../../../../data/franchise/trade-ai.json?url";
+import franchiseOfficeUrl from "../../../../data/franchise/office.json?url";
 import franchiseSnapSharesUrl from "../../../../data/franchise/snap-shares.json?url";
 import franchiseInjuryRatesUrl from "../../../../data/franchise/injury-rates.json?url";
 import franchiseRosterPlayUrl from "../../../../data/franchise/roster-play.json?url";
@@ -101,7 +102,7 @@ export const FILES: readonly (readonly [string, string])[] = [
  * parseFranchiseData takes them. They are not in `dataHash`: a change under data/franchise must not
  * make a single-game save read as older (spec H4). They have their own hash, `franchiseDataHash`.
  */
-export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" | "draftAi" | "schedule" | "playoffs" | "tradeAi" | "snapShares" | "injuryRates" | "rosterPlay" | "training", string, string])[] = [
+export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" | "draftAi" | "schedule" | "playoffs" | "tradeAi" | "office" | "snapShares" | "injuryRates" | "rosterPlay" | "training", string, string])[] = [
   ["league", "data/franchise/league.json", franchiseLeagueUrl],
   ["roster", "data/franchise/roster.json", franchiseRosterUrl],
   ["pool", "data/franchise/pool.json", franchisePoolUrl],
@@ -109,6 +110,7 @@ export const FRANCHISE_FILES: readonly (readonly ["league" | "roster" | "pool" |
   ["schedule", "data/franchise/schedule.json", franchiseScheduleUrl],
   ["playoffs", "data/franchise/playoffs.json", franchisePlayoffsUrl],
   ["tradeAi", "data/franchise/trade-ai.json", franchiseTradeAiUrl],
+  ["office", "data/franchise/office.json", franchiseOfficeUrl],
   ["snapShares", "data/franchise/snap-shares.json", franchiseSnapSharesUrl],
   ["injuryRates", "data/franchise/injury-rates.json", franchiseInjuryRatesUrl],
   ["rosterPlay", "data/franchise/roster-play.json", franchiseRosterPlayUrl],

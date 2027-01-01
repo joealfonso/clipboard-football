@@ -109,11 +109,13 @@ function expectModelAnswer(actual: TradeAnswer, expected: ReturnType<typeof spec
     expect(Object.keys(actual).sort()).toEqual(["code", "gap", "margin", "valueAfter", "valueBefore"]);
     expect(a["valueBefore"]).toBeCloseTo(g.before, 9);
     expect(a["valueAfter"]).toBeCloseTo(g.after, 9);
+    if (!("gap" in actual)) throw new Error("the answer has no numbers with opinions off");
     expect(actual.gap).toBeCloseTo(expected.gap, 9);
     expect(actual.margin).toBe(expected.margin);
   } else if (actual.code === "createsNeed") {
     expect(actual.teamId).toBe(offer.partner);
     expect(expected.needs).toContain(actual.position);
+    if (!("baseline" in actual)) throw new Error("the answer has no numbers with opinions off");
     expect(actual.maxDrop).toBe(data.tradeAi.need.maxStarterDrop);
     const breaks = needBreaks(state, data, offer);
     const named = breaks.find((x) => x.position === actual.position) as (typeof breaks)[number];

@@ -3,7 +3,7 @@
 // box scores. The opponent's call reaches this thread only in a committed play event, after the
 // snap (spec F5). Number keys during the animation are dropped, not buffered (decision 8).
 
-import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, InjuryNotice, LeaderRow, LeagueLeaders, PlayerView, PlayResult, Position, Recommendation, SeasonResult, Standings, TeamId, TeamPool, TeamSeasonStats, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView, UserGameOnLoad } from "@clipboard-football/shared";
+import type { AutoPickPreview, AvailablePlayer, Bracket, DraftPickEntry, DraftView, FranchiseTeam, InjuryNotice, LeaderRow, LeagueLeaders, OpinionTradePreview, PlayerView, PlayResult, Position, Recommendation, SeasonResult, Standings, TeamId, TeamPool, TeamSeasonStats, TeamSummary as FranchiseTeamSummary, TradeAnswer, TradeOffer, TradePreview, TrainingProjectView, TrainingView, UserGameOnLoad } from "@clipboard-football/shared";
 import type { BoxScore, Drive, TeamBox } from "@clipboard-football/sim";
 import type { SaveData, SaveReplay } from "../engine/session";
 import { PLAY_CLOSE_CALLS, PLAY_STANDOUTS } from "../engine/playSettings";
@@ -517,7 +517,7 @@ interface TradeFront {
   /** M5: what the replies said about each roster beyond its summary. */
   facts?: { user?: RosterFacts; partner?: RosterFacts };
   /** The evaluateTrade reply for the offer as it stands: undefined while asked, null with nothing to ask (or no answer). */
-  preview: TradePreview | null | undefined;
+  preview: TradePreview | OpinionTradePreview | null | undefined;
   /** The request id of the evaluateTrade whose reply is current; older replies are dropped. */
   previewId: number;
   /** The answer after Propose: it replaces the after lines until the offer next changes. */
@@ -4567,7 +4567,9 @@ export class App {
         this.tradeAfterNo(t, "proposedAgain");
         t.waiting = true;
         // FR18: the gaps (the partner's logged, never shown) and the word the meter showed for him.
-        const gaps = t.preview?.values === null || t.preview?.values === undefined ? {} : { userGap: t.preview.values.user.gap, partnerGap: t.preview.values.partner.gap, meterWord: partnerWord(t.preview.values.partner.gap) };
+        // With opinions on the preview has no partner's gap, so neither is logged.
+        const values = t.preview?.values ?? null;
+        const gaps = values === null ? {} : { userGap: values.user.gap, ...(values.partner === null ? {} : { partnerGap: values.partner.gap, meterWord: partnerWord(values.partner.gap) }) };
         const id = this.frSend({ op: "proposeTrade", offer }, "tradePropose");
         // The offer as sent: its answer is handled from this, whatever the screen shows by then.
         this.tradeOut().set(id, { offer, t, ...gaps });

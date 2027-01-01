@@ -24,7 +24,7 @@
 
 import { POSITIONS } from "../../../shared/src/engine";
 import type { Position } from "../../../shared/src/engine";
-import type { TeamId, TradeAiConfig, TradeAnswer, TradePlayerValue, TradeSideValue, TradeValueChange } from "../../../shared/src/franchise";
+import type { TeamId, TradeAiConfig, TradeAnswer, TradePlayerValue, TradeRole, TradeSideValue, TradeValueChange } from "../../../shared/src/franchise";
 import { curveValue } from "./draft-ai";
 import type { RosterLimits } from "./limits";
 import { rosterNeeds } from "./need";
@@ -48,6 +48,20 @@ export function baseValue(config: TradeAiConfig, player: Pick<RatedPlayer, "posi
   return config.positionWeight[player.position] * curveValue(config.valueCurve, player.overall);
 }
 
+/** How a team sees players: what one is worth to it before his role, and what each role multiplies that by. */
+export interface Eye {
+  readonly base: (player: RatedPlayer) => number;
+  /** Without a need model: need.starter or need.bench, with starterFactor in it. */
+  readonly factor: (role: TradeRole) => number;
+  /** How much more a projected starter counts: a contender's, else 1. With a need model it multiplies share x available. */
+  readonly starterFactor: number;
+}
+
+/** The eye of a team with no opinion of its own: public overalls and the plain need factors. Every team's, unless opinions are on (opinion.ts). */
+export function publicEye(config: TradeAiConfig): Eye {
+  return { base: (player) => baseValue(config, player), factor: (role) => (role === "starter" ? config.need.starter : config.need.bench), starterFactor: 1 };
+}
+
 /** The ids of a roster's projected starters: the top `min` at each position by overall, ties by id. */
 export function projectedStarters(roster: readonly RatedPlayer[], limits: RosterLimits): Set<string> {
   const out = new Set<string>();
@@ -60,20 +74,24 @@ export function projectedStarters(roster: readonly RatedPlayer[], limits: Roster
 
 const byId = (a: { readonly playerId: string }, b: { readonly playerId: string }): number => (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0);
 
-/** Every player of `roster` valued at the role he holds on it, in id order. */
-export function rosterValues(roster: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, model: NeedModel | null = null): TradePlayerValue[] {
+/**
+ * Every player of `roster` valued at the role he holds on it, in id order. The role goes by public
+ * overall whatever the eye. With a model the factor is what the team can use of him, times the eye's
+ * starterFactor for a projected starter.
+ */
+export function rosterValues(roster: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, model: NeedModel | null = null, eye: Eye = publicEye(config)): TradePlayerValue[] {
   const starters = projectedStarters(roster, limits);
   const needs = model === null ? null : rosterNeeds(roster, model);
   return roster
     .map((p): TradePlayerValue => {
       const role = starters.has(p.id) ? "starter" : "bench";
-      const base = baseValue(config, p);
+      const base = eye.base(p);
       const need = needs?.get(p.id);
       if (need !== undefined) {
-        const factor = need.share * need.available;
+        const factor = need.share * need.available * (role === "starter" ? eye.starterFactor : 1);
         return { playerId: p.id, position: p.position, overall: p.overall, role, base, factor, value: base * factor, ...need };
       }
-      const factor = role === "starter" ? config.need.starter : config.need.bench;
+      const factor = eye.factor(role);
       return { playerId: p.id, position: p.position, overall: p.overall, role, base, factor, value: base * factor };
     })
     .sort(byId);
@@ -95,9 +113,9 @@ export const roundValue = (x: number): number => Math.round(x * SCALE) / SCALE;
 const total = (xs: readonly TradePlayerValue[]): number => roundValue(xs.reduce((s, x) => s + x.value, 0));
 
 /** One team's whole-roster value before and after, the gap, and every player whose value changes. */
-export function sideValue(teamId: TeamId, before: readonly RatedPlayer[], after: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, model: NeedModel | null = null): TradeSideValue {
-  const b = rosterValues(before, limits, config, model);
-  const a = rosterValues(after, limits, config, model);
+export function sideValue(teamId: TeamId, before: readonly RatedPlayer[], after: readonly RatedPlayer[], limits: RosterLimits, config: TradeAiConfig, model: NeedModel | null = null, eye: Eye = publicEye(config)): TradeSideValue {
+  const b = rosterValues(before, limits, config, model, eye);
+  const a = rosterValues(after, limits, config, model, eye);
   const valueBefore = total(b);
   const valueAfter = total(a);
   const was = new Map(b.map((x) => [x.playerId, x]));
