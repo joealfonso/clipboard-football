@@ -157,6 +157,22 @@ describe("draft room DOM: upgraded tracker, detail pane, and phone/narrow Needs 
     const topPlayer = D.boardRows(view, "All", "overall")[0] as AvailablePlayer;
     const dp = detailPane({ p: topPlayer, view, target: false, skills: D.positionSkills(topPlayer.position, data.overallWeights), personnel: null, posSummary: mine.positions[topPlayer.position] }) as unknown as FakeEl;
     expect(dp.querySelector(".detail-fit")?.textContent).toContain("starting");
+    // Decluttered detail hierarchy: roster impact sits above rating groups, position skills come before base ratings, and 90+ bars use .elite rather than ★ in labels.
+    const groups = dp.querySelectorAll(".detail-group");
+    expect(groups.map((g) => g.classes.find((c) => c === "detail-skills" || c === "detail-base"))).toEqual(["detail-skills", "detail-base"]);
+    expect(dp.elements.indexOf(dp.querySelector(".detail-fit") as FakeEl)).toBeLessThan(dp.elements.indexOf(groups[0] as FakeEl));
+    for (const lbl of dp.querySelectorAll(".bar-label")) expect(lbl.textContent).not.toContain("★");
+    // Tracker table defines a 4-column colgroup aligned with .tracker-cols-head and carries its phase class.
+    expect(standalone.classes).toContain("phase-starters");
+    expect(standalone.querySelectorAll(".tracker-table col")).toHaveLength(4);
+    // Board table marks secondary stat columns quietly and highlights only the active sort column.
+    const firstRow = frame.querySelector(".board-table tbody tr") as FakeEl;
+    expect(firstRow.querySelector(".ovr-col")?.classes).toContain("sorted-col");
+    expect(firstRow.querySelectorAll(".stat-col.sorted-col")).toHaveLength(0);
+    key("s");
+    const sortedRow = hh.call<FakeEl>("menuFrame").querySelector(".board-table tbody tr") as FakeEl;
+    expect(sortedRow.querySelector(".ovr-col")?.classes).not.toContain("sorted-col");
+    expect(sortedRow.querySelectorAll(".stat-col.sorted-col")).toHaveLength(1);
   });
 
   it("phone draft room shows Team OVR & Needs bar and opens/filters/closes the interactive Needs sheet", () => {
