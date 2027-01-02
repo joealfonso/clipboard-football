@@ -2222,6 +2222,14 @@ Joseph's approvals, as relayed by the lead from question dialogs, or from chat w
 - Merging: green on a draft is not enough, because skipped jobs don't show as failures. Mark the PR ready, wait for `test-heavy` to pass on the current head, then merge. CLAUDE.md has the rule.
 - Accepted: a heavy failure on a draft shows only once it is marked ready, or in a local `pnpm test:heavy:ci`.
 
+### Heavy tests side by side on one machine (Joseph, 2026-12-26)
+
+- Decision: `pnpm test:heavy:local` runs the whole heavy suite on one machine with many files at once and gives one pass or fail. The 20 ms drawing-speed budgets (R-C15, SR12) are only reported there, as on CI. Asked in session: "Run many test files side by side; only report drawing speed".
+- Why: Joseph's 24-core PC took 68.0 min running CI's four shards at once at 9a7810d, because each shard runs one file at a time. Its longest file (franchise) took 38.2 min, so that is the floor until the file is split. Two R-C15 checks failed there (p95 24.2 and 30.6 ms), one of them again when run alone; the cause is not found.
+- Same files, timeouts and tracked-failures check as `pnpm test:heavy:ci`, which still runs one file at a time and asserts the budgets. Other wall-clock checks (the franchise draft's B10 budget, the calibration slice's) and every test's timeout still fail the run, so a machine slowed by too many files at once can fail it; `--maxWorkers=<n>` runs fewer. It takes no other option, so it can't pass on part of the suite.
+- First full run on the PC (24 cores, 32 GB; e5923a9, 2026-12-26, no options): FAILED in 60.8 min. All 5 untracked failures and both hook timeouts were time limits (B2, both calibration slices, step5c A2, recommend's 200 games; home-field and routes-pace hooks), and 12 tests did not run because of those hooks. The 8 tracked failures failed as pinned. Files ran slower than in the four-shard run (franchise 60.7 min against 38.2), and free memory fell to 0.1 GB. Not a clean timing: other test processes were seen on the PC during the first 21 minutes. No limit was changed. Not yet tried with fewer workers.
+- It does not replace `test-heavy` on GitHub: the merge rule is unchanged.
+
 ### R-C8 stalk fallback on miss (Joseph, 2026-12-07; designed)
 
 - Asked in session, both answered with the recommended option.
