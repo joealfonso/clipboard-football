@@ -180,6 +180,57 @@ export function installFakeDom(width = 1280, height = 720): void {
   g["cancelAnimationFrame"] = () => undefined;
 }
 
+/** The parts of a pointer or mouse event a test sets. */
+export interface FakeEventInit {
+  readonly pointerType?: string;
+  readonly detail?: number;
+  readonly button?: number;
+  readonly clientX?: number;
+  readonly clientY?: number;
+}
+
+/**
+ * Window listeners for a test that drives the app's own wiring: `dispatch` runs the window's capture
+ * listeners, then the target's and its ancestors', then the window's own, as a browser does.
+ */
+export class FakeWindow {
+  private listeners: { readonly type: string; readonly fn: (e: unknown) => void; readonly capture: boolean; readonly signal: AbortSignal | undefined }[] = [];
+
+  /** Puts these listeners on the installed fake window (after installFakeDom). */
+  install(): this {
+    Object.assign(window, { addEventListener: (type: string, fn: (e: unknown) => void, o?: { capture?: boolean; signal?: AbortSignal }) => void this.listeners.push({ type, fn, capture: o?.capture === true, signal: o?.signal }) });
+    return this;
+  }
+
+  dispatch(target: FakeEl, type: string, init: FakeEventInit = {}): void {
+    let stopped = false;
+    let halted = false;
+    const e = {
+      type,
+      target,
+      button: 0,
+      detail: 0,
+      clientX: 0,
+      clientY: 0,
+      defaultPrevented: false,
+      ...init,
+      preventDefault: (): void => void (e.defaultPrevented = true),
+      stopPropagation: (): void => void (stopped = true),
+      stopImmediatePropagation: (): void => void (stopped = halted = true),
+    };
+    const path: FakeEl[] = [];
+    for (let el: FakeEl | null = target; el !== null; el = el.parentElement) path.push(el);
+    const own = (capture: boolean): ((e: unknown) => void)[] => this.listeners.filter((l) => l.type === type && l.capture === capture && l.signal?.aborted !== true).map((l) => l.fn);
+    for (const fns of [own(true), ...path.map((el) => el.listeners.get(type) ?? []), own(false)]) {
+      for (const fn of fns) {
+        if (halted) return;
+        fn(e);
+      }
+      if (stopped) return;
+    }
+  }
+}
+
 const root = join(import.meta.dirname, "../../..");
 const read = (p: string): unknown => JSON.parse(readFileSync(join(root, p), "utf8"));
 export const TEMPLATES = parseTemplates(read("data/ui/templates.json"));

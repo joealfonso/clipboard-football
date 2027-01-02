@@ -4232,22 +4232,31 @@ html:not(.input-touch) .wp-keys-touch {
 .draft-digest,
 .draft-needs {
   margin: 0;
-  color: var(--chalk);
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.35;
+  color: var(--chalk-soft);
 }
 /* draft.ticker: one line; an entry that would wrap is hidden whole, never cut. */
 .draft-ticker {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 24px;
+  column-gap: 20px;
   height: calc(var(--text-scale) * 20px);
   overflow: hidden;
   margin: 0;
   font-size: calc(13px * var(--text-scale));
   line-height: calc(var(--text-scale) * 20px);
+  color: var(--chalk-soft);
   white-space: nowrap;
 }
 .draft-ticker .swatch {
   vertical-align: middle;
+  opacity: 0.85;
+}
+.draft-ticker .tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 /* Three columns, gap 24: tracker 320, board the rest, detail 280 (two or one at the fit steps). */
 .draft-cols {
@@ -4262,13 +4271,27 @@ html:not(.input-touch) .wp-keys-touch {
 .cols-1 .draft-cols {
   grid-template-columns: minmax(0, 1fr);
 }
-/* draft.tracker: type on the stage, no surface. Rows 28 px; 8 px between the three units. */
+/* draft.tracker: type on the stage, no surface. Rows 26 px; 10 px between the three units. */
 .draft-tracker {
   min-height: 0;
   overflow: hidden;
 }
 .draft-tracker p {
+  margin: 0 0 3px;
+}
+.draft-tracker > .section-label {
   margin: 0 0 2px;
+}
+.tracker-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: calc(13px * var(--text-scale));
+  color: var(--chalk-soft);
+}
+.tracker-progress {
+  margin-top: 6px;
+  color: var(--chalk-soft);
 }
 .tracker-progress .phase-active {
   color: var(--chalk);
@@ -4278,18 +4301,29 @@ html:not(.input-touch) .wp-keys-touch {
   color: var(--chalk-soft);
 }
 .tracker-open {
+  color: var(--chalk-soft);
+  font-weight: 500;
+}
+.tracker-open.urgent {
   color: var(--chalk);
   font-weight: 600;
 }
 .tracker-cols-head {
   display: grid;
-  grid-template-columns: 2.2em 4.8em minmax(0, 1fr) 2.8em;
+  grid-template-columns: 2.6em 4.7em minmax(0, 1fr) 3.1em;
   align-items: baseline;
-  column-gap: 4px;
-  padding-bottom: 3px;
-  font-weight: 600;
+  padding-bottom: 4px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--chalk-soft);
+}
+.tracker-cols-head .th-pos {
+  padding-left: 6px;
 }
 .tracker-cols-head .th-ovr {
+  padding-right: 6px;
   text-align: right;
 }
 .tracker-name {
@@ -4309,18 +4343,26 @@ html:not(.input-touch) .wp-keys-touch {
 hr.hairline {
   border: 0;
   border-top: 1px solid var(--hairline);
-  margin: 6px 0;
+  margin: 8px 0;
 }
 .tracker-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-}
-.tracker-table tbody.unit-gap tr:first-child > * {
-  padding-top: 6px;
-}
-.tracker-table {
   font-size: calc(13px * var(--text-scale));
   font-variant-numeric: tabular-nums;
+}
+.tracker-table col.col-pos {
+  width: 2.6em;
+}
+.tracker-table col.col-cnt {
+  width: 4.7em;
+}
+.tracker-table col.col-ovr {
+  width: 3.1em;
+}
+.tracker-table tbody.unit-gap tr:first-child > * {
+  padding-top: 10px;
 }
 .main-menu .tracker-table tr + tr > * {
   border-top: 0;
@@ -4329,25 +4371,42 @@ hr.hairline {
   height: calc(var(--text-scale) * 26px);
   cursor: pointer;
 }
+@media (hover: hover) {
+  .tracker-table tr:hover:not(.on) > * {
+    background: var(--surface-raised);
+  }
+}
 .main-menu .tracker-table th,
 .main-menu .tracker-table td {
-  padding-top: 0;
-  padding-bottom: 0;
+  padding: 0 4px 0 0;
+}
+.main-menu .tracker-table th.pos {
+  padding-left: 6px;
+  color: var(--chalk);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
 }
 .tracker-table tr.on > * {
   background: var(--select);
   font-weight: 600;
 }
-.main-menu .tracker-table th.pos {
-  color: var(--chalk);
-  font-size: calc(13px * var(--text-scale));
-  font-weight: 600;
+.draft-tracker.phase-starters .tracker-table tr.need-backup:not(.on),
+.draft-tracker .tracker-table tr.pos-done:not(.on) {
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .draft-tracker.phase-starters .tracker-table tr.need-backup:hover,
+  .draft-tracker .tracker-table tr.pos-done:hover {
+    opacity: 1;
+  }
 }
 .tracker-table tr.pos-done th.pos,
 .tracker-table tr.need-backup th.pos {
   color: var(--chalk-soft);
+  font-weight: 500;
 }
-.tracker-counts {
+.tracker-table td.tracker-counts {
+  text-align: left;
   white-space: nowrap;
   font-size: calc(13px * var(--text-scale));
 }
@@ -4359,12 +4418,22 @@ hr.hairline {
 .tracker-counts .bk-ct {
   color: var(--chalk-soft);
 }
-.tracker-ovr {
+.draft-tracker.phase-starters .tracker-counts .bk-ct {
+  opacity: 0.55;
+}
+.tracker-counts .bk-ct.open {
+  color: var(--chalk);
+  font-weight: 600;
+  opacity: 1;
+}
+.main-menu .tracker-table td.tracker-ovr {
+  padding-right: 6px;
   text-align: right;
   font-size: calc(13px * var(--text-scale));
+  color: var(--chalk-soft);
 }
-/* A4 slot strip: 20 px cells; a filled cell is the overall (Inter 600 13 px tabular); an open depth
-   slot a hollow 10 px square in a 1 px chalkSoft line; an open starting slot the same in 2 px chalk. */
+/* A4 slot strip: compact cells so 9 OL slots never crowd; filled cells show OVR, open starting
+   slots are crisp chalk squares and open depth slots recede cleanly. */
 .slot-strip {
   display: inline-flex;
   align-items: center;
@@ -4374,7 +4443,7 @@ hr.hairline {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 19px;
+  width: 17px;
   font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -4392,18 +4461,20 @@ hr.hairline {
 }
 .slot.open::before {
   content: "";
-  width: 10px;
-  height: 10px;
+  width: 7px;
+  height: 7px;
   box-sizing: border-box;
-  border: 1px solid var(--chalk-soft);
+  border: 1px solid var(--hairline-strong);
   border-radius: calc(var(--radius-sm) / 3);
 }
 .slot.open.start::before {
+  width: 9px;
+  height: 9px;
   border: 2px solid var(--chalk);
 }
 .slot-divider {
   width: 1px;
-  height: 16px;
+  height: 14px;
   margin: 0 2px;
   background: var(--hairline-strong);
 }
@@ -4412,7 +4483,7 @@ hr.hairline {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 20px 16px;
+  padding: 18px 20px 14px;
   border-radius: var(--radius-lg);
 }
 .board-head {
@@ -4420,7 +4491,10 @@ hr.hairline {
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
-  margin: 8px 0 4px;
+  margin: 10px 0 6px;
+}
+.board-head .soft {
+  opacity: 0.78;
 }
 .small {
   font-size: calc(13px * var(--text-scale));
@@ -4456,11 +4530,17 @@ hr.hairline {
 .draft-status {
   line-height: 1.4;
 }
-/* A3 tab strip: type.small 600 chalk, 28 px, radius.sm, 4 px apart; the selected tab has the select fill and 700. */
+.draft-board > .draft-status {
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  font-size: calc(13px * var(--text-scale));
+}
+/* A3 tab strip: unselected tabs stay quiet in chalk-soft so the active tab leads clearly. */
 /* A3: one line, never wraps; where it would, the gap between tabs goes to 0 (.tight, set by the app). */
 .tabs {
   display: flex;
   flex-wrap: nowrap;
+  align-items: center;
   gap: 4px;
 }
 .tabs.tight {
@@ -4475,15 +4555,26 @@ hr.hairline {
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--chalk);
+  color: var(--chalk-soft);
   font: inherit;
   font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   cursor: pointer;
 }
+@media (hover: hover) {
+  .tab:hover:not(.sel) {
+    color: var(--chalk);
+    background: var(--surface-raised);
+  }
+}
 .tab.sel {
   background: var(--select);
+  color: var(--chalk);
   font-weight: 700;
+}
+/* Quiet breathing gap between All / Targets and the 11 position tabs when the strip has room. */
+.draft-board .tabs:not(.tight) > .tab:nth-child(2) {
+  margin-right: 8px;
 }
 /* A2 dense table: 32 px rows, type.note cells, tabular numbers right aligned, no zebra, no cell borders;
    the heading row type.small chalkSoft, fixed while the body scrolls. */
@@ -4520,7 +4611,8 @@ hr.hairline {
 /* Heading cells stay pointer targets of 24 px or more (sortable headings on the board). */
 .main-menu table.dense thead th {
   padding-top: 4px;
-  padding-bottom: 4px;
+  padding-bottom: 6px;
+  box-shadow: inset 0 -1px 0 var(--hairline);
 }
 .main-menu table.dense .num {
   text-align: right;
@@ -4543,11 +4635,41 @@ hr.hairline {
 .board-table thead th[title] {
   cursor: pointer;
 }
+.main-menu table.board-table th.rank-col,
+.main-menu table.board-table td.rank-col,
+.main-menu table.board-table th.mark,
+.main-menu table.board-table td.mark {
+  padding-right: 8px;
+}
+.board-table td.rank-col {
+  font-size: calc(13px * var(--text-scale));
+  color: var(--chalk-soft);
+}
 .board-table td.name {
   max-width: 12em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 500;
+}
+.board-table td.pos {
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  color: var(--chalk-soft);
+}
+.board-table td.ovr-col {
+  font-weight: 600;
+  color: var(--chalk);
+}
+.board-table td.stat-col {
+  color: var(--chalk-soft);
+}
+.board-table td.stat-col.sorted-col {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.board-table tbody tr.sel td.name {
+  font-weight: 600;
 }
 .board-table tbody tr {
   cursor: pointer;
@@ -4587,6 +4709,9 @@ hr.hairline {
 .draft-detail p {
   margin: 0 0 4px;
 }
+.draft-detail > .section-label {
+  margin: 0 0 2px;
+}
 .detail-name {
   margin: 0 0 4px;
   font-family: var(--font-display);
@@ -4597,12 +4722,74 @@ hr.hairline {
   overflow-wrap: break-word;
 }
 .detail-ovr {
-  margin: 8px 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.detail-ovr .target-mark {
+  margin-left: auto;
+}
+.detail-rank {
+  margin: 0 0 8px;
 }
 .detail-fit,
 .detail-theme {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
   color: var(--chalk);
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.detail-group {
+  margin: 0 0 8px;
+}
+.detail-group-label {
+  margin: 0 0 6px;
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--chalk-soft);
+}
+.draft-detail .bar {
+  grid-template-columns: 7.6em 1fr 2.2em;
+  gap: 8px;
+  margin: 5px 0;
+  font-size: calc(13px * var(--text-scale));
+}
+.draft-detail .bar-label {
+  color: var(--chalk-soft);
+  white-space: nowrap;
+}
+.draft-detail .bar-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+}
+.draft-detail .bar-fill {
+  border-radius: var(--radius-pill);
+}
+.draft-detail .bar.elite .bar-label {
+  color: var(--chalk);
+}
+.draft-detail .bar.elite .bar-fill {
+  background: var(--chalk);
+}
+.draft-detail .bar.elite .bar-value {
+  color: var(--chalk);
+  font-weight: 700;
+}
+.draft-detail .detail-base {
+  opacity: 0.85;
+}
+.detail-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  line-height: 1.4;
 }
 .draft-themes {
   display: flex;
@@ -4683,17 +4870,26 @@ hr.hairline {
 }
 .elite-star {
   margin-right: 2px;
+  color: var(--chalk-soft);
+}
+.board-table td.use {
+  font-size: calc(13px * var(--text-scale));
 }
 .board-table td.use-starter {
   color: var(--chalk);
-  font-weight: 600;
+  font-weight: 500;
 }
-.board-table td.use-depth,
-.board-table td.use-extra {
+.board-table td.use-depth {
   color: var(--chalk-soft);
+}
+.board-table td.use-extra,
+.board-table td.use-off {
+  color: var(--chalk-soft);
+  opacity: 0.72;
 }
 .draft-phase-note {
   margin: 0;
+  font-size: calc(13px * var(--text-scale));
   color: var(--chalk);
   font-weight: 600;
 }
@@ -4701,21 +4897,25 @@ hr.hairline {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 .needs-bar-metrics {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: 2px 10px;
   color: var(--chalk-soft);
 }
 .needs-ovr {
   color: var(--chalk);
-  font-weight: 700;
+  font-weight: 600;
 }
 .needs-counts {
+  color: var(--chalk);
+  font-weight: 500;
+}
+.draft-legend > .legend-key[data-key="Enter"]:not(.off) {
   color: var(--chalk);
   font-weight: 600;
 }
@@ -4791,9 +4991,21 @@ hr.hairline {
   max-height: calc(0.55 * var(--layout-h));
   overflow-y: auto;
 }
+.compare-side tbody td.num {
+  color: var(--chalk-soft);
+}
 .compare-table tr.mine > *,
-.compare-side .higher {
+.compare-side tbody td.num.higher {
+  color: var(--chalk);
   font-weight: 600;
+}
+.compare-table tbody td:first-child,
+.compare-table tbody td:nth-child(3) {
+  color: var(--chalk-soft);
+  font-size: calc(13px * var(--text-scale));
+}
+.recap-table tbody td:last-child {
+  color: var(--chalk-soft);
 }
 .sr-only {
   position: absolute;
@@ -8201,6 +8413,15 @@ html.layout-stacked .room-info > p {
 }
 html.layout-stacked .room-info > p:empty {
   display: none;
+}
+html.layout-stacked .phone-room .needs-units {
+  display: none;
+}
+html.layout-stacked .phone-room .draft-needs {
+  font-size: calc(13px * var(--text-scale));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 html.layout-stacked .room-controls {
   display: flex;
