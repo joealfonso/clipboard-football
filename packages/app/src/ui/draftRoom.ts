@@ -3,7 +3,8 @@
 // storage, no timers, no sim. The board's other sorts mirror the sim's sortAvailable (a test checks
 // them against it); nothing here computes the snake, a legality rule or an auto-pick.
 
-import type { AutoPickPreview, AutoPickReason, AvailablePlayer, DraftPickEntry, DraftRule, DraftUse, DraftView, FranchiseTeam, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
+import type { AutoPickPreview, AutoPickReason, AvailablePlayer, DraftPickEntry, DraftRule, DraftThemeId, DraftUse, DraftView, FranchiseTeam, PlayerView, Position, PositionSummary, TeamId, TeamSummary, ThemeFitSummary } from "@clipboard-football/shared";
+import { draftThemeById, evaluateThemeFit } from "@clipboard-football/shared/draft-themes";
 import { ordinal } from "./franchiseMenu";
 import type { SpeedSetting } from "./screens";
 import { speedFactor } from "./speed";
@@ -57,8 +58,13 @@ export const RATING_ABBR: Readonly<Record<string, string>> = {
   overall: "OVR", speed: "SPD", strength: "STR", agility: "AGI", awareness: "AWR", throwPower: "THP", accuracy: "ACC", ballSecurity: "BSC", elusiveness: "ELU",
   hands: "HND", routeRunning: "RTE", runBlock: "RBK", passBlock: "PBK", passRush: "PRU", runStop: "RST", tackling: "TAK", coverage: "COV", ballSkills: "BSK", kickPower: "KPW", kickAccuracy: "KAC",
 };
+/** Sort key that puts players matching the active draft themes first. */
+export const THEME_SORT_KEY = "themeFit";
+
 export function ratingLabel(k: string): string {
-  return k === "overall" ? "Overall" : (RATING_LABEL[k] ?? k);
+  if (k === "overall") return "Overall";
+  if (k === THEME_SORT_KEY) return "Theme fit";
+  return RATING_LABEL[k] ?? k;
 }
 
 /** "J. Smith": first initial and last name, for tables and lines (the full name is in the pane and the accessible name). */
@@ -123,7 +129,7 @@ export function ratingColumns(tab: string, weights: Readonly<Record<string, Read
   if (tab === "All" || tab === "Targets") return [...BASE];
   const all = [...positionSkills(tab as Position, weights).slice(0, 3), ...BASE];
   const cols = all.slice(0, Math.max(1, max));
-  if (sortBy !== "overall" && all.includes(sortBy) && !cols.includes(sortBy)) cols[cols.length - 1] = sortBy;
+  if (sortBy !== "overall" && sortBy !== THEME_SORT_KEY && all.includes(sortBy) && !cols.includes(sortBy)) cols[cols.length - 1] = sortBy;
   return cols;
 }
 
@@ -137,9 +143,10 @@ export function dropColumns(columns: readonly string[], n: number, sortBy: strin
   return cols;
 }
 
-/** The sort cycle (S forward, Shift+S back): Overall, the visible skill columns, then the base ratings. */
-export function sortKeys(columns: readonly string[]): string[] {
-  return ["overall", ...columns.filter((c) => !BASE.includes(c)), ...BASE];
+/** The sort cycle (S forward, Shift+S back): Overall, Theme fit (when themes are active), the visible skill columns, then the base ratings. */
+export function sortKeys(columns: readonly string[], themes?: readonly DraftThemeId[]): string[] {
+  const theme = themes !== undefined && themes.length > 0 ? [THEME_SORT_KEY] : [];
+  return ["overall", ...theme, ...columns.filter((c) => !BASE.includes(c)), ...BASE];
 }
 
 /** Positions the All tab leaves out (2026-12-12): a specialist's overall is on his own scale. They keep their own tabs. */
@@ -150,14 +157,18 @@ export const OFF_ALL: readonly Position[] = ["K", "P"];
  * available player but kickers and punters. Targets: exactly user.targetsAvailable's players, K and P
  * included. A position tab: that position.
  */
-export function boardRows(view: DraftView, tab: string, sortBy: string): AvailablePlayer[] {
+export function boardRows(view: DraftView, tab: string, sortBy: string, themes?: readonly DraftThemeId[]): AvailablePlayer[] {
   let rows: readonly AvailablePlayer[] = view.available;
   if (tab === "Targets") {
     const t = new Set(view.user.targetsAvailable);
     rows = rows.filter((p) => t.has(p.id));
   } else if (tab === "All") rows = rows.filter((p) => !OFF_ALL.includes(p.position));
   else rows = rows.filter((p) => p.position === tab);
-  return sortBy === "overall" ? [...rows] : sortBoard(rows, sortBy);
+  if (sortBy === THEME_SORT_KEY && themes !== undefined && themes.length > 0) {
+    const scored = rows.map((p) => ({ p, s: evaluateThemeFit(p, themes)?.score ?? -1 }));
+    return scored.sort((a, b) => b.s - a.s || b.p.overall - a.p.overall || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)).map((x) => x.p);
+  }
+  return sortBy === "overall" || sortBy === THEME_SORT_KEY ? [...rows] : sortBoard(rows, sortBy);
 }
 
 /**
@@ -242,10 +253,27 @@ export function enterAction(p: Pick<AvailablePlayer, "id" | "use" | "legal" | "b
 
 const REASON: Readonly<Record<AutoPickReason, string>> = { target: "your target", needStarter: "fills an open starting spot", needDepth: "fills an open depth spot", bestAvailable: "no open spot, the top of his board" };
 
-/** The status line's default: "Auto-pick would take CB T. Reyes, 84: fills an open starting spot." (AutoPickReason only). */
+/** The status line's default: "Auto-pick would take CB T. Reyes, 84: fills an open starting spot." (AutoPickReason, plus active theme when one boosted it). */
 export function autoPickLine(p: AutoPickPreview | null): string {
   if (p === null) return "Auto-pick isn't available.";
-  return `Auto-pick would take ${p.position} ${shortName(p.name)}, ${p.overall}: ${REASON[p.reason]}.`;
+  const theme = p.themeId === undefined ? "" : ` (${draftThemeById(p.themeId).label})`;
+  return `Auto-pick would take ${p.position} ${shortName(p.name)}, ${p.overall}: ${REASON[p.reason]}${theme}.`;
+}
+
+/** Detail-pane readout of which active draft theme(s) a player fits and the key rating(s) driving the fit. */
+export function themeFitLine(fit: ThemeFitSummary | null): string | null {
+  if (fit === null || fit.matches.length === 0) return null;
+  const parts = fit.matches.map((m) => {
+    const stats = m.highlights.map((x) => `${RATING_ABBR[x.key] ?? x.key} ${x.value}`).join(", ");
+    return stats === "" ? m.label : `${m.label} (${stats})`;
+  });
+  return `Theme fit: ${parts.join(", ")}.`;
+}
+
+/** Live-region announcement when the user toggles or clears draft themes. */
+export function themeAnnouncement(themes: readonly DraftThemeId[]): string {
+  if (themes.length === 0) return "Draft themes cleared.";
+  return `Draft themes: ${themes.map((id) => draftThemeById(id).label).join(", ")}.`;
 }
 
 /** "You drafted WR J. Smith, 84, with pick 71." */
@@ -488,9 +516,10 @@ export function linesUpIn(position: Position, k: number, personnel: { readonly o
 }
 
 /** A board row's accessible name: "Jalen Smith, wide receiver, overall 84, speed 91, strength 62, agility 88, awareness 79. Starter. Target." */
-export function rowName(p: AvailablePlayer, target: boolean): string {
+export function rowName(p: AvailablePlayer, target: boolean, fit: ThemeFitSummary | null = null): string {
   const r = BASE.map((k) => `${ratingLabel(k).toLowerCase()} ${(p.ratings as Readonly<Record<string, number>>)[k] ?? ""}`);
-  return `${p.name}, ${positionName(p.position)}, overall ${p.overall}, ${r.join(", ")}. ${useText(p)}.${target ? " Target." : ""}`;
+  const theme = fit === null ? "" : ` Fits ${fit.matches.map((m) => m.label).join(", ")}.`;
+  return `${p.name}, ${positionName(p.position)}, overall ${p.overall}, ${r.join(", ")}. ${useText(p)}.${target ? " Target." : ""}${theme}`;
 }
 
 /** The sort and position announcement: "Wide receivers, sorted by speed, 212 available." */

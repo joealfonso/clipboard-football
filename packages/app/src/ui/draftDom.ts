@@ -4,7 +4,8 @@
 // the worker's replies and returns elements; none decides anything or keeps state. Colors come from
 // tokens (teamInk), sizes and motion from styles.css.
 
-import type { AvailablePlayer, DraftPickEntry, DraftView, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
+import type { AvailablePlayer, DraftPickEntry, DraftThemeId, DraftView, PlayerView, Position, PositionSummary, TeamId, TeamSummary } from "@clipboard-football/shared";
+import { DRAFT_THEMES, evaluateThemeFit } from "@clipboard-football/shared/draft-themes";
 import { bar, h, swatch } from "./dom";
 import {
   BASE,
@@ -24,6 +25,7 @@ import {
   shortName,
   slotStrip,
   startersOpenText,
+  themeFitLine,
   trackerRowName,
   useText,
   type BugText,
@@ -215,6 +217,63 @@ export function needsSummaryBar(o: {
   );
 }
 
+/** Draft theme toggle strip: multi-select team-building priorities that guide auto-pick, auto-draft, and board fit cues. */
+export function themeBar(o: {
+  readonly active: readonly DraftThemeId[];
+  readonly sortByTheme: boolean;
+  readonly onToggle: (id: DraftThemeId) => void;
+  readonly onSortFit: () => void;
+  readonly onClear: () => void;
+}): HTMLElement {
+  const on = new Set(o.active);
+  const group = h("div", { class: "draft-themes", role: "group", "aria-label": "Draft themes" }, h("span", { class: "small draft-themes-label" }, "Themes"));
+  for (const theme of DRAFT_THEMES) {
+    const active = on.has(theme.id);
+    const btn = h(
+      "button",
+      {
+        class: active ? "theme-chip on" : "theme-chip",
+        type: "button",
+        "data-theme": theme.id,
+        "aria-pressed": active ? "true" : "false",
+        title: theme.description,
+      },
+      active ? h("span", { class: "theme-mark", "aria-hidden": "true" }, "✓") : null,
+      theme.label,
+    );
+    btn.addEventListener("click", () => o.onToggle(theme.id));
+    group.append(btn);
+  }
+  if (o.active.length > 0) {
+    const sortBtn = h(
+      "button",
+      {
+        class: o.sortByTheme ? "theme-chip theme-sort on" : "theme-chip theme-sort",
+        type: "button",
+        "data-theme-action": "sort",
+        "aria-pressed": o.sortByTheme ? "true" : "false",
+        title: "Sort the draft board by active theme fit",
+      },
+      o.sortByTheme ? h("span", { class: "theme-mark", "aria-hidden": "true" }, "✓") : null,
+      "Sort: Fit",
+    );
+    sortBtn.addEventListener("click", o.onSortFit);
+    const clearBtn = h(
+      "button",
+      {
+        class: "theme-chip theme-clear",
+        type: "button",
+        "data-theme-action": "clear",
+        "aria-label": "Clear draft themes",
+      },
+      "Clear",
+    );
+    clearBtn.addEventListener("click", o.onClear);
+    group.append(sortBtn, clearBtn);
+  }
+  return group;
+}
+
 /** The tab strip (A3, hud.tabs): one control, one tab stop; the selected tab has the select fill. */
 export function tabStrip(tabs: readonly { readonly label: string; readonly name: string }[], sel: number, label: string, onClick: (i: number) => void): HTMLElement {
   const strip = h("div", { class: "tabs", role: "tablist", "aria-label": label });
@@ -241,6 +300,7 @@ export function boardTable(o: {
   readonly showPos: boolean;
   readonly sortBy: string;
   readonly targets: ReadonlySet<string>;
+  readonly themes?: readonly DraftThemeId[];
   /** mouseenter (a hover, unless a key came after the pointer's last move). */
   readonly onRow: (i: number) => void;
   /** A real pointer move over the row, or a click: it takes the highlight. */
@@ -260,21 +320,25 @@ export function boardTable(o: {
   for (const c of o.columns) head.append(th(c, RATING_ABBR[c] ?? c, "num stat-col", ratingLabel(c)));
   head.append(th(null, "Use", "use"));
   const body = h("tbody", {});
+  const hasThemes = o.themes !== undefined && o.themes.length > 0;
   const rows = o.rows.map((p, i) => {
     const target = o.targets.has(p.id);
+    const fit = hasThemes ? evaluateThemeFit(p, o.themes) : null;
+    const fitTitle = fit === null ? "" : (themeFitLine(fit) ?? "");
     const useClass = !p.legal ? "use use-off" : `use use-${p.use}`;
     const ovrCls = `num ovr-col${o.sortBy === "overall" ? " sorted-col" : ""}${p.overall >= 90 ? " ovr-elite" : ""}`;
     const ovrCell =
       p.overall >= 90
         ? h("td", { class: ovrCls }, h("span", { class: "elite-star", "aria-hidden": "true" }, "★"), String(p.overall))
         : h("td", { class: ovrCls }, String(p.overall));
+    const rowCls = [p.legal ? "" : "off", fit === null ? "" : "theme-fit"].filter(Boolean).join(" ");
     const tr = h(
       "tr",
-      { id: `board-${p.id}`, class: p.legal ? "" : "off", role: "row", "aria-label": rowName(p, target) },
+      { id: `board-${p.id}`, class: rowCls, role: "row", "aria-label": rowName(p, target, fit) },
       h("td", { class: "num rank-col" }, String(i + 1)),
       // A8: the diamond always with the word, in the row.
       h("td", { class: "mark" }, target ? targetMark() : null),
-      h("td", { class: "name" }, shortName(p.name)),
+      h("td", { class: "name" }, shortName(p.name), fit === null ? null : h("span", { class: fit.strong ? "theme-fit-tag strong" : "theme-fit-tag", title: fitTitle }, "Fit")),
       o.showPos ? h("td", { class: "pos" }, p.position) : null,
       ovrCell,
       ...o.columns.map((c) => h("td", { class: `num stat-col${c === o.sortBy ? " sorted-col" : ""}` }, String((p.ratings as Readonly<Record<string, number>>)[c] ?? p.skills[c] ?? ""))),
@@ -299,6 +363,7 @@ export function detailPane(o: {
   readonly skills: readonly string[];
   readonly personnel: Parameters<typeof linesUpIn>[2] | null;
   readonly posSummary?: PositionSummary | undefined;
+  readonly themes?: readonly DraftThemeId[] | undefined;
 }): HTMLElement {
   const p = o.p;
   const left = o.view.user.positions[p.position].available;
@@ -306,6 +371,7 @@ export function detailPane(o: {
   const lines = o.personnel === null ? null : linesUpIn(p.position, p.depthRank, o.personnel);
   const tier = playerTier(p.overall);
   const impact = o.posSummary === undefined ? null : rosterImpactLine(p, o.posSummary);
+  const themeLine = o.themes === undefined || o.themes.length === 0 ? null : themeFitLine(evaluateThemeFit(p, o.themes));
   const ratedBar = (k: string, v: number): HTMLElement => {
     const el = bar(ratingLabel(k), v, v / 100);
     if (v >= 90) el.classList.add("elite");
@@ -329,6 +395,7 @@ export function detailPane(o: {
     ),
     h("p", { class: "small detail-rank" }, `${ordinal(p.positionRank)} of ${left} ${p.position} left`),
     impact === null ? null : h("p", { class: "small detail-fit" }, impact),
+    themeLine === null ? null : h("p", { class: "small detail-theme" }, themeLine),
     skillBars.length === 0 ? null : h("div", { class: "detail-group detail-skills" }, h("p", { class: "small detail-group-label" }, "Position skills"), ...skillBars),
     h("hr", { class: "hairline" }),
     h("div", { class: "detail-group detail-base" }, h("p", { class: "small detail-group-label" }, "Base ratings"), ...baseBars),

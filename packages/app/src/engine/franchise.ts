@@ -10,8 +10,8 @@
 // The user's game in progress and its answer log are kept in the state after every answer, so a
 // save taken at any point resumes there. A game the session finishes is handed in at once.
 
-import { decisionRequestSchema, parseFranchiseSave, storedWinProbabilitySchema } from "@clipboard-football/shared";
-import type { DecisionAnswer, DraftPickEntry, FranchiseBuild, FranchiseData, FranchiseError, FranchiseLoad, FranchiseState, InjuryNotice, SeasonResult, WpModel } from "@clipboard-football/shared";
+import { decisionRequestSchema, normalizeDraftThemes, parseFranchiseSave, storedWinProbabilitySchema } from "@clipboard-football/shared";
+import type { DecisionAnswer, DraftPickEntry, DraftThemeId, FranchiseBuild, FranchiseData, FranchiseError, FranchiseLoad, FranchiseState, InjuryNotice, SeasonResult, WpModel } from "@clipboard-football/shared";
 import {
   EngineError,
   GameLoopError,
@@ -160,6 +160,8 @@ export class FranchiseSession {
    * Final screen's box score). Dropped when another franchise opens.
    */
   private boxGame: UserGame | null = null;
+  /** User-selected draft themes guiding auto-pick, auto-pick preview, and auto-draft (runtime only, no save schema change). */
+  private draftThemes: DraftThemeId[] = [];
 
   constructor(
     private readonly p: PreparedFranchise,
@@ -438,6 +440,7 @@ export class FranchiseSession {
         this.dropped = null;
         this.game = null;
         this.boxGame = null;
+        this.draftThemes = [];
         return this.reply({ op: "opened", seed: r.value.seed, userTeam: r.value.settings.userTeam, phase: r.value.phase, userGame: "none", warnings: [] });
       }
       case "load": {
@@ -449,6 +452,7 @@ export class FranchiseSession {
         this.dropped = r.value.userGame === "restarted" ? (r.value.state.userGameInProgress?.gameId ?? null) : null;
         this.game = null;
         this.boxGame = null;
+        this.draftThemes = [];
         const s = r.value.state;
         return this.reply({ op: "opened", seed: s.seed, userTeam: s.settings.userTeam, phase: s.phase, userGame: r.value.userGame, warnings: r.value.warnings });
       }
@@ -495,7 +499,7 @@ export class FranchiseSession {
         return r.ok ? draftReply(r.value, draftLog(r.value, data, state.draft.picks.length)) : this.fail(req.op, r.error);
       }
       case "autoPick": {
-        const r = autoPick(state, data);
+        const r = autoPick(state, data, this.draftThemes);
         return r.ok ? draftReply(r.value.state, [r.value.pick]) : this.fail(req.op, r.error);
       }
       case "setAutoDraft": {
@@ -506,10 +510,14 @@ export class FranchiseSession {
         const r = setTarget(state, req.playerId, req.on);
         return r.ok ? draftReply(r.value, []) : this.fail(req.op, r.error);
       }
+      case "setDraftThemes": {
+        this.draftThemes = normalizeDraftThemes(req.themes);
+        return this.reply({ op: "autoPickPreview", preview: autoPickPreview(state, data, this.draftThemes) });
+      }
       case "autoPickPreview":
-        return this.reply({ op: "autoPickPreview", preview: autoPickPreview(state, data) });
+        return this.reply({ op: "autoPickPreview", preview: autoPickPreview(state, data, this.draftThemes) });
       case "runDraft": {
-        const r = runDraft(state, data, { ...(req.through === undefined ? {} : { through: req.through }), ...(req.maxPicks === undefined ? {} : { maxPicks: req.maxPicks }) });
+        const r = runDraft(state, data, { ...(req.through === undefined ? {} : { through: req.through }), ...(req.maxPicks === undefined ? {} : { maxPicks: req.maxPicks }), ...(this.draftThemes.length === 0 ? {} : { themes: this.draftThemes }) });
         return r.ok ? draftReply(r.value.state, r.value.picks) : this.fail(req.op, r.error);
       }
       case "teamSummary": {

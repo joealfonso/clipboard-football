@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./draft-themes": "./display/draft-themes.ts",
     "./team-codes": "./display/team-codes.ts",
     "./team-colors": "./display/team-colors.ts",
     "./team-places": "./display/team-places.ts"
